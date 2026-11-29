@@ -112,6 +112,7 @@ folder.ico
 
 /versions/
 /assets/img/*
+!/assets/img/enamad-badge.svg
 *.gitattributes
 *.zip
 *.rar

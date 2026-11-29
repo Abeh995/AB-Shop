@@ -158,10 +158,10 @@
                         <span>🛡️ نماد اعتماد الکترونیکی (اینماد)</span>
                     </div>
 
-                    <label class="settings-toggle-wrap" style="margin-bottom:14px;">
+                    <label class="settings-toggle-wrap">
                         <div class="toggle-info">
-                            <span class="toggle-label">نمایش اینماد در فوتر سایت</span>
-                            <p class="toggle-desc">با فعال کردن این گزینه و درج کد اسکریپت دریافتی از سامانه اینماد، لوگوی نماد در پاورقی سایت درج می‌شود.</p>
+                            <span class="toggle-label">فعال‌سازی نمایش اینماد در فروشگاه</span>
+                            <p class="toggle-desc">با فعال‌سازی این گزینه، دکمه یا نشان اینماد در بخش‌های مجاز فروشگاه نمایش داده می‌شود.</p>
                         </div>
                         <div class="toggle-switch">
                             <input type="checkbox" name="enamad_enabled" value="1" <?= ($enamadEnabled ?? false) ? 'checked' : '' ?>>
@@ -170,8 +170,57 @@
                     </label>
 
                     <div class="form-group">
-                        <label style="font-size:.82rem; font-weight:700;">کد HTML / اسکریپت نماد اعتماد:</label>
-                        <textarea class="form-control mono-num" name="enamad_embed_code" rows="3" dir="ltr" placeholder="<a referrerpolicy=..."><?= e($enamadEmbedCode ?? '') ?></textarea>
+                        <label class="settings-field-label" for="enamadModeSelect">نحوه بارگذاری و نمایش نشان:</label>
+                        <select class="form-control" id="enamadModeSelect" name="enamad_mode">
+                            <option value="local_button" <?= ($enamadMode ?? 'local_button') === 'local_button' ? 'selected' : '' ?>>
+                                دکمه محلی سریع با SVG اختصاصی روی هاست (پیشنهادی — بدون درخواست به enamad.ir و مقاوم در برابر VPN)
+                            </option>
+                            <option value="remote_embed" <?= ($enamadMode ?? 'local_button') === 'remote_embed' ? 'selected' : '' ?>>
+                                کد HTML مستقیم از سرور اینماد (فقط برای زمان بازرسی دوره‌ای اینماد)
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="settings-field-label" for="enamadTrustUrlInput">آدرس صفحه استعلام اینماد (TrustSeal URL):</label>
+                        <input
+                            class="form-control mono-num"
+                            id="enamadTrustUrlInput"
+                            type="url"
+                            name="enamad_trust_url"
+                            dir="ltr"
+                            value="<?= e($enamadTrustUrl ?? '') ?>"
+                            placeholder="https://trustseal.enamad.ir/?id=7773350&Code=..."
+                        >
+                        <p class="form-helper">
+                            در حالت دکمه محلی، کلیک روی دکمه این آدرس را در تب جدید باز می‌کند. اگر خالی باشد به‌طور خودکار از کد HTML پایین استخراج می‌شود.
+                            <?php if (empty($enamadTrustUrl) && !empty($enamadResolvedUrl)): ?>
+                                <br>آدرس استخراج‌شده فعلی: <span class="mono-num" dir="ltr"><?= e($enamadResolvedUrl) ?></span>
+                            <?php endif; ?>
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <span class="settings-field-label">صفحات و بخش‌های مجاز برای نمایش اینماد:</span>
+                        <div class="settings-grid-3">
+                            <label class="settings-check-card">
+                                <span>فوتر (تمام صفحات)</span>
+                                <input type="checkbox" name="enamad_show_footer" value="1" <?= ($enamadShowFooter ?? true) ? 'checked' : '' ?>>
+                            </label>
+                            <label class="settings-check-card">
+                                <span>صفحه درباره ما</span>
+                                <input type="checkbox" name="enamad_show_about" value="1" <?= ($enamadShowAbout ?? true) ? 'checked' : '' ?>>
+                            </label>
+                            <label class="settings-check-card">
+                                <span>صفحه تسویه حساب</span>
+                                <input type="checkbox" name="enamad_show_checkout" value="1" <?= ($enamadShowCheckout ?? true) ? 'checked' : '' ?>>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="settings-field-label" for="enamadEmbedCodeTextarea">کد HTML / اسکریپت نماد اعتماد (پشتیبان و استخراج خودکار):</label>
+                        <textarea class="form-control mono-num" id="enamadEmbedCodeTextarea" name="enamad_embed_code" rows="3" dir="ltr" placeholder="<a referrerpolicy=..."><?= e($enamadEmbedCode ?? '') ?></textarea>
                     </div>
                 </div>
 

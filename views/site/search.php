@@ -1,27 +1,39 @@
-<?php require APP_ROOT . '/views/layout/header.php'; ?>
+<?php
+/**
+ * Storefront Search & Discovery Hub View — pure presentation (Rule 7 & Rule 13 single <h1>).
+ */
+require APP_ROOT . '/views/layout/header.php';
+?>
 
 <div class="container">
-    <section class="c-section section">
-        <div class="section-title">
-            <h1><?= $query !== '' ? 'نتایج جستجو برای «' . e($query) . '»' : 'جستجوی محصولات' ?></h1>
+    <?php site_component('breadcrumb', ['items' => $breadcrumbs ?? []]); ?>
+
+    <section class="c-section section search-hub-section">
+        <div class="hub-header search-hub-header">
+            <h1 class="hub-title"><?= $query !== '' ? 'نتایج جستجو برای «' . e($query) . '»' : 'جستجو و کشف محصولات' ?></h1>
+            <p class="hub-subtitle">محصول مورد نظرتان را با نام، رنگ، دسته‌بندی یا برچسب پیدا و فیلتر کنید.</p>
         </div>
 
-        <?php if ($query === ''): ?>
-            <?php site_component('empty_state', ['message' => 'عبارتی برای جستجو وارد نشده است.']); ?>
-        <?php elseif ($products): ?>
-            <p class="c-text-muted c-text-sm c-mb-4"><?= toPersianDigits((string) $total) ?> محصول یافت شد.</p>
-            <div class="c-product-grid product-grid">
-                <?php foreach ($products as $p): site_component('product_card', ['product' => $p]); endforeach; ?>
-            </div>
-
-            <?php site_component('pagination', [
-                'page' => $page,
-                'totalPages' => $totalPages,
-                'params' => ['q' => $query],
+        <div data-ab-search-root>
+            <?php site_component('search_workspace', [
+                'query'             => $query ?? '',
+                'selectedCategory'  => $selectedCategory ?? null,
+                'selectedTag'       => $selectedTag ?? null,
+                'onlyAvailable'     => $onlyAvailable ?? false,
+                'onlyDiscount'      => $onlyDiscount ?? false,
+                'minPrice'          => $minPrice ?? null,
+                'maxPrice'          => $maxPrice ?? null,
+                'sort'              => $sort ?? 'newest',
+                'page'              => $page ?? 1,
+                'totalPages'        => $totalPages ?? 1,
+                'total'             => $total ?? 0,
+                'products'          => $products ?? [],
+                'recoveryProducts'  => $recoveryProducts ?? [],
+                'hasSearchCriteria' => $hasSearchCriteria ?? false,
+                'filterParams'      => $filterParams ?? [],
+                'discovery'         => $discovery ?? [],
             ]); ?>
-        <?php else: ?>
-            <?php site_component('empty_state', ['message' => 'محصولی مطابق با «' . $query . '» پیدا نشد.']); ?>
-        <?php endif; ?>
+        </div>
     </section>
 </div>
 

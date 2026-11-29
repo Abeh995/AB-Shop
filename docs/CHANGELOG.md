@@ -3,7 +3,24 @@
 All notable changes to the AB-Socks project.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-> **Looking for older releases?** Releases prior to v1.39.2 are archived in [CHANGELOG-ARCHIVE.md](./CHANGELOG-ARCHIVE.md).
+> **Looking for older releases?** Releases prior to v1.40.1 are archived in [CHANGELOG-ARCHIVE.md](./CHANGELOG-ARCHIVE.md).
+
+---
+
+## 1.45.0 — 2026-11-30
+
+### Local Fast eNamad Trust Button, Storefront Home Polish & Search Discovery Hub
+
+- **Local Fast eNamad Trust Button (`assets/img/enamad-badge.svg`, `views/site/components/enamad_badge.php`, `SettingService.php`, `032_v1.45.0_enamad_local_badge.sql`)**:
+  - Replaced external `trustseal.enamad.ir/logo.aspx` image requests on storefront page loads with a local optimized SVG (`assets/img/enamad-badge.svg`) wrapped in a token-driven button component (`site_component('enamad_badge')`), preventing VPN/foreign-IP timeouts and layout shifts.
+  - Preserved `referrerpolicy="origin"` with `rel="noopener nofollow"` (omitting `noreferrer` so browsers send the `Referer` origin required by `trustseal.enamad.ir` when opening the certificate in a new tab).
+  - Added `enamad_mode` (`local_button` / `remote_embed`), `enamad_trust_url` (with automatic extraction from legacy `enamad_embed_code`), and per-placement visibility toggles (`enamad_show_footer`, `enamad_show_about`, `enamad_show_checkout`) in Admin Settings (`_tab_seo_social.php`), rendering the badge across [footer.php](views/layout/footer.php), [about.php](views/site/about.php), and [checkout.php](views/site/checkout.php).
+- **Storefront Home & Navigation Shell (`views/site/home.php`, `assets/css/client-home.css`, `views/layout/header.php`, `assets/css/client-layout.css`, `assets/js/ab-client.js`)**:
+  - Added dedicated `client-home.css` styling and updated `home.php` controller/view hero image selection, trust bar, and category/product sections alongside navigation shell and bottom dock refinements.
+- **Search & Discovery Hub (`app/controllers/site/search.php`, `views/site/search.php`, `views/site/components/search_workspace.php`, `ajax/search_results.php`, `ajax/search_suggest.php`, `StorefrontService.php`, `assets/css/client-search.css`, `assets/js/client/search.js`)**:
+  - Extracted faceted catalog search (`searchStorefrontCatalog()`, `getSearchHubDiscoveryData()`, `buildStorefrontSearchQueryClause()`, Persian/Arabic text normalization) with Zero-Query discovery, zero-result recovery, live HTML-over-the-Wire filtering, and `noindex, follow` on filtered search queries.
+- **Tooling & Registers (`tools/build-deploy.sh`, `docs/registers/client-front.json`, `docs/registers/client-back.json`)**:
+  - Added Linux/bash deployment packaging script (`tools/build-deploy.sh`) and registered `SiteEnamadBadge`, `SiteSearchWorkspace`, `ClientHomeCss`, `ClientSearchCss`, `SiteSearchScript`, `StorefrontSettings`, and search endpoints.
 
 ---
 
@@ -105,57 +122,3 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Admin Product Workstation Integration (`app/controllers/admin/product_edit.php`, `views/admin/product_edit.php`)**:
   - Replaced hardcoded chip HTML in the AI Grounding card with dynamic database-driven loops.
   - Connected 1-click quick-fill buttons via declarative `data-ab-quick-chip` allowing effortless administration and future storefront faceted filtering.
-
-## 1.40.0 — 2026-11-07
-
-### Search Engine Optimization (SEO) & Generative Engine Optimization (GEO/AI) Master Infrastructure
-
-- **301 URL Redirection & Slug Authority Preservation (`url_redirects`, `app/services/SeoService.php`, `index.php`)**:
-  - Created `url_redirects` table to store source/target paths, HTTP status codes (301/302), and visit counters.
-  - Implemented automatic 301 redirect registration whenever a product or category slug is modified in the admin panel, eliminating broken indexed links (Soft-404) and preserving domain authority.
-  - Added early redirect resolution middleware in `index.php` with hit metric logging.
-- **AI Search & Generative Engine Optimization (`robots.php`, `app/controllers/site/llms.php`, `llms.txt`)**:
-  - Implemented dynamic endpoints for `/llms.txt` and `/llms-full.txt` according to the https://llmstxt.org open standard, serving clean, high-density Markdown catalogs, material specs, sizing, and care guides for ChatGPT Search, Perplexity, Claude, and Gemini.
-  - Updated `robots.php` to explicitly welcome LLM crawlers (`GPTBot`, `ChatGPT-User`, `PerplexityBot`, `ClaudeBot`, `Google-Extended`, `Applebot-Extended`) while guarding private admin, cart, and checkout paths.
-- **Rich Merchant Structured Data (`app/services/SeoService.php`, `views/layout/header.php`, `views/site/home.php`, `views/site/product.php`, `views/site/category.php`)**:
-  - Comprehensive `schema.org/Product` generation with Rial pricing, real-time stock availability, `sku`, `brand`, 7-day merchant return policy (`MerchantReturnPolicy`), and shipping lead time (`OfferShippingDetails`).
-  - Added `schema.org/BreadcrumbList` JSON-LD coupled with accessible visual breadcrumbs on product and category pages.
-  - Built `ClothingStore` and `WebSite` Schema on homepage with `SearchAction` (enabling Google Sitelinks SearchBox).
-  - Built `CollectionPage`, `ItemList`, and `FAQPage` schemas for category hubs.
-- **Image Sitemap Namespace Extension (`sitemap.php`)**:
-  - Upgraded XML sitemap to support Google Image Sitemap namespace (`xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"`), indexing product main images with Persian captions, category hubs, and active tags with accurate `<lastmod>` timestamps.
-- **Admin Workstations & Webmaster Management (`views/admin/settings_partials/_tab_seo_social.php`, `views/admin/product_edit.php`, `views/admin/categories.php`)**:
-  - Added Google Search Console and Bing Webmaster meta tag configuration fields in store settings.
-  - Added live Google SERP Snippet Preview card and dedicated SEO inputs (title, description, canonical override, material specs) in product edit workstation.
-  - Added category SEO title, meta description, top introduction (`seo_intro`), and rich buyer guide (`seo_guide`) editors.
-  - Published comprehensive operational guide at `docs/SEO-ADMIN-GUIDE.md`.
-- **Automated Quality Gate & Git Privacy Guard (`tools/verify.php`, `.gitignore`, `AGENTS.md`, `.agents/skills/ab-socks-seo/SKILL.md`)**:
-  - Added Section 8 (SEO, AI Search & Machine Invariant Guard) to `tools/verify.php` with 7 automated checks: Head/Meta contracts, Schema.org JSON-LD wiring, strict single `<h1>` hierarchy, 301 redirect middleware, AI bot crawler permissions, Google Image sitemap namespace, and Git privacy protection.
-  - Enforced git ignore on operational admin playbooks (`*-ADMIN-GUIDE.md`, `/docs/local/`) and added hard verification failures (`Errors: 1`) preventing accidental staging or commits of internal docs.
-  - Enacted Rule 13 (SEO & GEO Invariant Discipline) in `AGENTS.md` and created project skill `ab-socks-seo`.
-
-## 1.39.2 — 2026-11-07
-
-### Admin Image Optimizer — Infinite loop fix, 100% bypass, step buttons, and gallery container responsiveness
-
-- **Event loop & infinite compression loop (`assets/js/admin-image-optimizer.js`)**:
-  - Eliminated infinite loop where programmatic `syncFilesToInput()` dispatched a native `change` event on the file input, causing single cover images to get stuck in "در حال فشرده‌سازی" and gallery uploads to recursively clone and compress endlessly.
-  - Implemented an internal sync guard flag (`_isInternalSync`) and custom `aio:synced` event dispatching.
-- **100% Quality raw file preservation (`assets/js/admin-image-optimizer.js`)**:
-  - When the quality slider reaches 100% (`q >= 0.999`), canvas WebP re-encoding is completely bypassed.
-  - The untouched raw original file is preserved byte-for-byte with its original format, filename, dimensions, and EXIF, preventing file size inflation (e.g. 1MB JPEG re-encoding to 1.5MB WebP).
-- **1% Granular step buttons (`assets/js/admin-image-optimizer.js`, `assets/css/admin.css`)**:
-  - Added `+` and `−` step buttons on both sides of the quality slider in both the preview card and the Fullscreen Quality Inspector modal, enabling single-percentage precision adjustments.
-- **Gallery card container responsiveness & sidebar overflow (`assets/css/admin.css`)**:
-  - Replaced rigid `repeat(auto-fill, minmax(320px, 1fr))` on `.aio-previews-grid` with fluid `repeat(auto-fill, minmax(min(100%, 260px), 1fr))`.
-  - Added `min-width: 0; width: 100%;` to `.aio-card` so cards in the 340px sidebar never overflow horizontally or lose their left margin.
-  - Moved `.aio-btn-remove` from absolute positioning into `.aio-card-header` flex flow, preventing overlap with LTR file names.
-  - Stacked `.aio-stats-row` vertically with space-between values to fit large image dimensions within narrow containers without clipping.
-- **Action button semantics & SSoT Design Tokens (`assets/js/admin-image-optimizer.js`, `assets/css/admin.css`)**:
-  - Replaced confusing green "تایید شده (کلیک برای لغو)" with an outline danger button `لغو تایید ❌` (`.aio-btn-cancel`).
-  - Switched pending action to green `✓ تایید این تصویر` (`.aio-btn-confirm`).
-  - Cleaned up duplicate checkmarks in Fullscreen Inspector.
-  - All new styles strictly use semantic CSS variables (`var(--success)`, `var(--danger)`, `var(--surface)`, `var(--border)`).
-- **Form submission guard with unconfirmed images (`assets/js/admin-image-optimizer.js`)**:
-  - Fixed form submit handler so confirming the unapproved images modal warning does NOT automatically approve and upload unconfirmed images.
-  - Only explicitly approved images are synced to the form submission payload, discarding unapproved uploads.

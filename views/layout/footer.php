@@ -28,8 +28,7 @@ foreach (array_keys($socialLabels) as $key) {
     }
 }
 
-$enamadEnabled = getSetting('enamad_enabled', '0') === '1';
-$enamadEmbedCode = getSetting('enamad_embed_code', '');
+$enamadFooterConfig = getStorefrontEnamadConfig('footer');
 ?>
 </main>
 
@@ -83,7 +82,7 @@ $enamadEmbedCode = getSetting('enamad_embed_code', '');
             <?php endif; ?>
         </div>
 
-        <?php if ($activeSocialLinks || ($enamadEnabled && $enamadEmbedCode !== '')): ?>
+        <?php if ($activeSocialLinks || !empty($enamadFooterConfig['visible'])): ?>
         <div class="footer-col">
             <h4>ما را دنبال کنید</h4>
             <?php if ($activeSocialLinks): ?>
@@ -93,8 +92,13 @@ $enamadEmbedCode = getSetting('enamad_embed_code', '');
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
-            <?php if ($enamadEnabled && $enamadEmbedCode !== ''): ?>
-                <div class="footer-enamad"><?= $enamadEmbedCode /* Trusted admin-only embed code from enamad.ir */ ?></div>
+            <?php if (!empty($enamadFooterConfig['visible'])): ?>
+                <?php site_component('enamad_badge', [
+                    'placement' => 'footer',
+                    'variant'   => 'compact',
+                    'class'     => 'footer-enamad-slot',
+                    'config'    => $enamadFooterConfig,
+                ]); ?>
             <?php endif; ?>
         </div>
         <?php endif; ?>

@@ -1,48 +1,46 @@
 <?php
 /**
- * Storefront product search — used by the header search form.
+ * Storefront Search & Discovery Hub controller — thin delegator (Rule 7).
  */
 
-$query = trim($_GET['q'] ?? '');
-$pageTitle = $query !== '' ? 'نتایج جستجو برای «' . $query . '»' : 'جستجو';
-$metaDescription = 'جستجوی محصولات در ' . SITE_NAME;
+$searchData = searchStorefrontCatalog($_GET);
+$discovery = getSearchHubDiscoveryData();
 
-$products = [];
-$total = 0;
-$page = max(1, (int) ($_GET['page'] ?? 1));
-$perPage = 12;
+$query = $searchData['query'];
+$selectedCategory = $searchData['selectedCategory'];
+$selectedTag = $searchData['selectedTag'];
 
 if ($query !== '') {
-    $stockSql = effectiveStockSqlFragment('p');
-    $scopeName = getSetting('search_scope_name', '1') === '1';
-    $scopeDesc = getSetting('search_scope_description', '1') === '1';
-    $clauses = [];
-    $params = [];
-    if ($scopeName) {
-        $clauses[] = 'p.name LIKE ?';
-        $params[] = '%' . $query . '%';
-    }
-    if ($scopeDesc) {
-        $clauses[] = 'p.description LIKE ?';
-        $params[] = '%' . $query . '%';
-    }
-    if (empty($clauses)) {
-        $clauses[] = 'p.name LIKE ?';
-        $params[] = '%' . $query . '%';
-    }
-    $where = 'p.is_active = 1 AND (' . implode(' OR ', $clauses) . ')';
-
-    $countStmt = db()->prepare("SELECT COUNT(*) FROM products p WHERE $where");
-    $countStmt->execute($params);
-    $total = (int) $countStmt->fetchColumn();
-
-    $offset = ($page - 1) * $perPage;
-    $stmt = db()->prepare("SELECT p.*, $stockSql AS effective_stock FROM products p
-                            WHERE $where ORDER BY p.created_at DESC LIMIT $perPage OFFSET $offset");
-    $stmt->execute($params);
-    $products = $stmt->fetchAll();
+    $pageTitle = 'نتایج جستجو برای «' . $query . '»';
+} elseif ($selectedCategory) {
+    $pageTitle = 'جستجو در ' . $selectedCategory['name'];
+} elseif ($selectedTag) {
+    $pageTitle = 'جستجوی برچسب «' . $selectedTag['name'] . '»';
+} else {
+    $pageTitle = 'جستجو و کشف محصولات';
 }
 
-$totalPages = max(1, (int) ceil($total / $perPage));
+$metaDescription = 'جستجوی پیشرفته و فیلتر محصولات در ' . SITE_NAME;
+$canonicalUrl = rtrim(SITE_URL, '/') . '/search';
+$metaRobots = !empty($searchData['hasSearchCriteria']) ? 'noindex, follow' : null;
 
-renderView('site/search', compact('pageTitle', 'query', 'products', 'total', 'page', 'totalPages'));
+$breadcrumbs = [
+    ['name' => 'خانه', 'url' => '/'],
+    ['name' => 'جستجو', 'url' => '/search'],
+];
+$jsonLd = [seoBuildBreadcrumbsJsonLd($breadcrumbs)];
+
+$pageStylesheets = ['/assets/css/client-search.css'];
+$pageScripts = ['/assets/js/client/search.js'];
+
+renderView('site/search', array_merge($searchData, [
+    'pageTitle'       => $pageTitle,
+    'metaDescription' => $metaDescription,
+    'canonicalUrl'    => $canonicalUrl,
+    'metaRobots'      => $metaRobots,
+    'breadcrumbs'     => $breadcrumbs,
+    'jsonLd'          => $jsonLd,
+    'discovery'       => $discovery,
+    'pageStylesheets' => $pageStylesheets,
+    'pageScripts'     => $pageScripts,
+]));

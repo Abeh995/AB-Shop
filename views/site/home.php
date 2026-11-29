@@ -2,165 +2,199 @@
 /**
  * Home page view — pure presentation.
  * Data is assembled by app/controllers/site/home.php via StorefrontService and SettingService.
- * Maintains a strict single H1 heading for SEO hierarchy.
+ * Keeps one visible H1 and reuses the registered product-card component.
  */
 require APP_ROOT . '/views/layout/header.php';
 
-// Generic grid/category icon reused for category tiles without custom images
-$catIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+$catIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+$trustIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 19 6v5.1c0 4.7-3 7.8-7 9.7-4-1.9-7-5-7-9.7V6l7-2.8Z"/><path d="m8.8 12.1 2.1 2.1 4.4-4.5"/></svg>';
 
-$hasHeroBanner = !empty($heroBannerEnabled);
-$hasPageIntro = !$hasHeroBanner && !empty($homeIntroEnabled) && ($homeIntroTitle !== '' || $homeIntroSubtitle !== '');
-$h1Text = $hasHeroBanner
-    ? ($heroBannerTitle ?: SITE_NAME)
-    : (($hasPageIntro && $homeIntroTitle !== '') ? $homeIntroTitle : SITE_NAME);
+$defaultHeroTitle = 'جوراب‌هایی برای هر روز و هر استایل';
+$introTitle = trim((string) ($homeIntroTitle ?? ''));
+$bannerTitle = trim((string) ($heroBannerTitle ?? ''));
+$h1Text = !empty($heroBannerEnabled) && $bannerTitle !== ''
+    ? $bannerTitle
+    : (!empty($homeIntroEnabled) && $introTitle !== '' ? $introTitle : $defaultHeroTitle);
+
+$heroSubtitle = !empty($heroBannerEnabled)
+    ? trim((string) ($heroBannerSubtitle ?? ''))
+    : (!empty($homeIntroEnabled) ? trim((string) ($homeIntroSubtitle ?? '')) : '');
+$heroBadge = !empty($heroBannerEnabled) ? trim((string) ($heroBannerBadge ?? '')) : '';
+$heroCtaText = !empty($heroBannerEnabled) && trim((string) ($heroBannerCtaText ?? '')) !== ''
+    ? trim((string) $heroBannerCtaText)
+    : 'مشاهده محصولات';
+$heroCtaUrl = !empty($heroBannerEnabled) && trim((string) ($heroBannerCtaUrl ?? '')) !== ''
+    ? trim((string) $heroBannerCtaUrl)
+    : '/categories';
+
+$visibleTrustItems = [];
+if (!empty($trustBarEnabled)) {
+    foreach (($trustItems ?? []) as $trustItem) {
+        if (!empty($trustItem['title'])) {
+            $visibleTrustItems[] = $trustItem;
+        }
+    }
+}
+
+$hasCategories = !empty($categories);
+$hasHeroImage = !empty($homeHeroImage);
+$heroImageIsBanner = ($homeHeroImageKind ?? 'product') === 'banner';
+$heroImageWidth = 1200;
+$heroImageHeight = $heroImageIsBanner ? 420 : 1200;
+$heroImageAlt = trim((string) ($homeHeroImageAlt ?? '')) ?: $h1Text;
+$categoryJumpTarget = !empty($homeCategoryStripEnabled) ? '#home-category-strip' : '#home-category-grid';
 ?>
-
-<div class="container">
-    <!-- 1. Hero Promo Banner or Text Intro (Single H1) -->
-    <?php if ($hasHeroBanner): ?>
-        <section class="hero-promo-banner" aria-label="پیشنهاد ویژه فروشگاه">
-            <?php if (!empty($heroBannerImage)): ?>
-                <img src="<?= e($heroBannerImage) ?>" alt="<?= e($h1Text) ?>" class="hero-promo-bg" width="1200" height="420" loading="eager" fetchpriority="high">
-            <?php endif; ?>
-            <div class="hero-promo-content">
-                <?php if (!empty($heroBannerBadge)): ?>
-                    <span class="hero-promo-badge"><?= e($heroBannerBadge) ?></span>
-                <?php endif; ?>
-    <?php elseif ($hasPageIntro): ?>
-        <div class="page-intro">
-    <?php endif; ?>
-                <h1<?= (!$hasHeroBanner && !$hasPageIntro) ? ' class="sr-only"' : '' ?>><?= e($h1Text) ?></h1>
-    <?php if ($hasHeroBanner): ?>
-                <?php if (!empty($heroBannerSubtitle)): ?>
-                    <p class="hero-promo-sub"><?= e($heroBannerSubtitle) ?></p>
-                <?php endif; ?>
-                <?php if (!empty($heroBannerCtaText) && !empty($heroBannerCtaUrl)): ?>
-                    <a href="<?= e($heroBannerCtaUrl) ?>" class="hero-promo-cta">
-                        <span><?= e($heroBannerCtaText) ?></span>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-                    </a>
-                <?php endif; ?>
-            </div>
-        </section>
-    <?php elseif ($hasPageIntro): ?>
-            <?php if ($homeIntroSubtitle !== ''): ?><p><?= e($homeIntroSubtitle) ?></p><?php endif; ?>
-        </div>
-    <?php endif; ?>
-
-    <!-- 2. Trust Bar / Value Propositions -->
-    <?php if (!empty($trustBarEnabled) && !empty($trustItems)): ?>
-        <?php
-        $trustIcons = [
-            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18H3c-.6 0-1-.4-1-1V7c0-.6.4-1 1-1h10c.6 0 1 .4 1 1v11"/><path d="M14 9h4l4 4v4c0 .6-.4 1-1 1h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
-            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
-            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
-            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>',
-        ];
-        ?>
-        <section class="trust-bar-section" aria-label="مزایای خرید از فروشگاه">
-            <div class="trust-bar-grid">
-                <?php foreach ($trustItems as $idx => $tItem): ?>
-                    <?php if (empty($tItem['title'])) continue; ?>
-                    <div class="trust-bar-item">
-                        <div class="trust-bar-icon">
-                            <?= $trustIcons[$idx % 4] ?>
-                        </div>
-                        <div class="trust-bar-text">
-                            <h3><?= e($tItem['title']) ?></h3>
-                            <?php if (!empty($tItem['desc'])): ?>
-                                <p><?= e($tItem['desc']) ?></p>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        </section>
-    <?php endif; ?>
-
-    <!-- 3. Category Grid -->
-    <?php if ($homeCategoriesEnabled && $categories): ?>
-    <section class="section c-pt-3">
-        <div class="section-title"><h2><?= e($homeCategoriesTitle ?: 'دسته‌بندی‌ها') ?></h2></div>
-        <div class="category-grid">
-            <?php foreach ($categories as $cat): ?>
-                <a href="/category/<?= e($cat['slug']) ?>" class="category-card">
-                    <span class="cat-icon">
-                        <?php if (!empty($cat['image'])): ?>
-                            <img src="<?= UPLOAD_URL . e($cat['image']) ?>" alt="<?= e($cat['name']) ?>" width="48" height="48" class="cat-icon-img" loading="lazy">
-                        <?php else: ?>
-                            <?= $catIcon ?>
-                        <?php endif; ?>
-                    </span>
-                    <?= e($cat['name']) ?>
-                </a>
-            <?php endforeach; ?>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <!-- 4. Featured Carousel -->
-    <?php if ($homeFeaturedEnabled && $featured): ?>
-    <section class="section">
-        <div class="section-title"><h2><?= e($homeFeaturedTitle ?: 'پیشنهاد ویژه') ?></h2></div>
-        <div class="carousel-wrap" data-ab-carousel>
-            <div class="carousel-track">
-                <?php foreach ($featured as $p): site_component('product_card', ['product' => $p]); endforeach; ?>
-            </div>
-            <?php if (count($featured) > 3): ?>
-                <button type="button" class="carousel-nav prev" aria-label="محصولات قبلی">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-                </button>
-                <button type="button" class="carousel-nav next" aria-label="محصولات بعدی">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-                </button>
-            <?php endif; ?>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <!-- 5. Newest Carousel -->
-    <?php if ($homeNewestEnabled && $newest): ?>
-    <section class="section">
-        <div class="section-title"><h2><?= e($homeNewestTitle ?: 'آخرین محصولات') ?></h2></div>
-        <div class="carousel-wrap" data-ab-carousel>
-            <div class="carousel-track">
-                <?php foreach ($newest as $p): site_component('product_card', ['product' => $p]); endforeach; ?>
-            </div>
-            <?php if (count($newest) > 3): ?>
-                <button type="button" class="carousel-nav prev" aria-label="محصولات قبلی">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-                </button>
-                <button type="button" class="carousel-nav next" aria-label="محصولات بعدی">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-                </button>
-            <?php endif; ?>
-        </div>
-    </section>
-    <?php endif; ?>
-</div>
-
-<!-- 6. Bottom Category Strip -->
-<?php if ($homeCategoryStripEnabled && $categories): ?>
-<section class="category-strip-section">
+<div class="home-page">
     <div class="container">
-        <h2><?= e($homeCategoryStripTitle ?: 'دسته‌بندی‌ها را از همین‌جا هم می‌بینید') ?></h2>
-        <div class="category-strip">
-            <?php foreach ($categories as $cat): ?>
-                <a href="/category/<?= e($cat['slug']) ?>" class="category-pill">
-                    <span class="cat-icon">
-                        <?php if (!empty($cat['image'])): ?>
-                            <img src="<?= UPLOAD_URL . e($cat['image']) ?>" alt="<?= e($cat['name']) ?>" width="48" height="48" class="cat-icon-img" loading="lazy">
-                        <?php else: ?>
-                            <?= $catIcon ?>
-                        <?php endif; ?>
-                    </span>
-                    <?= e($cat['name']) ?>
-                </a>
-            <?php endforeach; ?>
-        </div>
-    </div>
-</section>
-<?php endif; ?>
+        <section class="home-hero<?= $hasHeroImage ? '' : ' home-hero--no-image' ?>" aria-labelledby="home-hero-title">
+            <div class="home-hero__copy">
+                <div class="home-hero__brand">
+                    <?php if (!empty($homeLogoUrl)): ?>
+                        <img src="<?= e($homeLogoUrl) ?>" alt="" width="44" height="44" loading="eager">
+                    <?php endif; ?>
+                    <span><?= e(SITE_NAME) ?></span>
+                </div>
+                <span class="home-hero__eyebrow">فروشگاه آنلاین جوراب</span>
+                <?php if ($heroBadge !== ''): ?>
+                    <span class="home-hero__badge"><?= e($heroBadge) ?></span>
+                <?php endif; ?>
+                <h1 id="home-hero-title" class="home-hero__title"><?= e($h1Text) ?></h1>
+                <?php if ($heroSubtitle !== ''): ?>
+                    <p class="home-hero__subtitle"><?= e($heroSubtitle) ?></p>
+                <?php endif; ?>
+                <div class="home-hero__actions">
+                    <a href="<?= e($heroCtaUrl) ?>" class="home-hero__cta">
+                        <span><?= e($heroCtaText) ?></span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                    </a>
+                    <?php if ($hasCategories): ?>
+                        <a href="<?= e($categoryJumpTarget) ?>" class="home-hero__secondary">دسته‌بندی‌ها</a>
+                    <?php endif; ?>
+                </div>
+            </div>
 
+            <?php if ($hasHeroImage): ?>
+                <div class="home-hero__media home-hero__media--<?= $heroImageIsBanner ? 'banner' : 'product' ?>">
+                    <span class="home-hero__orbit home-hero__orbit--one" aria-hidden="true"></span>
+                    <span class="home-hero__orbit home-hero__orbit--two" aria-hidden="true"></span>
+                    <img
+                        class="home-hero__image"
+                        src="<?= e($homeHeroImage) ?>"
+                        alt="<?= e($heroImageAlt) ?>"
+                        width="<?= $heroImageWidth ?>"
+                        height="<?= $heroImageHeight ?>"
+                        loading="eager"
+                        fetchpriority="high">
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <?php if ($visibleTrustItems): ?>
+            <section class="home-trust" aria-label="مزایای خرید از فروشگاه">
+                <div class="home-trust__grid">
+                    <?php foreach ($visibleTrustItems as $trustItem): ?>
+                        <article class="home-trust__item">
+                            <span class="home-trust__icon"><?= $trustIcon ?></span>
+                            <span class="home-trust__copy">
+                                <strong><?= e($trustItem['title']) ?></strong>
+                                <?php if (!empty($trustItem['desc'])): ?>
+                                    <span><?= e($trustItem['desc']) ?></span>
+                                <?php endif; ?>
+                            </span>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+        <?php if (!empty($homeCategoryStripEnabled) && $hasCategories): ?>
+            <section class="home-category-strip" id="home-category-strip" aria-labelledby="home-category-strip-title">
+                <div class="home-section__heading home-category-strip__heading">
+                    <div>
+                        <span class="home-section__eyebrow">شروع سریع</span>
+                        <h2 id="home-category-strip-title" class="home-section__title"><?= e($homeCategoryStripTitle ?: 'دسته‌بندی‌ها') ?></h2>
+                    </div>
+                    <a href="/categories" class="home-section__more">همه دسته‌ها</a>
+                </div>
+                <div class="home-category-strip__track">
+                    <?php foreach ($categories as $cat): ?>
+                        <a href="/category/<?= e($cat['slug']) ?>" class="home-category-chip">
+                            <span class="home-category-chip__image">
+                                <?php if (!empty($cat['image'])): ?>
+                                    <img src="<?= UPLOAD_URL . e($cat['image']) ?>" alt="" width="56" height="56" loading="lazy" decoding="async">
+                                <?php else: ?>
+                                    <?= $catIcon ?>
+                                <?php endif; ?>
+                            </span>
+                            <span><?= e($cat['name']) ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+        <?php if (!empty($homeFeaturedEnabled) && !empty($featured)): ?>
+            <section class="home-section" aria-labelledby="home-featured-title">
+                <div class="home-section__heading">
+                    <div>
+                        <span class="home-section__eyebrow">برای شروع</span>
+                        <h2 id="home-featured-title" class="home-section__title"><?= e($homeFeaturedTitle ?: 'پیشنهاد ویژه') ?></h2>
+                    </div>
+                    <a href="/categories" class="home-section__more">دیدن دسته‌ها</a>
+                </div>
+                <div class="home-products-grid">
+                    <?php foreach ($featured as $product): ?>
+                        <?php site_component('product_card', ['product' => $product]); ?>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+        <?php if (!empty($homeCategoriesEnabled) && $hasCategories): ?>
+            <section class="home-section home-category-section" id="home-category-grid" aria-labelledby="home-category-grid-title">
+                <div class="home-section__heading">
+                    <div>
+                        <span class="home-section__eyebrow">پیدا کردن مدل دلخواه</span>
+                        <h2 id="home-category-grid-title" class="home-section__title"><?= e($homeCategoriesTitle ?: 'دسته‌بندی‌ها') ?></h2>
+                    </div>
+                    <a href="/categories" class="home-section__more">همه دسته‌ها</a>
+                </div>
+                <div class="home-category-grid">
+                    <?php foreach ($categories as $cat): ?>
+                        <a href="/category/<?= e($cat['slug']) ?>" class="home-category-card">
+                            <span class="home-category-card__media<?= empty($cat['image']) ? ' home-category-card__media--empty' : '' ?>">
+                                <?php if (!empty($cat['image'])): ?>
+                                    <img src="<?= UPLOAD_URL . e($cat['image']) ?>" alt="" width="320" height="320" loading="lazy" decoding="async">
+                                <?php else: ?>
+                                    <?= $catIcon ?>
+                                <?php endif; ?>
+                            </span>
+                            <span class="home-category-card__name"><?= e($cat['name']) ?></span>
+                            <span class="home-category-card__arrow" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                            </span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+        <?php if (!empty($homeNewestEnabled) && !empty($newest)): ?>
+            <section class="home-section" aria-labelledby="home-newest-title">
+                <div class="home-section__heading">
+                    <div>
+                        <span class="home-section__eyebrow">تازه به فروشگاه اضافه شده</span>
+                        <h2 id="home-newest-title" class="home-section__title"><?= e($homeNewestTitle ?: 'آخرین محصولات') ?></h2>
+                    </div>
+                    <a href="/categories" class="home-section__more">دیدن دسته‌ها</a>
+                </div>
+                <div class="home-products-grid">
+                    <?php foreach ($newest as $product): ?>
+                        <?php site_component('product_card', ['product' => $product]); ?>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+    </div>
+</div>
 <?php require APP_ROOT . '/views/layout/footer.php'; ?>

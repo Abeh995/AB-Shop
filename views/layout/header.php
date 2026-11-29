@@ -24,6 +24,9 @@ $announcementBarLink = getSetting('announcement_bar_link', '');
 $searchQuery = $_GET['q'] ?? '';
 $searchLiveEnabled = getSetting('search_live_enabled', '1') === '1';
 $searchMinChars = max(1, min(5, (int) getSetting('search_min_chars', '2')));
+$desktopActiveHub = resolveStorefrontActiveHub(null, true);
+$headerCartQty = cartCount();
+$headerLoggedIn = isCustomerLoggedIn();
 ?>
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -33,7 +36,8 @@ $searchMinChars = max(1, min(5, (int) getSetting('search_min_chars', '2')));
 <title><?= e($pageTitle) ?> | <?= e(SITE_NAME) ?></title>
 <meta name="description" content="<?= e($metaDescription) ?>">
 <?php if ($seoIndexingEnabled): ?>
-<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<?php $robotsContent = !empty($metaRobots) ? $metaRobots : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'; ?>
+<meta name="robots" content="<?= e($robotsContent) ?>">
 <link rel="canonical" href="<?= e($canonicalUrl) ?>">
 <?php else: ?>
 <meta name="robots" content="noindex, nofollow">
@@ -129,6 +133,117 @@ if (!empty($jsonLd)) {
             <span></span><span></span><span></span>
         </button>
 
+        <nav class="desktop-dock" id="desktopDock" data-ab-desktop-dock aria-label="ناوبری دسکتاپ فروشگاه">
+            <div class="liquid-drop" id="desktopLiquidDrop" aria-hidden="true"></div>
+
+            <a href="/" class="desktop-dock-item<?= $desktopActiveHub === 'home' ? ' active' : '' ?>"
+               data-index="0"<?= $desktopActiveHub === 'home' ? ' aria-current="page"' : '' ?>>
+                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h3a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1h3a1 1 0 001-1V10"></path>
+                </svg>
+                <span class="desktop-dock-label">خانه</span>
+            </a>
+
+            <div class="desktop-hub-dropdown" data-ab-hub-dropdown="hover">
+                <a href="/categories" class="desktop-dock-item<?= $desktopActiveHub === 'categories' ? ' active' : '' ?>"
+                   data-index="1" aria-haspopup="true" aria-expanded="false"
+                   aria-controls="desktopCategoriesMenu"<?= $desktopActiveHub === 'categories' ? ' aria-current="page"' : '' ?>>
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+                    </svg>
+                    <span class="desktop-dock-label">دسته‌ها</span>
+                    <svg class="desktop-hub-chevron" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"></path>
+                    </svg>
+                </a>
+                <div class="desktop-hub-menu" id="desktopCategoriesMenu" role="menu" aria-label="دسته‌بندی‌های محصولات">
+                    <?php if (!empty($navCategories)): ?>
+                        <div class="desktop-hub-menu-grid">
+                            <?php foreach ($navCategories as $cat): ?>
+                                <a href="/category/<?= e($cat['slug']) ?>" class="desktop-hub-menu-link" role="menuitem">
+                                    <span><?= e($cat['name']) ?></span>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                    <a href="/categories" class="desktop-hub-menu-all" role="menuitem">مشاهده همه دسته‌بندی‌ها ←</a>
+                </div>
+            </div>
+
+            <a href="/cart" class="desktop-dock-item desktop-dock-item--cart<?= $desktopActiveHub === 'cart' ? ' active' : '' ?>"
+               data-index="2"<?= $desktopActiveHub === 'cart' ? ' aria-current="page"' : '' ?>>
+                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                </svg>
+                <span class="desktop-dock-label">سبد خرید</span>
+                <span class="desktop-dock-badge<?= $headerCartQty > 0 ? ' has-items' : '' ?>"
+                      id="desktopCartBadge"<?= $headerCartQty <= 0 ? ' hidden' : '' ?>><?= toPersianDigits((string) max(0, $headerCartQty)) ?></span>
+            </a>
+
+            <div class="desktop-hub-dropdown desktop-hub-dropdown--search" data-ab-hub-dropdown="hover-pin">
+                <a href="/search" class="desktop-dock-item<?= $desktopActiveHub === 'search' ? ' active' : '' ?>"
+                   data-index="3" data-ab-desktop-search-link aria-haspopup="true" aria-expanded="false"
+                   aria-controls="desktopSearchMenu"<?= $desktopActiveHub === 'search' ? ' aria-current="page"' : '' ?>>
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    <span class="desktop-dock-label">جستجو</span>
+                    <svg class="desktop-hub-chevron" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"></path>
+                    </svg>
+                </a>
+                <div class="desktop-hub-menu desktop-hub-menu--search" id="desktopSearchMenu" role="region" aria-label="جستجوی سریع محصولات">
+                    <form action="/search" method="get" role="search" class="desktop-search-form" autocomplete="off"
+                          data-ab-live-search
+                          data-live-enabled="<?= $searchLiveEnabled ? '1' : '0' ?>"
+                          data-min-chars="<?= (int) $searchMinChars ?>">
+                        <div class="search-input-wrap">
+                            <input type="search" name="q" class="c-form-control" value="<?= e($searchQuery) ?>"
+                                   placeholder="نام محصول، دسته یا برچسب…"
+                                   aria-label="جستجوی سریع محصول"
+                                   data-ab-search-input
+                                   role="combobox" aria-autocomplete="list" aria-expanded="false"
+                                   aria-controls="desktopSearchSuggestions" aria-haspopup="listbox" autocomplete="off">
+                            <span class="search-spinner" data-ab-search-spinner aria-hidden="true" hidden></span>
+                            <button type="button" class="search-clear-btn" data-ab-search-clear aria-label="پاک کردن متن"<?= $searchQuery === '' ? ' hidden' : '' ?>>✕</button>
+                            <div class="search-suggestions" id="desktopSearchSuggestions" data-ab-search-suggestions role="listbox" aria-label="پیشنهادات جستجو" hidden></div>
+                        </div>
+                        <button type="submit" class="c-btn c-btn--primary c-btn--sm">جستجو</button>
+                    </form>
+                    <a href="/search" class="desktop-hub-menu-all">صفحه جستجو و فیلترهای پیشرفته ←</a>
+                </div>
+            </div>
+
+            <a href="<?= $headerLoggedIn ? '/account' : '/login' ?>" class="desktop-dock-item<?= $desktopActiveHub === 'account' ? ' active' : '' ?>"
+               data-index="4"<?= $desktopActiveHub === 'account' ? ' aria-current="page"' : '' ?>>
+                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                </svg>
+                <span class="desktop-dock-label"><?= $headerLoggedIn ? 'حساب من' : 'ورود' ?></span>
+            </a>
+
+            <div class="desktop-hub-dropdown" data-ab-hub-dropdown="click">
+                <button type="button" class="desktop-dock-item<?= $desktopActiveHub === 'more' ? ' active' : '' ?>"
+                        data-index="5" aria-haspopup="true" aria-expanded="false" aria-controls="desktopMoreMenu">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <span class="desktop-dock-label">بیشتر</span>
+                    <svg class="desktop-hub-chevron" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"></path>
+                    </svg>
+                </button>
+                <div class="desktop-hub-menu desktop-hub-menu--end" id="desktopMoreMenu" role="menu" aria-label="اطلاعات و صفحات فروشگاه">
+                    <a href="/about" class="desktop-hub-menu-link" role="menuitem">درباره ما</a>
+                    <a href="/contact" class="desktop-hub-menu-link" role="menuitem">تماس با ما</a>
+                    <a href="/terms" class="desktop-hub-menu-link" role="menuitem">قوانین و مقررات</a>
+                    <a href="/privacy" class="desktop-hub-menu-link" role="menuitem">حریم خصوصی</a>
+                </div>
+            </div>
+        </nav>
+
         <a href="/" class="logo">
             <?php if ($logoUrl): ?>
                 <img src="<?= e($logoUrl) ?>" alt="<?= e(SITE_NAME) ?>" width="120" height="40" class="logo-img">
@@ -176,12 +291,12 @@ if (!empty($jsonLd)) {
                 <div class="search-input-wrap">
                     <input type="search" name="q" class="c-form-control" value="<?= e($searchQuery) ?>"
                            placeholder="نام محصول یا دسته‌بندی را جستجو کنید…"
-                           aria-label="جستجوی محصول" id="searchBarInput"
+                           aria-label="جستجوی محصول" id="searchBarInput" data-ab-search-input
                            role="combobox" aria-autocomplete="list" aria-expanded="false"
                            aria-controls="searchSuggestions" aria-haspopup="listbox" autocomplete="off">
-                    <span class="search-spinner" id="searchSpinner" aria-hidden="true" hidden></span>
-                    <button type="button" class="search-clear-btn" id="searchClearBtn" aria-label="پاک کردن متن" hidden>✕</button>
-                    <div class="search-suggestions" id="searchSuggestions" role="listbox" aria-label="پیشنهادات جستجو" hidden></div>
+                    <span class="search-spinner" id="searchSpinner" data-ab-search-spinner aria-hidden="true" hidden></span>
+                    <button type="button" class="search-clear-btn" id="searchClearBtn" data-ab-search-clear aria-label="پاک کردن متن"<?= $searchQuery === '' ? ' hidden' : '' ?>>✕</button>
+                    <div class="search-suggestions" id="searchSuggestions" data-ab-search-suggestions role="listbox" aria-label="پیشنهادات جستجو" hidden></div>
                 </div>
                 <button type="submit" class="c-btn c-btn--primary c-btn--sm">جستجو</button>
             </form>
