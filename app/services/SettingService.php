@@ -12,6 +12,67 @@
  */
 
 /**
+ * Extract the trustseal verification URL and verification code from a raw eNamad embed snippet.
+ *
+ * @return array{url: string, code: string}
+ */
+function extractEnamadMetaFromEmbed(string $embedCode): array
+{
+    $url = '';
+    $code = '';
+
+    if (preg_match('/href\s*=\s*([\'"])(https?:\/\/[^\'"]*enamad\.ir[^\'"]*)\1/i', $embedCode, $mHref)) {
+        $url = html_entity_decode(trim($mHref[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+    if (preg_match('/\bcode\s*=\s*([\'"])([a-zA-Z0-9_-]+)\1/i', $embedCode, $mCode)) {
+        $code = trim($mCode[2]);
+    } elseif ($url !== '' && preg_match('/[?&]Code=([a-zA-Z0-9_-]+)/i', $url, $mUrlCode)) {
+        $code = trim($mUrlCode[1]);
+    }
+
+    return ['url' => $url, 'code' => $code];
+}
+
+/**
+ * Resolve eNamad display configuration and placement visibility for storefront templates.
+ *
+ * @param string $placement One of 'footer', 'about', 'checkout'
+ * @return array{visible: bool, mode: string, trustUrl: string, code: string, embedCode: string}
+ */
+function getStorefrontEnamadConfig(string $placement = 'footer'): array
+{
+    $allowedPlacements = ['footer', 'about', 'checkout'];
+    $safePlacement = in_array($placement, $allowedPlacements, true) ? $placement : 'footer';
+
+    $enabled = getSetting('enamad_enabled', '0') === '1';
+    $placementEnabled = getSetting("enamad_show_{$safePlacement}", '1') === '1';
+    $mode = getSetting('enamad_mode', 'local_button') === 'remote_embed' ? 'remote_embed' : 'local_button';
+    $embedCode = trim((string) getSetting('enamad_embed_code', ''));
+    $trustUrl = trim((string) getSetting('enamad_trust_url', ''));
+
+    $meta = extractEnamadMetaFromEmbed($embedCode);
+    if ($trustUrl === '' && $meta['url'] !== '') {
+        $trustUrl = $meta['url'];
+    }
+
+    $code = $meta['code'];
+    if ($code === '' && $trustUrl !== '' && preg_match('/[?&]Code=([a-zA-Z0-9_-]+)/i', $trustUrl, $mCode)) {
+        $code = trim($mCode[1]);
+    }
+
+    $hasValidLocalUrl = $trustUrl !== '' && preg_match('#^https?://#i', $trustUrl) && filter_var($trustUrl, FILTER_VALIDATE_URL) !== false;
+    $visible = $enabled && $placementEnabled && ($mode === 'remote_embed' ? $embedCode !== '' : $hasValidLocalUrl);
+
+    return [
+        'visible'   => $visible,
+        'mode'      => $mode,
+        'trustUrl'  => $hasValidLocalUrl ? $trustUrl : '',
+        'code'      => $code,
+        'embedCode' => $embedCode,
+    ];
+}
+
+/**
  * Fetch all grouped settings needed for general store configuration and appearance.
  */
 function getStoreSettingsData(): array
@@ -104,8 +165,14 @@ function getStoreSettingsData(): array
         'privacyContent'    => getSiteContent('privacy_content'),
 
         // Trust badges
-        'enamadEnabled'     => getSetting('enamad_enabled', '0') === '1',
-        'enamadEmbedCode'   => getSetting('enamad_embed_code', ''),
+        'enamadEnabled'      => getSetting('enamad_enabled', '0') === '1',
+        'enamadMode'         => getSetting('enamad_mode', 'local_button') === 'remote_embed' ? 'remote_embed' : 'local_button',
+        'enamadTrustUrl'     => getSetting('enamad_trust_url', ''),
+        'enamadResolvedUrl'  => extractEnamadMetaFromEmbed((string) getSetting('enamad_embed_code', ''))['url'],
+        'enamadEmbedCode'    => getSetting('enamad_embed_code', ''),
+        'enamadShowFooter'   => getSetting('enamad_show_footer', '1') === '1',
+        'enamadShowAbout'    => getSetting('enamad_show_about', '1') === '1',
+        'enamadShowCheckout' => getSetting('enamad_show_checkout', '1') === '1',
 
         // Home Landing sections
         'homeIntroEnabled'          => getSetting('home_intro_enabled', '0') === '1',
@@ -246,7 +313,18 @@ function saveStoreSection(string $section, array $post, array $files = []): arra
                 setSetting("social_{$key}_enabled", isset($post["social_{$key}_enabled"]) ? '1' : '0');
                 setSetting("social_{$key}_url", trim($post["social_{$key}_url"] ?? ''));
             }
+            $enamadMode = ($post['enamad_mode'] ?? 'local_button') === 'remote_embed' ? 'remote_embed' : 'local_button';
+            $enamadTrustUrl = trim((string) ($post['enamad_trust_url'] ?? ''));
+            if ($enamadTrustUrl !== '' && (!preg_match('#^https?://#i', $enamadTrustUrl) || !filter_var($enamadTrustUrl, FILTER_VALIDATE_URL))) {
+                return ['ok' => false, 'error' => 'آدرس صفحه استعلام اینماد معتبر نیست. آدرس باید با https:// شروع شود.', 'message' => null];
+            }
+
             setSetting('enamad_enabled', isset($post['enamad_enabled']) ? '1' : '0');
+            setSetting('enamad_mode', $enamadMode);
+            setSetting('enamad_trust_url', $enamadTrustUrl);
+            setSetting('enamad_show_footer', isset($post['enamad_show_footer']) ? '1' : '0');
+            setSetting('enamad_show_about', isset($post['enamad_show_about']) ? '1' : '0');
+            setSetting('enamad_show_checkout', isset($post['enamad_show_checkout']) ? '1' : '0');
             setSetting('enamad_embed_code', trim($post['enamad_embed_code'] ?? ''));
             setSetting('seo_indexing_enabled', isset($post['seo_indexing_enabled']) ? '1' : '0');
             setSetting('google_site_verification', trim($post['google_site_verification'] ?? ''));

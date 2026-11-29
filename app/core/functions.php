@@ -163,6 +163,43 @@ function getNavCategories(): array
 }
 
 /**
+ * Resolve the active storefront navigation hub key from a request URI.
+ * Shared between SiteHeader (desktop 6-hub dock) and SiteBottomDock (mobile 5-hub dock).
+ */
+function resolveStorefrontActiveHub(?string $requestUri = null, bool $includeDesktopMore = false): string
+{
+    $reqPath = parse_url($requestUri ?? ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
+    if (str_starts_with($reqPath, '/categories') || str_starts_with($reqPath, '/category')) {
+        return 'categories';
+    }
+    if (str_starts_with($reqPath, '/cart') || str_starts_with($reqPath, '/checkout')) {
+        return 'cart';
+    }
+    if (str_starts_with($reqPath, '/search')) {
+        return 'search';
+    }
+    if (
+        str_starts_with($reqPath, '/account') ||
+        str_starts_with($reqPath, '/login') ||
+        str_starts_with($reqPath, '/signup') ||
+        str_starts_with($reqPath, '/verify')
+    ) {
+        return 'account';
+    }
+    if (
+        $includeDesktopMore && (
+            str_starts_with($reqPath, '/about') ||
+            str_starts_with($reqPath, '/contact') ||
+            str_starts_with($reqPath, '/terms') ||
+            str_starts_with($reqPath, '/privacy')
+        )
+    ) {
+        return 'more';
+    }
+    return 'home';
+}
+
+/**
  * SQL fragment that computes a product's "effective stock" for listing
  * queries (product cards): the sum of its variants' stock when it has
  * variants, otherwise its own stock column.

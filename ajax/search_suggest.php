@@ -47,8 +47,20 @@ if (mb_strlen($rawQuery) < $minChars) {
     exit;
 }
 
-// Sanitize query string (max 60 chars)
+// Normalize and sanitize query string (max 60 chars)
 $query = mb_substr(strip_tags($rawQuery), 0, 60);
+$normalizedQuery = normalizeSearchText($query);
+if (mb_strlen($normalizedQuery) < $minChars) {
+    echo json_encode([
+        'ok' => true,
+        'enabled' => true,
+        'query' => $rawQuery,
+        'total' => 0,
+        'categories' => [],
+        'results' => []
+    ]);
+    exit;
+}
 $limit = max(2, min(20, (int) getSetting('search_suggest_limit', '6')));
 
 // Search scope settings
@@ -56,34 +68,18 @@ $scopeName = getSetting('search_scope_name', '1') === '1';
 $scopeDesc = getSetting('search_scope_description', '1') === '1';
 $includeCategories = getSetting('search_include_categories', '1') === '1';
 
-// Build search WHERE clause for products
-$searchClauses = [];
-$searchParams = [];
-
-if ($scopeName) {
-    $searchClauses[] = 'p.name LIKE ?';
-    $searchParams[] = '%' . $query . '%';
-}
-if ($scopeDesc) {
-    $searchClauses[] = 'p.description LIKE ?';
-    $searchParams[] = '%' . $query . '%';
-}
-
-// Fallback to name search if all scopes were disabled
-if (empty($searchClauses)) {
-    $searchClauses[] = 'p.name LIKE ?';
-    $searchParams[] = '%' . $query . '%';
-}
-
-$whereSql = '(' . implode(' OR ', $searchClauses) . ')';
+$clauseData = buildStorefrontSearchQueryClause($normalizedQuery, $scopeName, $scopeDesc, true, true);
+$whereSql = $clauseData['whereSql'];
+$searchParams = $clauseData['params'];
 
 // 1. Matching categories (if enabled in settings)
 $matchedCategories = [];
-if ($includeCategories) {
+if ($includeCategories && $normalizedQuery !== '') {
+    $catNameExpr = buildNormalizedSqlExpr('name');
     $catStmt = db()->prepare("SELECT id, name, slug FROM categories 
-                              WHERE is_active = 1 AND name LIKE ? 
+                              WHERE is_active = 1 AND $catNameExpr LIKE ? 
                               ORDER BY sort_order ASC, name ASC LIMIT 3");
-    $catStmt->execute(['%' . $query . '%']);
+    $catStmt->execute(['%' . $normalizedQuery . '%']);
     while ($cat = $catStmt->fetch()) {
         $matchedCategories[] = [
             'id' => (int) $cat['id'],
@@ -95,23 +91,21 @@ if ($includeCategories) {
 }
 
 // 2. Count total matching products for "View all X results"
-$countParams = $searchParams;
 $countStmt = db()->prepare("SELECT COUNT(*) FROM products p WHERE p.is_active = 1 AND $whereSql");
-$countStmt->execute($countParams);
+$countStmt->execute($searchParams);
 $totalProducts = (int) $countStmt->fetchColumn();
 
 // 3. Fetch top matching products
 $stockSql = effectiveStockSqlFragment('p');
-
-// Order by exact name prefix match first, then newest
-$selectParams = array_merge($searchParams, ['%' . $query . '%']);
+$selectParams = array_merge($searchParams, $clauseData['relevanceParams']);
+$orderSql = $clauseData['relevanceOrderSql'];
 $querySql = "SELECT p.id, p.name, p.slug, p.price, p.discount_price, p.image,
                     c.name AS category_name, c.slug AS category_slug,
                     $stockSql AS effective_stock
              FROM products p
              LEFT JOIN categories c ON c.id = p.category_id
              WHERE p.is_active = 1 AND $whereSql
-             ORDER BY (p.name LIKE ?) DESC, p.created_at DESC
+             ORDER BY $orderSql
              LIMIT $limit";
 
 $stmt = db()->prepare($querySql);

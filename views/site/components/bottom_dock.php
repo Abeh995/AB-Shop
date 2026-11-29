@@ -9,22 +9,7 @@
  * - isLoggedIn (bool|null): customer auth state for account link/label
  */
 if (!isset($activeHub) || $activeHub === null || $activeHub === '') {
-    $reqPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-    $activeHub = 'home';
-    if (str_starts_with($reqPath, '/categories') || str_starts_with($reqPath, '/category')) {
-        $activeHub = 'categories';
-    } elseif (str_starts_with($reqPath, '/cart') || str_starts_with($reqPath, '/checkout')) {
-        $activeHub = 'cart';
-    } elseif (str_starts_with($reqPath, '/search')) {
-        $activeHub = 'search';
-    } elseif (
-        str_starts_with($reqPath, '/account') ||
-        str_starts_with($reqPath, '/login') ||
-        str_starts_with($reqPath, '/signup') ||
-        str_starts_with($reqPath, '/verify')
-    ) {
-        $activeHub = 'account';
-    }
+    $activeHub = resolveStorefrontActiveHub();
 }
 
 $cartQty = isset($cartCount) && $cartCount !== null ? (int) $cartCount : cartCount();
@@ -57,7 +42,7 @@ $loggedIn = isset($isLoggedIn) && $isLoggedIn !== null ? (bool) $isLoggedIn : is
             <span class="dock-label">سبد خرید</span>
         </a>
 
-        <a href="/search" class="dock-item<?= $activeHub === 'search' ? ' active' : '' ?>" data-index="3" data-ab-dock-search>
+        <a href="/search" class="dock-item<?= $activeHub === 'search' ? ' active' : '' ?>" data-index="3" data-ab-dock-search<?= $activeHub === 'search' ? ' aria-current="page"' : '' ?>>
             <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
             </svg>

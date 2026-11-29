@@ -1,7 +1,7 @@
 <?php
 /**
  * Home page controller — data fetching and SEO wiring only; no HTML here.
- * Respects section visibility settings, hero promo banner, and trust items configured in admin/appearance.php.
+ * Respects storefront section visibility and admin-managed homepage content.
  */
 
 $pageTitle = 'خانه';
@@ -13,16 +13,16 @@ $metaDescription = getSetting(
 $jsonLd = [seoBuildOrganizationJsonLd()];
 
 $homeIntroEnabled = getSetting('home_intro_enabled', '0') === '1';
-$homeIntroTitle = getSetting('home_intro_title', 'جوراب‌هایی که هر روزتان را راحت‌تر می‌کنند');
-$homeIntroSubtitle = getSetting('home_intro_subtitle', 'کیفیت پارچه، دوخت مقاوم و طرح‌های به‌روز؛ مستقیم درِ خانه شما.');
+$homeIntroTitle = getSetting('home_intro_title', '');
+$homeIntroSubtitle = getSetting('home_intro_subtitle', '');
 
 $heroBannerEnabled = getSetting('hero_banner_enabled', '0') === '1';
 $heroBannerImage = heroBannerImageUrl();
-$heroBannerBadge = getSetting('hero_banner_badge', 'پیشنهاد ویژه این فصل');
-$heroBannerTitle = getSetting('hero_banner_title', 'کالکشن جدید و خاص جوراب‌های AB');
-$heroBannerSubtitle = getSetting('hero_banner_subtitle', 'تنوع بی‌نظیر طرح‌ها و رنگ‌ها با الیاف ۱۰۰٪ نخ‌پنبه و بالاترین دوام');
-$heroBannerCtaText = getSetting('hero_banner_cta_text', 'مشاهده همه محصولات');
-$heroBannerCtaUrl = getSetting('hero_banner_cta_url', '/categories');
+$heroBannerBadge = getSetting('hero_banner_badge', '');
+$heroBannerTitle = getSetting('hero_banner_title', '');
+$heroBannerSubtitle = getSetting('hero_banner_subtitle', '');
+$heroBannerCtaText = getSetting('hero_banner_cta_text', '');
+$heroBannerCtaUrl = getSetting('hero_banner_cta_url', '');
 
 $trustBarEnabled = getSetting('trust_bar_enabled', '1') === '1';
 $trustItems = [];
@@ -49,14 +49,49 @@ $homeCategoryStripTitle = getSetting('home_category_strip_title', 'دسته‌ب
 $categories = ($homeCategoriesEnabled || $homeCategoryStripEnabled) ? getHomeCategories() : [];
 $featured = $homeFeaturedEnabled ? getHomeFeaturedProducts($homeFeaturedLimit) : [];
 $newest = $homeNewestEnabled ? getHomeNewestProducts($homeNewestLimit) : [];
-$preloadHeroImage = ($heroBannerEnabled && !empty($heroBannerImage)) ? $heroBannerImage : null;
+
+// Prefer the admin-managed hero asset; otherwise use a real catalog image already in memory.
+$homeHeroImage = null;
+$homeHeroImageKind = 'product';
+$homeHeroImageAlt = SITE_NAME;
+if ($heroBannerEnabled && !empty($heroBannerImage)) {
+    $homeHeroImage = $heroBannerImage;
+    $homeHeroImageKind = 'banner';
+    $homeHeroImageAlt = $heroBannerTitle !== '' ? $heroBannerTitle : SITE_NAME;
+} else {
+    foreach ([$featured, $newest] as $productList) {
+        foreach ($productList as $heroProduct) {
+            if (!empty($heroProduct['image'])) {
+                $homeHeroImage = UPLOAD_URL . $heroProduct['image'];
+                $homeHeroImageAlt = $heroProduct['name'] ?? SITE_NAME;
+                break 2;
+            }
+        }
+    }
+
+    if (empty($homeHeroImage)) {
+        foreach ($categories as $heroCategory) {
+            if (!empty($heroCategory['image'])) {
+                $homeHeroImage = UPLOAD_URL . $heroCategory['image'];
+                $homeHeroImageKind = 'category';
+                $homeHeroImageAlt = $heroCategory['name'] ?? SITE_NAME;
+                break;
+            }
+        }
+    }
+}
+
+$preloadHeroImage = $homeHeroImage ?: null;
+$homeLogoUrl = siteLogoUrl();
+$pageStylesheets = ['/assets/css/client-home.css'];
 
 renderView('site/home', compact(
-    'pageTitle', 'canonicalUrl', 'metaDescription', 'jsonLd', 'preloadHeroImage',
+    'pageTitle', 'canonicalUrl', 'metaDescription', 'jsonLd', 'preloadHeroImage', 'pageStylesheets',
     'categories', 'featured', 'newest',
     'homeIntroEnabled', 'homeIntroTitle', 'homeIntroSubtitle',
     'heroBannerEnabled', 'heroBannerImage', 'heroBannerBadge',
     'heroBannerTitle', 'heroBannerSubtitle', 'heroBannerCtaText', 'heroBannerCtaUrl',
+    'homeHeroImage', 'homeHeroImageKind', 'homeHeroImageAlt', 'homeLogoUrl',
     'trustBarEnabled', 'trustItems',
     'homeCategoriesEnabled', 'homeCategoriesTitle',
     'homeFeaturedEnabled', 'homeFeaturedTitle',

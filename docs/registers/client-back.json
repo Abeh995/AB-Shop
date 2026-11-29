@@ -44,6 +44,36 @@
           "params": ["bool $ok", "string $message = ''", "bool $flashOnRedirect = true"],
           "returns": "void",
           "description": "پاسخ‌دهی واحد Progressive Enhancement: خروجی JSON+HTML در حالت AJAX یا ریدایرکت در حالت غیر-JS"
+        },
+        {
+          "name": "normalizeSearchText",
+          "params": ["string $text"],
+          "returns": "string",
+          "description": "نرمال‌سازی حروف فارسی/عربی، ارقام و فاصله‌ها برای تطبیق دقیق جستجو"
+        },
+        {
+          "name": "buildNormalizedSqlExpr",
+          "params": ["string $column"],
+          "returns": "string",
+          "description": "ساخت عبارت SQL نرمال‌سازی‌شده برای تطبیق حروف عربی و فارسی در MySQL"
+        },
+        {
+          "name": "buildStorefrontSearchQueryClause",
+          "params": ["string $normalizedQuery", "bool $scopeName = true", "bool $scopeDesc = true", "bool $includeCategory = true", "bool $includeTags = true"],
+          "returns": "array{whereSql: string, params: array, relevanceOrderSql: string, relevanceParams: array}",
+          "description": "ساخت مشترک شرط‌های جستجو و رتبه‌بندی مرتبط‌ترین نتایج برای پیشنهاد زنده و هاب جستجو"
+        },
+        {
+          "name": "getSearchHubDiscoveryData",
+          "params": [],
+          "returns": "array<string, mixed>",
+          "description": "گردآوری داده‌های کشف محصول در حالت Zero-Query شامل دسته‌ها، تگ‌های محبوب، ویترین تخفیف/ویژه و بازه قیمت"
+        },
+        {
+          "name": "searchStorefrontCatalog",
+          "params": ["array $rawParams", "int $perPage = 12"],
+          "returns": "array<string, mixed>",
+          "description": "اجرای جستجو و فیلتر چندوجهی کاتالوگ (دسته، تگ، موجودی، تخفیف، قیمت، مرتب‌سازی، صفحه‌بندی و بازیابی ۰ نتیجه)"
         }
       ]
     },
@@ -169,6 +199,25 @@
           "description": "انتقال نهایی فایل رسید موقت به مسیر دائمی سفارش"
         }
       ]
+    },
+    {
+      "module": "StorefrontSettings",
+      "path": "app/services/SettingService.php",
+      "description": "توابع خواندن پیکربندی‌های نمایشی فروشگاه و نماد اعتماد اینماد",
+      "functions": [
+        {
+          "name": "extractEnamadMetaFromEmbed",
+          "params": ["string $embedCode"],
+          "returns": "array{url: string, code: string}",
+          "description": "استخراج خودکار لینک TrustSeal و کد تایید از کد HTML قدیمی اینماد"
+        },
+        {
+          "name": "getStorefrontEnamadConfig",
+          "params": ["string $placement = 'footer'"],
+          "returns": "array{visible: bool, mode: string, trustUrl: string, code: string, embedCode: string}",
+          "description": "بررسی وضعیت فعال‌بودن و استخراج تنظیمات نمایش اینماد برای هر بخش مجاز (فوتر، درباره ما، تسویه حساب)"
+        }
+      ]
     }
   ],
   "ajax": [
@@ -243,6 +292,14 @@
       "csrf": false,
       "params": ["string $q"],
       "response": "json{categories: array, results: array}"
+    },
+    {
+      "name": "searchResults",
+      "path": "ajax/search_results.php",
+      "method": "GET",
+      "csrf": false,
+      "params": ["string $q", "?string $category", "?string $tag", "?int $available", "?int $discount", "?int $min_price", "?int $max_price", "?string $sort", "?int $page"],
+      "response": "json{ok: bool, total: int, hasSearchCriteria: bool, query: string, url: string, html: string}"
     },
     {
       "name": "cardToCardReceiptUpload",

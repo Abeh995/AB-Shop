@@ -332,6 +332,13 @@
       dockBadge.hidden = count <= 0;
       dockBadge.classList.toggle('has-items', count > 0);
     }
+
+    const desktopBadge = document.getElementById('desktopCartBadge');
+    if (desktopBadge) {
+      desktopBadge.textContent = ABClient.fmt.toFaDigits(count);
+      desktopBadge.hidden = count <= 0;
+      desktopBadge.classList.toggle('has-items', count > 0);
+    }
   });
 
   // Behavior 1: Mobile Nav Drawer
@@ -357,14 +364,14 @@
     });
   });
 
-  // Behavior 2: Live Header Search Panel & Autocomplete
+  // Behavior 2: Live Header Search Panel & Autocomplete (supports mobile panel + desktop hub dropdown)
   ABClient.behavior.register('live-search', '[data-ab-live-search]', function (formEl) {
-    const panelEl = formEl.closest('#searchBarPanel') || document.getElementById('searchBarPanel');
-    const toggleBtn = document.querySelector('[data-ab-search-toggle]') || document.getElementById('searchToggle');
-    const inputEl = formEl.querySelector('#searchBarInput, input[type="search"]');
-    const spinnerEl = formEl.querySelector('#searchSpinner');
-    const clearBtn = formEl.querySelector('#searchClearBtn');
-    const suggestionsEl = formEl.querySelector('#searchSuggestions');
+    const panelEl = formEl.closest('#searchBarPanel');
+    const toggleBtns = panelEl ? Array.from(document.querySelectorAll('[data-ab-search-toggle]')) : [];
+    const inputEl = formEl.querySelector('[data-ab-search-input], #searchBarInput, input[type="search"]');
+    const spinnerEl = formEl.querySelector('[data-ab-search-spinner], #searchSpinner');
+    const clearBtn = formEl.querySelector('[data-ab-search-clear], #searchClearBtn');
+    const suggestionsEl = formEl.querySelector('[data-ab-search-suggestions], #searchSuggestions');
     if (!inputEl || !suggestionsEl) return;
 
     const liveEnabled = formEl.getAttribute('data-live-enabled') !== '0';
@@ -373,6 +380,10 @@
     let abortCtrl = null;
     const cache = {};
     let activeIdx = -1;
+
+    if (clearBtn) {
+      clearBtn.hidden = inputEl.value.length === 0;
+    }
 
     const hideSuggestions = function () {
       suggestionsEl.hidden = true;
@@ -384,7 +395,9 @@
       if (!panelEl) return;
       const next = typeof forceState === 'boolean' ? forceState : !panelEl.classList.contains('open');
       panelEl.classList.toggle('open', next);
-      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      toggleBtns.forEach(function (btn) {
+        btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      });
       if (next) {
         if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
         inputEl.focus();
@@ -393,23 +406,33 @@
       }
     };
 
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', function () {
-        togglePanel();
+    if (panelEl) {
+      toggleBtns.forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          if (btn.tagName === 'A') e.preventDefault();
+          togglePanel();
+        });
+      });
+
+      document.querySelectorAll('[data-ab-dock-search]').forEach(function (dockSearchLink) {
+        dockSearchLink.addEventListener('click', function (e) {
+          if (window.location.pathname === '/search') {
+            e.preventDefault();
+            const hubInput = document.getElementById('searchHubInput');
+            if (hubInput) {
+              hubInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              window.setTimeout(function () { hubInput.focus({ preventScroll: true }); }, 160);
+            } else {
+              togglePanel(true, true);
+            }
+          }
+        });
+      });
+
+      ABClient.events.on('search:toggle', function (opts) {
+        togglePanel(opts && opts.open, Boolean(opts && opts.scrollTop));
       });
     }
-
-    document.querySelectorAll('[data-ab-dock-search]').forEach(function (dockSearchLink) {
-      dockSearchLink.addEventListener('click', function (e) {
-        if (!panelEl) return;
-        e.preventDefault();
-        togglePanel(true, true);
-      });
-    });
-
-    ABClient.events.on('search:toggle', function (opts) {
-      togglePanel(opts && opts.open, Boolean(opts && opts.scrollTop));
-    });
 
     const highlight = function (text, query) {
       const raw = String(text === null || text === undefined ? '' : text);
@@ -544,6 +567,7 @@
         window.location.href = items[activeIdx].getAttribute('href');
         return;
       } else if (e.key === 'Escape') {
+        e.stopPropagation();
         hideSuggestions();
         return;
       } else {
@@ -566,22 +590,37 @@
       if (!formEl.contains(e.target)) {
         hideSuggestions();
       }
+      if (panelEl && panelEl.classList.contains('open')) {
+        const clickedToggle = toggleBtns.some(function (btn) {
+          return btn.contains(e.target);
+        });
+        if (!panelEl.contains(e.target) && !clickedToggle) {
+          togglePanel(false);
+        }
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && panelEl && panelEl.classList.contains('open') && suggestionsEl.hidden) {
+        togglePanel(false);
+      }
     });
   });
 
-  // Behavior 3: 5-Hub Liquid Glass Dock
-  ABClient.behavior.register('liquid-dock', '[data-ab-dock]', function (dockEl) {
-    const drop = dockEl.querySelector('.liquid-drop') || document.getElementById('liquidDrop');
-    const items = dockEl.querySelectorAll('.dock-item');
-    if (!drop || !items.length) return;
+  // Shared helper for elastic liquid-drop positioning in mobile & desktop docks
+  const createLiquidDropController = function (dockEl, dropSelector, itemSelector) {
+    const drop = dockEl.querySelector(dropSelector);
+    const items = Array.from(dockEl.querySelectorAll(itemSelector));
+    if (!drop || !items.length) return null;
 
     const prefersReducedMotion = Boolean(
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
-    let currentIndex = 0;
+    let currentIndex = -1;
     let resizeTimer = null;
 
-    const positionDrop = function (targetItem, animateElastic) {
+    const moveTo = function (targetItem, animateElastic) {
+      if (!targetItem) return;
       const dockRect = dockEl.getBoundingClientRect();
       const targetRect = targetItem.getBoundingClientRect();
       if (!dockRect.width || !targetRect.width) return;
@@ -589,7 +628,7 @@
       const offsetLeft = targetRect.left - dockRect.left;
       const targetWidth = targetRect.width;
       const targetIndex = parseInt(targetItem.getAttribute('data-index') || '0', 10);
-      const distance = targetIndex - currentIndex;
+      const distance = currentIndex >= 0 ? (targetIndex - currentIndex) : 0;
 
       if (animateElastic && !prefersReducedMotion && distance !== 0) {
         const stretchFactor = Math.min(1 + Math.abs(distance) * 0.22, 1.6);
@@ -606,19 +645,182 @@
       currentIndex = targetIndex;
     };
 
-    const syncActiveDrop = function () {
-      const activeItem = dockEl.querySelector('.dock-item.active') || items[0];
-      if (activeItem) positionDrop(activeItem, false);
+    const syncActive = function (animateElastic) {
+      const activeItem = items.find(function (el) {
+        return el.classList.contains('active');
+      }) || items[0];
+      if (activeItem) moveTo(activeItem, Boolean(animateElastic));
     };
 
-    window.setTimeout(syncActiveDrop, 50);
+    window.setTimeout(function () { syncActive(false); }, 50);
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(syncActiveDrop);
+      document.fonts.ready.then(function () { syncActive(false); });
     }
-
     window.addEventListener('resize', function () {
       window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(syncActiveDrop, 100);
+      resizeTimer = window.setTimeout(function () { syncActive(false); }, 100);
+    });
+
+    return { items: items, moveTo: moveTo, syncActive: syncActive };
+  };
+
+  // Shared interactive liquid-drop glide controller for both mobile & desktop docks
+  const bindLiquidDock = function (dockEl, itemSelector) {
+    const controller = createLiquidDropController(dockEl, '.liquid-drop', itemSelector);
+    if (!controller) return;
+
+    let activeTouchItem = null;
+
+    controller.items.forEach(function (item) {
+      item.addEventListener('mouseenter', function () {
+        controller.moveTo(item, true);
+      });
+      item.addEventListener('focus', function () {
+        controller.moveTo(item, true);
+      });
+      item.addEventListener('pointerdown', function () {
+        activeTouchItem = item;
+        controller.moveTo(item, true);
+      });
+    });
+
+    dockEl.addEventListener('touchmove', function (e) {
+      if (!e.touches || !e.touches.length) return;
+      const touch = e.touches[0];
+      const hitEl = document.elementFromPoint(touch.clientX, touch.clientY);
+      const hitItem = hitEl ? hitEl.closest(itemSelector) : null;
+      if (hitItem && dockEl.contains(hitItem) && hitItem !== activeTouchItem) {
+        activeTouchItem = hitItem;
+        controller.moveTo(hitItem, true);
+      }
+    }, { passive: true });
+
+    dockEl.addEventListener('touchend', function (e) {
+      const touch = e.changedTouches && e.changedTouches[0];
+      const hitEl = touch ? document.elementFromPoint(touch.clientX, touch.clientY) : null;
+      const hitItem = hitEl ? hitEl.closest(itemSelector) : activeTouchItem;
+      activeTouchItem = null;
+      const isSamePageDockSearch = hitItem && hitItem.hasAttribute('data-ab-dock-search') && window.location.pathname === '/search';
+      const isSamePageAction = !hitItem || hitItem.tagName === 'BUTTON' || isSamePageDockSearch;
+      if (isSamePageAction) {
+        window.setTimeout(function () {
+          controller.syncActive(true);
+        }, 220);
+      }
+    }, { passive: true });
+
+    dockEl.addEventListener('pointercancel', function () {
+      activeTouchItem = null;
+      controller.syncActive(true);
+    });
+
+    const getOpenDropdownTrigger = function () {
+      const openDrop = dockEl.querySelector('[data-ab-hub-dropdown].is-open, [data-ab-hub-dropdown]:focus-within');
+      return openDrop ? openDrop.querySelector(itemSelector) : null;
+    };
+
+    dockEl.addEventListener('mouseleave', function () {
+      const heldTrigger = getOpenDropdownTrigger();
+      if (heldTrigger) {
+        controller.moveTo(heldTrigger, true);
+      } else {
+        controller.syncActive(true);
+      }
+    });
+
+    dockEl.addEventListener('focusout', function (e) {
+      if (!e.relatedTarget || !dockEl.contains(e.relatedTarget)) {
+        const openDrop = dockEl.querySelector('[data-ab-hub-dropdown].is-open');
+        const heldTrigger = openDrop ? openDrop.querySelector(itemSelector) : null;
+        if (heldTrigger) {
+          controller.moveTo(heldTrigger, true);
+        } else {
+          controller.syncActive(true);
+        }
+      }
+    });
+
+    ABClient.events.on('dock:sync', function () {
+      const heldTrigger = getOpenDropdownTrigger();
+      if (heldTrigger) {
+        controller.moveTo(heldTrigger, true);
+      } else {
+        controller.syncActive(true);
+      }
+    });
+  };
+
+  // Behavior 3: 5-Hub Liquid Glass Dock (Mobile)
+  ABClient.behavior.register('liquid-dock', '[data-ab-dock]', function (dockEl) {
+    bindLiquidDock(dockEl, '.dock-item');
+  });
+
+  // Behavior 3b: 6-Hub Liquid Glass Dock (Desktop)
+  ABClient.behavior.register('desktop-dock', '[data-ab-desktop-dock]', function (dockEl) {
+    bindLiquidDock(dockEl, '.desktop-dock-item');
+  });
+
+  // Behavior 3c: Desktop Header Hub Dropdowns (Categories, Search & More)
+  ABClient.behavior.register('hub-dropdown', '[data-ab-hub-dropdown]', function (wrapper) {
+    const trigger = wrapper.querySelector('.desktop-dock-item');
+    const mode = wrapper.getAttribute('data-ab-hub-dropdown') || 'hover';
+    if (!trigger) return;
+
+    const setOpen = function (open) {
+      wrapper.classList.remove('is-dismissed');
+      if (open) {
+        document.querySelectorAll('[data-ab-hub-dropdown].is-open').forEach(function (other) {
+          if (other !== wrapper) {
+            other.classList.remove('is-open');
+            const otherTrigger = other.querySelector('.desktop-dock-item');
+            if (otherTrigger) otherTrigger.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+      wrapper.classList.toggle('is-open', open);
+      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      ABClient.events.emit('dock:sync');
+    };
+
+    if (mode === 'click' || trigger.tagName === 'BUTTON') {
+      trigger.addEventListener('click', function (e) {
+        e.preventDefault();
+        setOpen(!wrapper.classList.contains('is-open'));
+      });
+    } else if (mode === 'hover-pin') {
+      trigger.addEventListener('click', function (e) {
+        e.preventDefault();
+        setOpen(true);
+      });
+    }
+
+    wrapper.addEventListener('mouseenter', function () {
+      wrapper.classList.remove('is-dismissed');
+      trigger.setAttribute('aria-expanded', 'true');
+    });
+
+    wrapper.addEventListener('mouseleave', function () {
+      wrapper.classList.remove('is-dismissed');
+      if (!wrapper.classList.contains('is-open') && !wrapper.matches(':focus-within')) {
+        trigger.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      if (wrapper.classList.contains('is-open') && !wrapper.contains(e.target)) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && (wrapper.classList.contains('is-open') || wrapper.contains(document.activeElement))) {
+        const hadFocusInside = wrapper.contains(document.activeElement);
+        setOpen(false);
+        wrapper.classList.add('is-dismissed');
+        if (hadFocusInside) {
+          trigger.focus();
+        }
+      }
     });
   });
 

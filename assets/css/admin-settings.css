@@ -520,3 +520,33 @@
     align-items: center;
     gap: 4px;
 }
+
+.settings-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.settings-check-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--set-card-bg);
+    border: 1px solid var(--set-border);
+    border-radius: var(--set-radius-sm);
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--set-text-main);
+}
+
+.settings-field-label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: var(--set-text-main);
+}

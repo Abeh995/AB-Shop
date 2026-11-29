@@ -15,7 +15,7 @@
       "slug": "home",
       "path": "views/site/home.php",
       "status": "active",
-      "description": "صفحه اصلی فروشگاه شامل بنر هیرو، نوار اعتماد، شبکه‌ی دسته‌بندی و کاروسل محصولات"
+      "description": "صفحه اصلی فروشگاه با هیروی تصویری واکنش‌گرا، نشانه‌های اعتماد، دسترسی سریع به دسته‌ها و شبکه محصولات"
     },
     {
       "slug": "product",
@@ -57,7 +57,7 @@
       "slug": "search",
       "path": "views/site/search.php",
       "status": "active",
-      "description": "صفحه نتایج جستجوی کامل محصولات و دسته‌بندی‌ها"
+      "description": "هاب اختصاصی جستجو و کشف محصولات با فیلترهای چندوجهی، حالت Zero-Query، بازیابی نتیجه و آپدیت آنی"
     },
     {
       "slug": "tag",
@@ -149,22 +149,39 @@
       "name": "SiteHeader",
       "type": "layout",
       "path": "views/layout/header.php",
-      "description": "هدر مشترک ویترین با منوی ناوبری، جستجوی زنده، شمارنده سبد، تگ‌های سئو/OG و JSON-LD",
-      "props": ["$pageTitle", "$metaDescription", "$canonicalUrl", "$ogImage", "$jsonLd", "$preloadHeroImage", "$pageStylesheets"]
+      "description": "هدر مشترک ویترین با کپسول شیشه‌ای ۶ هاب دسکتاپ، دراپ‌داون دسته‌ها/بیشتر، جستجوی زنده، تگ‌های سئو/OG و JSON-LD",
+      "props": [
+        "$pageTitle",
+        "$metaDescription",
+        "$canonicalUrl",
+        "$ogImage",
+        "$jsonLd",
+        "$preloadHeroImage",
+        "$pageStylesheets"
+      ]
     },
     {
       "name": "SiteFooter",
       "type": "layout",
       "path": "views/layout/footer.php",
       "description": "فوتر مشترک فروشگاه با برندینگ، لینک‌های دسترسی سریع، شبکه‌های اجتماعی، اینماد و اسکریپت‌ها",
-      "props": ["$pageScripts"]
+      "props": [
+        "$pageScripts"
+      ]
     },
     {
       "name": "ClientTokensCss",
       "type": "css_module",
       "path": "assets/css/client-tokens.css",
       "description": "ترتیب @layer و متغیرهای مرجع ویترین (متصل به activeThemeCssVars و توکن‌های شیشه‌ای داک)",
-      "props": ["--color-bg", "--color-surface", "--color-primary", "--dock-bg", "--drop-bg", "--glass-blur"]
+      "props": [
+        "--color-bg",
+        "--color-surface",
+        "--color-primary",
+        "--dock-bg",
+        "--drop-bg",
+        "--glass-blur"
+      ]
     },
     {
       "name": "ClientBaseCss",
@@ -207,6 +224,20 @@
       "path": "assets/css/client-c2c.css",
       "description": "استایل اختصاصی صفحه پرداخت کارت‌به‌کارت (@layer pages، بارگذاری تنبل با $pageStylesheets)",
       "props": []
+    },
+    {
+      "name": "ClientHomeCss",
+      "type": "css_module",
+      "path": "assets/css/client-home.css",
+      "description": "استایل واکنش‌گرای اختصاصی خانه: هیرو، اعتماد، نوار دسته‌ها و شبکه‌های محصولات",
+      "props": []
+    },
+    {
+      "name": "ClientSearchCss",
+      "type": "css_module",
+      "path": "assets/css/client-search.css",
+      "description": "استایل اختصاصی هاب جستجو، کشوی فیلتر موبایل و بخش‌های کشف محصول (@layer pages)",
+      "props": []
     }
   ],
   "components": [
@@ -215,77 +246,199 @@
       "type": "js_behavior",
       "path": "assets/js/ab-client.js",
       "description": "هسته مستقل Vanilla JS سمت مشتری (fmt, events, toast, api, clipboard, WeakSet behavior registry)",
-      "props": ["ABClient.bp", "ABClient.fmt", "ABClient.events", "ABClient.toast", "ABClient.api", "ABClient.clipboard", "ABClient.behavior"]
+      "props": [
+        "ABClient.bp",
+        "ABClient.fmt",
+        "ABClient.events",
+        "ABClient.toast",
+        "ABClient.api",
+        "ABClient.clipboard",
+        "ABClient.behavior"
+      ]
     },
     {
       "name": "SiteProductCard",
       "type": "php_component",
       "path": "views/site/components/product_card.php",
       "description": "کامپوننت خالص کارت محصول و کارت پیشنهاد پس از سبد (با فرم AJAX اختیاری)",
-      "props": ["product", "variant", "badgeText", "badgeTone", "actionForm", "eager"]
+      "props": [
+        "product",
+        "variant",
+        "badgeText",
+        "badgeTone",
+        "actionForm",
+        "eager"
+      ]
     },
     {
       "name": "SitePagination",
       "type": "php_component",
       "path": "views/site/components/pagination.php",
       "description": "کامپوننت خالص صفحه‌بندی با ارقام فارسی و حفظ پارامترهای فیلتر",
-      "props": ["page", "totalPages", "params"]
+      "props": [
+        "page",
+        "totalPages",
+        "params"
+      ]
     },
     {
       "name": "SiteBottomDock",
       "type": "php_component",
       "path": "views/site/components/bottom_dock.php",
       "description": "کامپوننت خالص داک ۵ هاب شیشه‌ای پایین صفحه موبایل (بدون inline SVG style)",
-      "props": ["activeHub", "cartCount", "isLoggedIn"]
+      "props": [
+        "activeHub",
+        "cartCount",
+        "isLoggedIn"
+      ]
     },
     {
       "name": "SiteBreadcrumb",
       "type": "php_component",
       "path": "views/site/components/breadcrumb.php",
       "description": "کامپوننت خالص مسیر راهنمای صفحه با نشانه aria-current",
-      "props": ["items"]
+      "props": [
+        "items"
+      ]
     },
     {
       "name": "SiteAlert",
       "type": "php_component",
       "path": "views/site/components/alert.php",
       "description": "کامپوننت خالص باکس پیام/خطا/هشدار/موفقیت با پشتیبانی آرایه پیام‌ها و عنوان",
-      "props": ["state", "message", "messages", "title", "class"]
+      "props": [
+        "state",
+        "message",
+        "messages",
+        "title",
+        "class"
+      ]
     },
     {
       "name": "SiteEmptyState",
       "type": "php_component",
       "path": "views/site/components/empty_state.php",
       "description": "کامپوننت خالص حالت خالی با آیکون و دکمه اقدام اختیاری",
-      "props": ["message", "actionUrl", "actionLabel", "compact", "icon"]
+      "props": [
+        "message",
+        "actionUrl",
+        "actionLabel",
+        "compact",
+        "icon"
+      ]
     },
     {
       "name": "SiteQtyStepper",
       "type": "php_component",
       "path": "views/site/components/qty_stepper.php",
       "description": "کامپوننت خالص کنترلر تعداد متصل به رفتار data-ab-qty",
-      "props": ["name", "value", "min", "max", "id", "autoSubmit", "ariaLabel"]
+      "props": [
+        "name",
+        "value",
+        "min",
+        "max",
+        "id",
+        "autoSubmit",
+        "ariaLabel"
+      ]
     },
     {
       "name": "SiteOrderSummary",
       "type": "php_component",
       "path": "views/site/components/order_summary.php",
       "description": "کامپوننت خالص خلاصه فاکتور سفارش برای سبد خرید، تسویه، کارت‌به‌کارت و جزئیات سفارش",
-      "props": ["title", "items", "giftLines", "subtotal", "discount", "couponCode", "postOrderTotal", "shippingLabel", "shippingCost", "shippingText", "grandTotal", "totalLabel", "showItems", "shippingRowId", "shippingCostId", "grandTotalId", "couponFormHtml", "footerHtml", "class"]
+      "props": [
+        "title",
+        "items",
+        "giftLines",
+        "subtotal",
+        "discount",
+        "couponCode",
+        "postOrderTotal",
+        "shippingLabel",
+        "shippingCost",
+        "shippingText",
+        "grandTotal",
+        "totalLabel",
+        "showItems",
+        "shippingRowId",
+        "shippingCostId",
+        "grandTotalId",
+        "couponFormHtml",
+        "footerHtml",
+        "class"
+      ]
     },
     {
       "name": "SiteFaqAccordion",
       "type": "php_component",
       "path": "views/site/components/faq_accordion.php",
       "description": "کامپوننت خالص آکاردئون پرسش‌های متداول با پشتیبانی آرایه عادی و Schema.org",
-      "props": ["title", "items", "icon"]
+      "props": [
+        "title",
+        "items",
+        "icon"
+      ]
+    },
+    {
+      "name": "SiteEnamadBadge",
+      "type": "php_component",
+      "path": "views/site/components/enamad_badge.php",
+      "description": "کامپوننت خالص دکمه محلی اینماد با SVG بهینه روی هاست و پشتیبانی از نمایش انتخابی در فوتر، درباره ما و تسویه حساب",
+      "props": [
+        "placement",
+        "variant",
+        "class",
+        "config"
+      ]
     },
     {
       "name": "SiteCartWorkspace",
       "type": "php_component",
       "path": "views/site/components/cart_workspace.php",
       "description": "بدنه کامل و قابل جایگزینی فضای کاری سبد خرید برای SSR و HTML-over-the-Wire AJAX",
-      "props": ["cart", "appliedCoupon", "discount", "postOrderResult", "availablePostOrderItems", "storeOrderStatus", "storePausedMessage", "minOrderAmount", "isLoggedIn"]
+      "props": [
+        "cart",
+        "appliedCoupon",
+        "discount",
+        "postOrderResult",
+        "availablePostOrderItems",
+        "storeOrderStatus",
+        "storePausedMessage",
+        "minOrderAmount",
+        "isLoggedIn"
+      ]
+    },
+    {
+      "name": "SiteSearchWorkspace",
+      "type": "php_component",
+      "path": "views/site/components/search_workspace.php",
+      "description": "بدنه کامل هاب جستجو شامل فیلترها، حالت Zero-Query، بازیابی ۰ نتیجه و صفحه‌بندی برای SSR و AJAX",
+      "props": [
+        "query",
+        "selectedCategory",
+        "selectedTag",
+        "onlyAvailable",
+        "onlyDiscount",
+        "minPrice",
+        "maxPrice",
+        "sort",
+        "page",
+        "totalPages",
+        "total",
+        "products",
+        "recoveryProducts",
+        "hasSearchCriteria",
+        "filterParams",
+        "discovery"
+      ]
+    },
+    {
+      "name": "SiteSearchScript",
+      "type": "js_module",
+      "path": "assets/js/client/search.js",
+      "description": "ماژول اختصاصی هاب جستجو: فیلتر آنی HTML-over-the-Wire، همگام‌سازی URL، کشوی فیلتر موبایل و تاریخچه جستجوها",
+      "props": []
     },
     {
       "name": "SiteProductScript",
@@ -333,7 +486,19 @@
       "name": "liquid-dock",
       "selector": "[data-ab-dock]",
       "path": "assets/js/ab-client.js",
-      "description": "فیزیک قطره داک شیشه‌ای ۵ هاب و همگام‌سازی شمارنده سبد با cart:updated"
+      "description": "فیزیک قطره داک شیشه‌ای ۵ هاب موبایل با لغزش کشسانی روی لمس/هاور/فوکوس و همگام‌سازی شمارنده سبد با cart:updated"
+    },
+    {
+      "name": "desktop-dock",
+      "selector": "[data-ab-desktop-dock]",
+      "path": "assets/js/ab-client.js",
+      "description": "فیزیک قطره داک شیشه‌ای ۶ هاب دسکتاپ با لغزش روی هاور/فوکوس و بازگشت به هاب فعال"
+    },
+    {
+      "name": "hub-dropdown",
+      "selector": "[data-ab-hub-dropdown]",
+      "path": "assets/js/ab-client.js",
+      "description": "کنترل دراپ‌داون‌های شیشه‌ای دسته‌ها و بیشتر در هدر دسکتاپ با پشتیبانی کلیک، هاور و Escape"
     },
     {
       "name": "copy-trigger",
@@ -357,7 +522,7 @@
       "name": "carousel",
       "selector": "[data-ab-carousel], .carousel-wrap",
       "path": "assets/js/ab-client.js",
-      "description": "اسکرول راست‌به‌چپ اسلایدرهای محصولات صفحه اصلی"
+      "description": "اسکرول راست‌به‌چپ اسلایدرهای افقی محصولات در صفحات ویترین"
     },
     {
       "name": "auto-submit",

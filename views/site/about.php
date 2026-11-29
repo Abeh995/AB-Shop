@@ -30,6 +30,12 @@
                 <p><strong>تاریخ شروع فعالیت:</strong> <?= e($storeStartDate) ?></p>
             <?php endif; ?>
         </div>
+
+        <?php site_component('enamad_badge', [
+            'placement' => 'about',
+            'variant'   => 'card',
+            'class'     => 'c-mt-4',
+        ]); ?>
     </section>
 </div>
 <?php require APP_ROOT . '/views/layout/footer.php'; ?>

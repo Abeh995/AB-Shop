@@ -90,32 +90,39 @@ require APP_ROOT . '/views/layout/header.php';
             <button type="submit" class="c-btn c-btn--primary c-btn--block" <?= !$paymentMethodsAvailable ? 'disabled' : '' ?>>ادامه و پرداخت سفارش</button>
         </form>
 
-        <?php
-        $shippingSummaryLabel = 'هزینه ارسال' . ($shippingPreview['method_name']
-            ? ' (' . $shippingPreview['method_name'] . (!empty($shippingPreview['estimated_delivery']) ? ' • ' . $shippingPreview['estimated_delivery'] : '') . ')'
-            : '');
-        $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
-            . 'با انتخاب کارت‌به‌کارت، بعد از ثبت اطلاعات به صفحه پرداخت کارت‌به‌کارت منتقل می‌شوید؛ با انتخاب زرین‌پال، به درگاه پرداخت منتقل خواهید شد.'
-            . '</p>';
+        <div class="c-stack c-stack--md">
+            <?php
+            $shippingSummaryLabel = 'هزینه ارسال' . ($shippingPreview['method_name']
+                ? ' (' . $shippingPreview['method_name'] . (!empty($shippingPreview['estimated_delivery']) ? ' • ' . $shippingPreview['estimated_delivery'] : '') . ')'
+                : '');
+            $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
+                . 'با انتخاب کارت‌به‌کارت، بعد از ثبت اطلاعات به صفحه پرداخت کارت‌به‌کارت منتقل می‌شوید؛ با انتخاب زرین‌پال، به درگاه پرداخت منتقل خواهید شد.'
+                . '</p>';
 
-        site_component('order_summary', [
-            'title' => 'خلاصه سفارش',
-            'items' => $cart['items'],
-            'giftLines' => $postOrderResult['lines'] ?? [],
-            'subtotal' => $cart['subtotal'],
-            'discount' => $appliedCoupon ? $discount : 0,
-            'couponCode' => $appliedCoupon['code'] ?? '',
-            'postOrderTotal' => $postOrderResult['total'] ?? 0,
-            'shippingLabel' => $shippingSummaryLabel,
-            'shippingCost' => (float) ($shippingPreview['cost'] ?? 0),
-            'shippingText' => !empty($shippingPreview['is_free']) ? 'رایگان' : '',
-            'grandTotal' => max(0, (float) $cart['subtotal'] - (float) $discount + (float) ($postOrderResult['total'] ?? 0) + (float) ($shippingPreview['cost'] ?? 0)),
-            'shippingRowId' => 'shippingRow',
-            'shippingCostId' => 'shippingCostValue',
-            'grandTotalId' => 'grandTotalValue',
-            'footerHtml' => $checkoutFooterHtml,
-        ]);
-        ?>
+            site_component('order_summary', [
+                'title' => 'خلاصه سفارش',
+                'items' => $cart['items'],
+                'giftLines' => $postOrderResult['lines'] ?? [],
+                'subtotal' => $cart['subtotal'],
+                'discount' => $appliedCoupon ? $discount : 0,
+                'couponCode' => $appliedCoupon['code'] ?? '',
+                'postOrderTotal' => $postOrderResult['total'] ?? 0,
+                'shippingLabel' => $shippingSummaryLabel,
+                'shippingCost' => (float) ($shippingPreview['cost'] ?? 0),
+                'shippingText' => !empty($shippingPreview['is_free']) ? 'رایگان' : '',
+                'grandTotal' => max(0, (float) $cart['subtotal'] - (float) $discount + (float) ($postOrderResult['total'] ?? 0) + (float) ($shippingPreview['cost'] ?? 0)),
+                'shippingRowId' => 'shippingRow',
+                'shippingCostId' => 'shippingCostValue',
+                'grandTotalId' => 'grandTotalValue',
+                'footerHtml' => $checkoutFooterHtml,
+            ]);
+
+            site_component('enamad_badge', [
+                'placement' => 'checkout',
+                'variant'   => 'card',
+            ]);
+            ?>
+        </div>
     </div>
 </div>
 
