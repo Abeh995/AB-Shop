@@ -38,10 +38,10 @@ $faviconUrl = siteFaviconUrl();
                         <?php endif; ?>
                     </div>
 
-                    <div class="asset-dropzone">
-                        <input class="form-control" type="file" name="site_logo" accept="image/jpeg,image/png,image/webp,image/svg+xml">
+                    <div>
+                        <input class="form-control" type="file" name="site_logo" accept="image/*,.heic,.heif,.svg" data-optimize-image="logo" data-layout="compact" data-allow-svg="true" data-max-dimension="1000" data-default-quality="0.82">
                         <small style="display:block; color:var(--appr-text-muted); margin-top:6px; font-size:0.75rem;">
-                            فرمت‌های مجاز: PNG شفاف، WEBP، JPG یا SVG (حداکثر ۲ مگابایت).
+                            فرمت‌های مجاز: PNG شفاف، WEBP، JPG، HEIC یا SVG (حداکثر ۲ مگابایت).
                         </small>
                     </div>
                 </div>
@@ -96,7 +96,7 @@ $faviconUrl = siteFaviconUrl();
                     </div>
 
                     <div class="asset-dropzone">
-                        <input class="form-control" type="file" name="site_favicon" accept="image/x-icon,image/png,image/svg+xml">
+                        <input class="form-control" type="file" name="site_favicon" accept="image/x-icon,image/png,image/svg+xml" data-optimize-exempt="favicon-ico">
                         <small style="display:block; color:var(--appr-text-muted); margin-top:6px; font-size:0.75rem;">
                             فرمت‌های پیشنهادی: فایل ICO یا PNG با ابعاد 32x32 یا SVG مربع (حداکثر ۱ مگابایت).
                         </small>

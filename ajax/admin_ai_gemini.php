@@ -1,0 +1,194 @@
+<?php
+/**
+ * Admin Gemini Vision AI AJAX Endpoint.
+ * Supports connection testing ('test') and multimodal product SEO/GEO suggestion ('suggest').
+ */
+
+require_once __DIR__ . '/../app/bootstrap.php';
+
+if (!isAdminLoggedIn()) {
+    jsonResponse(['ok' => false, 'error' => 'دسترسی غیرمجاز.'], 403);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    jsonResponse(['ok' => false, 'error' => 'روش درخواست نامعتبر است.'], 405);
+}
+
+// Decode JSON request bodies so CSRF and action parameters work uniformly
+$contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+if (str_contains($contentType, 'application/json')) {
+    $rawInput = file_get_contents('php://input');
+    if ($rawInput !== false && trim($rawInput) !== '') {
+        $decodedBody = json_decode($rawInput, true);
+        if (is_array($decodedBody)) {
+            foreach ($decodedBody as $key => $val) {
+                if (is_string($key) && !isset($_POST[$key])) {
+                    $_POST[$key] = $val;
+                }
+            }
+        }
+    }
+}
+
+$csrfToken = (string) ($_POST['csrf_token'] ?? '');
+if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
+    jsonResponse([
+        'ok'    => false,
+        'error' => 'نشست شما منقضی شده است؛ لطفاً صفحه را تازه‌سازی کنید.',
+    ], 403);
+}
+
+$action = trim((string) ($_POST['action'] ?? ''));
+
+switch ($action) {
+    case 'test':
+        jsonResponse(testGeminiConnection());
+        break;
+
+    case 'suggest':
+        $productId = (int) ($_POST['product_id'] ?? 0);
+        $imageInput = null;
+
+        if (isset($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $uploadError = (int) ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE);
+            if ($uploadError !== UPLOAD_ERR_OK) {
+                $errText = ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE)
+                    ? 'حجم تصویر بیشتر از حد مجاز سرور است.'
+                    : 'بارگذاری تصویر با خطا مواجه شد.';
+                jsonResponse(['ok' => false, 'error' => $errText]);
+            }
+
+            $tmpName = (string) ($_FILES['image']['tmp_name'] ?? '');
+            $fileSize = (int) ($_FILES['image']['size'] ?? 0);
+            if ($fileSize <= 0 || $fileSize > GEMINI_MAX_IMAGE_BYTES) {
+                jsonResponse(['ok' => false, 'error' => 'حجم تصویر نباید بیشتر از ۴ مگابایت باشد.']);
+            }
+
+            $rawBytes = @file_get_contents($tmpName);
+            if ($rawBytes === false || $rawBytes === '') {
+                jsonResponse(['ok' => false, 'error' => 'امکان خواندن تصویر بارگذاری‌شده وجود ندارد.']);
+            }
+
+            $mimeType = '';
+            if (function_exists('finfo_open')) {
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                if ($finfo) {
+                    $detected = finfo_file($finfo, $tmpName);
+                    finfo_close($finfo);
+                    if (is_string($detected)) {
+                        $mimeType = $detected;
+                    }
+                }
+            }
+            if ($mimeType === '' || $mimeType === 'application/octet-stream') {
+                $mimeType = (string) ($_FILES['image']['type'] ?? '');
+            }
+
+            $imageInput = [
+                'mime_type'   => $mimeType,
+                'data_base64' => base64_encode($rawBytes),
+            ];
+        } elseif ($productId > 0) {
+            $editData = getProductForEdit($productId);
+            $product = is_array($editData) ? ($editData['product'] ?? null) : null;
+            $imageName = is_array($product) ? basename(trim((string) ($product['image'] ?? ''))) : '';
+            $imagePath = $imageName !== '' ? rtrim(UPLOAD_DIR, '/') . '/' . $imageName : '';
+
+            if ($imagePath !== '' && is_file($imagePath)) {
+                $rawBytes = @file_get_contents($imagePath);
+                if ($rawBytes === false || $rawBytes === '') {
+                    jsonResponse(['ok' => false, 'error' => 'امکان خواندن تصویر ذخیره‌شده محصول وجود ندارد.']);
+                }
+                if (strlen($rawBytes) > GEMINI_MAX_IMAGE_BYTES) {
+                    jsonResponse(['ok' => false, 'error' => 'حجم تصویر محصول بیش از ۴ مگابایت است.']);
+                }
+
+                $mimeType = '';
+                if (function_exists('finfo_open')) {
+                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                    if ($finfo) {
+                        $detected = finfo_file($finfo, $imagePath);
+                        finfo_close($finfo);
+                        if (is_string($detected)) {
+                            $mimeType = $detected;
+                        }
+                    }
+                }
+                if ($mimeType === '' || $mimeType === 'application/octet-stream') {
+                    $ext = strtolower(pathinfo($imagePath, PATHINFO_EXTENSION));
+                    $extMap = [
+                        'webp' => 'image/webp',
+                        'jpg'  => 'image/jpeg',
+                        'jpeg' => 'image/jpeg',
+                        'png'  => 'image/png',
+                    ];
+                    $mimeType = $extMap[$ext] ?? '';
+                }
+
+                $imageInput = [
+                    'mime_type'   => $mimeType,
+                    'data_base64' => base64_encode($rawBytes),
+                ];
+            }
+        }
+
+        if ($imageInput === null) {
+            jsonResponse(['ok' => false, 'error' => 'لطفاً ابتدا تصویر شاخص محصول را انتخاب یا بارگذاری کنید.']);
+        }
+
+        // Resolve category name from explicit name or category_id
+        $categoryName = trim((string) ($_POST['category_name'] ?? ''));
+        $categoryId = (int) ($_POST['category_id'] ?? 0);
+        if ($categoryName === '' && $categoryId > 0) {
+            foreach (getCategoriesForDropdown() as $cat) {
+                if ((int) ($cat['id'] ?? 0) === $categoryId) {
+                    $categoryName = trim((string) ($cat['name'] ?? ''));
+                    break;
+                }
+            }
+        }
+
+        $materialSpecs = $_POST['material_specs'] ?? [];
+        if (is_string($materialSpecs)) {
+            $decodedSpecs = json_decode($materialSpecs, true);
+            $materialSpecs = is_array($decodedSpecs) ? $decodedSpecs : [];
+        } elseif (!is_array($materialSpecs)) {
+            $materialSpecs = [];
+        }
+
+        $existingTags = $_POST['existing_tags'] ?? [];
+        if (is_string($existingTags)) {
+            $decodedTags = json_decode($existingTags, true);
+            if (is_array($decodedTags)) {
+                $existingTags = $decodedTags;
+            } elseif (trim($existingTags) !== '') {
+                $existingTags = array_values(array_filter(array_map('trim', explode(',', $existingTags))));
+            } else {
+                $existingTags = [];
+            }
+        } elseif (!is_array($existingTags)) {
+            $existingTags = [];
+        }
+
+        $context = [
+            'name'            => trim((string) ($_POST['name'] ?? '')),
+            'category_name'   => $categoryName,
+            'admin_hint'      => trim((string) ($_POST['admin_hint'] ?? '')),
+            'description'     => trim((string) ($_POST['description'] ?? '')),
+            'gender'          => trim((string) ($_POST['gender'] ?? '')),
+            'cuff_height'     => trim((string) ($_POST['cuff_height'] ?? '')),
+            'pattern'         => trim((string) ($_POST['pattern'] ?? '')),
+            'seo_title'       => trim((string) ($_POST['seo_title'] ?? '')),
+            'slug'            => trim((string) ($_POST['slug'] ?? '')),
+            'seo_description' => trim((string) ($_POST['seo_description'] ?? '')),
+            'material_specs'  => $materialSpecs,
+            'existing_tags'   => $existingTags,
+        ];
+
+        $res = suggestProductSeoFromImage($imageInput, $context);
+        jsonResponse($res);
+        break;
+
+    default:
+        jsonResponse(['ok' => false, 'error' => 'عملیات نامعتبر است.']);
+}

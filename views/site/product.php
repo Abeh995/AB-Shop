@@ -10,14 +10,40 @@ require APP_ROOT . '/views/layout/header.php';
 
         <?php $mainImgAttrs = seoBuildImageAttributes($product, 1, true); ?>
         <div class="product-gallery" data-ab-gallery>
-            <img id="mainProductImage" src="<?= $mainImage ?>" width="600" height="600" fetchpriority="high" alt="<?= e($mainImgAttrs['alt']) ?>" title="<?= e($mainImgAttrs['title']) ?>">
+            <img id="mainProductImage"
+                 src="<?= e($mainImageMedia['src'] ?? $mainImage) ?>"
+                 <?= !empty($mainImageMedia['srcset']) ? 'srcset="' . e($mainImageMedia['srcset']) . '" sizes="' . e($mainImageMedia['sizes']) . '"' : '' ?>
+                 width="<?= (int) ($mainImageMedia['width'] ?? 600) ?>"
+                 height="<?= (int) ($mainImageMedia['height'] ?? 600) ?>"
+                 fetchpriority="high"
+                 decoding="sync"
+                 alt="<?= e($mainImgAttrs['alt']) ?>"
+                 title="<?= e($mainImgAttrs['title']) ?>">
             <?php if (count($gallery) > 1): ?>
             <div class="gallery-thumbs">
-                <?php foreach ($gallery as $i => $img): 
+                <?php foreach ($gallery as $i => $img):
                     $thumbAttrs = seoBuildImageAttributes($product, $i + 1, false);
+                    $thumbMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $img, [
+                        'widths' => MEDIA_PRODUCT_WIDTHS, 'sizes' => '64px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 64,
+                    ]);
+                    $fullMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $img, [
+                        'widths' => MEDIA_PRODUCT_WIDTHS, 'sizes' => $mainImageSizes ?? '(max-width: 860px) calc(100vw - 32px), 550px', 'preferredWidth' => 640, 'maxSrcsetWidth' => 1280,
+                    ]);
                 ?>
-                    <button type="button" class="gallery-thumb<?= $i === 0 ? ' active' : '' ?>" data-full="<?= UPLOAD_URL . e($img) ?>" aria-label="نمایش تصویر <?= toPersianDigits((string)($i + 1)) ?>">
-                        <img src="<?= UPLOAD_URL . e($img) ?>" width="64" height="64" loading="lazy" alt="<?= e($thumbAttrs['alt']) ?>" title="<?= e($thumbAttrs['title']) ?>">
+                    <button type="button"
+                            class="gallery-thumb<?= $i === 0 ? ' active' : '' ?>"
+                            data-full="<?= e($fullMedia['src']) ?>"
+                            data-srcset="<?= e($fullMedia['srcset']) ?>"
+                            data-sizes="<?= e($fullMedia['sizes']) ?>"
+                            aria-label="نمایش تصویر <?= toPersianDigits((string)($i + 1)) ?>">
+                        <img src="<?= e($thumbMedia['src']) ?>"
+                             <?= $thumbMedia['srcset'] !== '' ? 'srcset="' . e($thumbMedia['srcset']) . '" sizes="64px"' : '' ?>
+                             width="<?= (int) ($thumbMedia['width'] ?: 64) ?>"
+                             height="<?= (int) ($thumbMedia['height'] ?: 64) ?>"
+                             loading="lazy"
+                             decoding="async"
+                             alt="<?= e($thumbAttrs['alt']) ?>"
+                             title="<?= e($thumbAttrs['title']) ?>">
                     </button>
                 <?php endforeach; ?>
             </div>

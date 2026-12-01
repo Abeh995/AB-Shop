@@ -66,10 +66,10 @@ $bannerUrl = heroBannerImageUrl();
 
                         <div class="form-group" style="margin-top:14px;">
                             <label style="font-size:0.82rem; font-weight:700;">تصویر پس‌زمینه بنر</label>
-                            <div class="asset-dropzone">
-                                <input class="form-control" type="file" name="hero_banner_image" accept="image/jpeg,image/png,image/webp">
+                            <div>
+                                <input class="form-control" type="file" name="hero_banner_image" accept="image/*,.heic,.heif" data-optimize-image="banner" data-layout="compact" data-max-dimension="1600" data-default-quality="0.82">
                                 <small style="display:block; color:var(--appr-text-muted); margin-top:6px; font-size:0.75rem;">
-                                    ابعاد پیشنهادی: حداقل ۱۲۰۰ در ۴۲۰ پیکسل (فرمت JPG، PNG یا WEBP، حداکثر ۳ مگابایت).
+                                    ابعاد پیشنهادی: حداقل ۱۲۰۰ در ۴۲۰ پیکسل (فرمت JPG، PNG، WEBP یا HEIC، حداکثر ۳ مگابایت).
                                 </small>
                             </div>
                         </div>

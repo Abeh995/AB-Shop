@@ -17,13 +17,17 @@ require APP_ROOT . '/views/layout/header.php';
         <div class="categories-hub-grid">
             <?php foreach ($categories as $cat):
                 $children = $childrenByParent[(int) $cat['id']] ?? [];
-                $img = $cat['image'] ? UPLOAD_URL . e($cat['image']) : '';
+                $catHubMedia = !empty($cat['image'])
+                    ? mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $cat['image'], [
+                        'sizes' => '56px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 56,
+                    ])
+                    : null;
             ?>
             <div class="category-hub-card">
                 <a href="/category/<?= e($cat['slug']) ?>" class="category-hub-card-header">
                     <div class="category-hub-icon-wrap">
-                        <?php if ($img): ?>
-                            <img src="<?= $img ?>" alt="<?= e($cat['name']) ?>" width="56" height="56" loading="lazy" class="category-hub-img">
+                        <?php if ($catHubMedia): ?>
+                            <img src="<?= e($catHubMedia['src']) ?>" <?= $catHubMedia['srcset'] !== '' ? 'srcset="' . e($catHubMedia['srcset']) . '" sizes="56px"' : '' ?> alt="<?= e($cat['name']) ?>" width="<?= (int) ($catHubMedia['width'] ?: 56) ?>" height="<?= (int) ($catHubMedia['height'] ?: 56) ?>" loading="lazy" decoding="async" class="category-hub-img">
                         <?php else: ?>
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="3" y="3" width="7" height="7" rx="1.5"/>

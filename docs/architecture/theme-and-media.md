@@ -40,6 +40,16 @@ All uploaded files are assigned deterministic, human-readable, and collision-fre
 
 Helper functions `generateStandardFilename()` and `renameUploadedImage()` in `app/core/functions.php` manage standard naming upon database record insertion.
 
+### Responsive WebP Variants (`app/services/MediaService.php`)
+To avoid serving 1600px master images into 40px–300px storefront slots while preserving original high-resolution masters for `og:image`, Schema.org JSON-LD, and sitemaps:
+- **Deterministic Variant Naming**: `{base}-w{width}.webp` alongside the original `{base}.{ext}` (zero database schema changes).
+- **Product, Category, Gift & Hero Banner Widths**: `[320, 480, 640, 960, 1280]` generated via PHP GD (`quality = 76`), never upscaling above original width.
+- **Branding Logo Widths**: `[96, 192]` generated via PHP GD (`quality = 80`; `.svg` logos bypass rasterization).
+- **Lifecycle & Cleanup**: `handleProductImageUpload()`, `renameUploadedImage()`, `saveBrandingLogo()`, and `saveHeroBannerImage()` generate variants automatically on upload; `mediaDeleteWithVariants()` removes all variants whenever an image is replaced or deleted.
+- **Storefront Resolution**: `mediaBuildResponsiveAttrs()` emits `src`, `srcset`, `sizes`, and aspect-accurate `width`/`height` attributes (with safe fallback to the original URL if variants are absent), synced with `<link rel="preload" as="image" imagesrcset="..." imagesizes="...">` on LCP hero/product images.
+- **Backfill**: `admin/backfill_image_variants.php` safely creates missing variants for existing uploads in CLI mode or batched super-admin AJAX mode without modifying originals.
+- **Admin Upload Guard**: Every image `<input type="file">` in `views/admin/` must declare `data-optimize-image` (or explicit `data-optimize-exempt`), enforced by `php tools/verify.php`.
+
 ---
 
 ## 3. WebP Delivery Architecture (`img.php`)

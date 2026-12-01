@@ -39,18 +39,33 @@ if (!empty($trustBarEnabled)) {
 $hasCategories = !empty($categories);
 $hasHeroImage = !empty($homeHeroImage);
 $heroImageIsBanner = ($homeHeroImageKind ?? 'product') === 'banner';
-$heroImageWidth = 1200;
-$heroImageHeight = $heroImageIsBanner ? 420 : 1200;
+$heroImageWidth = !empty($homeHeroMedia['width']) ? (int) $homeHeroMedia['width'] : 1200;
+$heroImageHeight = !empty($homeHeroMedia['height']) ? (int) $homeHeroMedia['height'] : ($heroImageIsBanner ? 420 : 1200);
 $heroImageAlt = trim((string) ($homeHeroImageAlt ?? '')) ?: $h1Text;
 $categoryJumpTarget = !empty($homeCategoryStripEnabled) ? '#home-category-strip' : '#home-category-grid';
+$homeLogoMedia = !empty($homeLogoUrl)
+    ? mediaBuildResponsiveAttrs(BRANDING_UPLOAD_DIR, BRANDING_UPLOAD_URL, getSetting('site_logo', ''), [
+        'widths'         => MEDIA_LOGO_WIDTHS,
+        'sizes'          => '44px',
+        'preferredWidth' => 96,
+        'targetHeight'   => 44,
+        'fallbackUrl'    => $homeLogoUrl,
+    ])
+    : null;
 ?>
 <div class="home-page">
     <div class="container">
         <section class="home-hero<?= $hasHeroImage ? '' : ' home-hero--no-image' ?>" aria-labelledby="home-hero-title">
             <div class="home-hero__copy">
                 <div class="home-hero__brand">
-                    <?php if (!empty($homeLogoUrl)): ?>
-                        <img src="<?= e($homeLogoUrl) ?>" alt="" width="44" height="44" loading="eager">
+                    <?php if ($homeLogoMedia): ?>
+                        <img src="<?= e($homeLogoMedia['src']) ?>"
+                             <?= $homeLogoMedia['srcset'] !== '' ? 'srcset="' . e($homeLogoMedia['srcset']) . '" sizes="' . e($homeLogoMedia['sizes']) . '"' : '' ?>
+                             alt=""
+                             width="<?= (int) ($homeLogoMedia['width'] ?: 44) ?>"
+                             height="<?= (int) ($homeLogoMedia['height'] ?: 44) ?>"
+                             loading="eager"
+                             decoding="async">
                     <?php endif; ?>
                     <span><?= e(SITE_NAME) ?></span>
                 </div>
@@ -79,11 +94,13 @@ $categoryJumpTarget = !empty($homeCategoryStripEnabled) ? '#home-category-strip'
                     <span class="home-hero__orbit home-hero__orbit--two" aria-hidden="true"></span>
                     <img
                         class="home-hero__image"
-                        src="<?= e($homeHeroImage) ?>"
+                        src="<?= e($homeHeroMedia['src'] ?? $homeHeroImage) ?>"
+                        <?= !empty($homeHeroMedia['srcset']) ? 'srcset="' . e($homeHeroMedia['srcset']) . '" sizes="' . e($homeHeroMedia['sizes']) . '" ' : '' ?>
                         alt="<?= e($heroImageAlt) ?>"
                         width="<?= $heroImageWidth ?>"
                         height="<?= $heroImageHeight ?>"
                         loading="eager"
+                        decoding="sync"
                         fetchpriority="high">
                 </div>
             <?php endif; ?>
@@ -120,8 +137,12 @@ $categoryJumpTarget = !empty($homeCategoryStripEnabled) ? '#home-category-strip'
                     <?php foreach ($categories as $cat): ?>
                         <a href="/category/<?= e($cat['slug']) ?>" class="home-category-chip">
                             <span class="home-category-chip__image">
-                                <?php if (!empty($cat['image'])): ?>
-                                    <img src="<?= UPLOAD_URL . e($cat['image']) ?>" alt="" width="56" height="56" loading="lazy" decoding="async">
+                                <?php if (!empty($cat['image'])):
+                                    $chipMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $cat['image'], [
+                                        'sizes' => '44px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 56,
+                                    ]);
+                                ?>
+                                    <img src="<?= e($chipMedia['src']) ?>" <?= $chipMedia['srcset'] !== '' ? 'srcset="' . e($chipMedia['srcset']) . '" sizes="44px"' : '' ?> alt="" width="<?= (int) ($chipMedia['width'] ?: 56) ?>" height="<?= (int) ($chipMedia['height'] ?: 56) ?>" loading="lazy" decoding="async">
                                 <?php else: ?>
                                     <?= $catIcon ?>
                                 <?php endif; ?>
@@ -163,8 +184,12 @@ $categoryJumpTarget = !empty($homeCategoryStripEnabled) ? '#home-category-strip'
                     <?php foreach ($categories as $cat): ?>
                         <a href="/category/<?= e($cat['slug']) ?>" class="home-category-card">
                             <span class="home-category-card__media<?= empty($cat['image']) ? ' home-category-card__media--empty' : '' ?>">
-                                <?php if (!empty($cat['image'])): ?>
-                                    <img src="<?= UPLOAD_URL . e($cat['image']) ?>" alt="" width="320" height="320" loading="lazy" decoding="async">
+                                <?php if (!empty($cat['image'])):
+                                    $catCardMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $cat['image'], [
+                                        'sizes' => '(max-width: 639px) 46vw, (max-width: 859px) 23vw, 220px', 'preferredWidth' => 480, 'maxSrcsetWidth' => 960, 'targetWidth' => 320,
+                                    ]);
+                                ?>
+                                    <img src="<?= e($catCardMedia['src']) ?>" <?= $catCardMedia['srcset'] !== '' ? 'srcset="' . e($catCardMedia['srcset']) . '" sizes="' . e($catCardMedia['sizes']) . '"' : '' ?> alt="" width="<?= (int) ($catCardMedia['width'] ?: 320) ?>" height="<?= (int) ($catCardMedia['height'] ?: 320) ?>" loading="lazy" decoding="async">
                                 <?php else: ?>
                                     <?= $catIcon ?>
                                 <?php endif; ?>

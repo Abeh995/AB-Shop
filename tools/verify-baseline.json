@@ -117,7 +117,7 @@
         "view_inline_style:views/admin/settings_partials/_tab_legal_cms.php": 9,
         "view_inline_style:views/admin/settings_partials/_tab_orders.php": 3,
         "view_inline_style:views/admin/settings_partials/_tab_payments.php": 12,
-        "view_inline_style:views/admin/settings_partials/_tab_seo_social.php": 6,
+        "view_inline_style:views/admin/settings_partials/_tab_seo_social.php": 4,
         "view_inline_style:views/admin/settings_partials/_tab_workstations.php": 17,
         "view_inline_style:views/admin/shipping_method_edit.php": 4,
         "view_inline_style:views/admin/shipping_methods_partials/_kpis.php": 1,

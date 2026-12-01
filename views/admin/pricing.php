@@ -128,7 +128,7 @@ require APP_ROOT . '/views/admin/layout/header.php';
                     <tbody>
                     <?php foreach ($products as $p):
                         $costVal = $p['cost_price'] !== null ? (int)$p['cost_price'] : 0;
-                        $imgUrl = !empty($p['image']) ? UPLOAD_URL . e($p['image']) : '';
+                        $imgUrl = !empty($p['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320, '')) : '';
                     ?>
                         <tr class="pricing-item-row"
                             data-id="<?= (int)$p['id'] ?>"

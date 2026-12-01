@@ -139,6 +139,7 @@ them silently is worse than asking first.
     - **Single Source of Truth Component Registry**: Before writing any UI interaction, formatter, modal, search, or component, check `docs/COMPONENTS.md`. Re-implementing an existing helper (e.g. `toFaDigits`, `formatBytes`, `showToast`, `escapeHtml`, live search) is strictly prohibited.
     - **The Rule of Two**: If interaction logic or a utility pattern is needed across more than one view or script, it MUST be extracted into a shared reusable component or helper (`assets/js/ab-kit/`, `views/admin/components/`, or `app/core/`). Never copy-paste.
     - **Declarative Admin Views (`data-ab-*`)**: Admin views must NOT contain heavy inline `<script>` tags (hard limit 20 lines). All interactive behaviors (autocomplete, modals, image uploads, toasts, table filters) are declared via HTML data-attributes (`data-ab-*`) and handled by shared scripts.
+    - **Mandatory Admin Image Optimizer (`data-optimize-image`)**: Every `<input type="file">` accepting images in `views/admin/` MUST attach `data-optimize-image` (wired to `assets/js/admin-image-optimizer.js`), and server-side handlers MUST generate/clean responsive WebP variants via `MediaService.php`. Enforced by `php tools/verify.php`.
     - **CSS Design Token Discipline**: Colors, radiuses, and shadows MUST come from the unified `:root` variables in `admin.css`. Individual page stylesheets must never declare competing `:root` palettes or hardcode raw `#hex` values.
     - **Ratchet Baseline Enforced**: `php tools/verify.php` enforces a strict ratchet baseline (`tools/verify-baseline.json`). Introducing new duplicate functions, inline scripts >20 lines, or un-baselined CSS deviations will immediately FAIL the quality gate.
 12. **Autonomous Complexity Triage & Focus Mode (`/focus`).**
@@ -237,7 +238,7 @@ Documentation must remain compact, modular, and token-efficient for AI agents:
   direction (read before writing any CSS/HTML for the redesign effort).
 - `docs/SEO.md` — SEO standards and what's implemented vs. planned.
 - `docs/AI_SKILLS.md` — recommended Agent Skills for this project's stack.
-- `.agents/skills/` — project skills (`ab-socks-focus`, `ab-socks-admin-page`, `ab-socks-refactor`, `ab-socks-ui-kit`, `ab-socks-workflow`, `ab-socks-seo`, `backlog`).
+- `.agents/skills/` — project skills (`ab-socks-focus`, `ab-socks-admin-page`, `ab-socks-client-front`, `ab-socks-client-back`, `ab-socks-refactor`, `ab-socks-ui-kit`, `ab-socks-workflow`, `ab-socks-seo`, `creative-ux`, `backlog`).
 - `SECURITY.md` — security posture, what's covered, what's open.
 - `CONTRIBUTING.md` — commit conventions, branch/PR expectations.
 - `README-DEPLOY.md` — gitignored, deployment runbook for the human owner.

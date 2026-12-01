@@ -11,7 +11,7 @@
  * 5) Load services (app/services) — payment gateway, SMS, coupons
  */
 
-define('APP_VERSION', '1.45.0');
+define('APP_VERSION', '1.46.0');
 define('APP_ROOT', dirname(__DIR__));
 
 // ---------- Secure session settings, applied before the session starts ----------
@@ -61,6 +61,7 @@ require_once __DIR__ . '/core/settings.php';
 require_once __DIR__ . '/core/auth.php';
 require_once __DIR__ . '/core/customer_auth.php';
 require_once __DIR__ . '/core/cart.php';
+require_once __DIR__ . '/core/crypto.php';
 require_once __DIR__ . '/core/mailbox.php';
 
 // ---------- Services ----------
@@ -79,6 +80,7 @@ require_once __DIR__ . '/services/OrderService.php';
 require_once __DIR__ . '/services/CardToCardReceiptService.php';
 require_once __DIR__ . '/services/MailboxService.php';
 require_once __DIR__ . '/services/ProductService.php';
+require_once __DIR__ . '/services/MediaService.php';
 require_once __DIR__ . '/services/SettingService.php';
 require_once __DIR__ . '/services/StorefrontService.php';
 require_once __DIR__ . '/services/ThemeService.php';
@@ -89,6 +91,7 @@ require_once __DIR__ . '/services/DiagnosticService.php';
 require_once __DIR__ . '/services/TagService.php';
 require_once __DIR__ . '/services/SearchService.php';
 require_once __DIR__ . '/services/SeoService.php';
+require_once __DIR__ . '/services/GeminiService.php';
 
 /**
  * Render a view with a given set of variables (keeps logic separate from presentation).

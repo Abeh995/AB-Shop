@@ -157,6 +157,7 @@
         "$ogImage",
         "$jsonLd",
         "$preloadHeroImage",
+        "$preloadHeroImageAttrs",
         "$pageStylesheets"
       ]
     },
@@ -267,7 +268,8 @@
         "badgeText",
         "badgeTone",
         "actionForm",
-        "eager"
+        "eager",
+        "sizes"
       ]
     },
     {

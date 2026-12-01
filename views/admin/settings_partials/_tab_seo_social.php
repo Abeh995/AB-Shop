@@ -233,4 +233,114 @@
             </div>
         </form>
     </div>
+
+    <div class="settings-card settings-card--spaced">
+        <div class="settings-card-header">
+            <div>
+                <h3 class="settings-card-title">🤖 دستیار هوش مصنوعی سئو و جئو (Gemini Vision AI)</h3>
+                <p class="settings-card-subtitle">تنظیم کلید API، مدل بینایی و پروکسی اختصاصی برای تولید هوشمند نام، توضیحات، مشخصات و برچسب‌های محصول از روی تصویر</p>
+            </div>
+        </div>
+
+        <form method="post" action="settings.php">
+            <?= csrfField() ?>
+            <input type="hidden" name="section" value="gemini_ai">
+            <input type="hidden" name="tab" value="seo_social">
+
+            <div class="settings-card-body">
+
+                <label class="settings-toggle-wrap">
+                    <div class="toggle-info">
+                        <span class="toggle-label">فعال‌سازی دستیار هوش مصنوعی Gemini در فرم محصول</span>
+                        <p class="toggle-desc">در صورت فعال بودن و ثبت کلید API، امکان تحلیل خودکار تصویر محصول و پیشنهاد اطلاعات سئو و جئو در فرم محصول فعال می‌شود.</p>
+                    </div>
+                    <div class="toggle-switch">
+                        <input type="checkbox" name="gemini_enabled" value="1" <?= ($geminiEnabled ?? false) ? 'checked' : '' ?>>
+                        <span class="toggle-slider"></span>
+                    </div>
+                </label>
+
+                <div class="settings-fieldset">
+                    <div class="fieldset-title">
+                        <span>🔑 اتصال، کلید API و پروکسی</span>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="gemini-key-label-row">
+                            <label class="gemini-field-label" for="geminiApiKeyInput">کلید API جمنای (Google AI Studio):</label>
+                            <?php if (!empty($geminiHasApiKey)): ?>
+                                <span class="ab-badge" data-state="success"><span class="ab-badge-dot"></span>کلید رمزنگاری‌شده ذخیره شده است</span>
+                            <?php else: ?>
+                                <span class="ab-badge" data-state="muted"><span class="ab-badge-dot"></span>کلید تنظیم نشده است</span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="gemini-key-row">
+                            <input
+                                class="form-control mono-num"
+                                id="geminiApiKeyInput"
+                                type="password"
+                                name="gemini_api_key"
+                                dir="ltr"
+                                autocomplete="new-password"
+                                value=""
+                                placeholder="<?= !empty($geminiHasApiKey) ? '•••••••••••••••••••• (برای حفظ کلید فعلی خالی بگذارید)' : 'AIzaSy...' ?>"
+                            >
+                            <?php if (!empty($geminiHasApiKey)): ?>
+                                <label class="settings-check-card gemini-key-remove">
+                                    <span>حذف کلید فعلی</span>
+                                    <input type="checkbox" name="remove_gemini_api_key" value="1">
+                                </label>
+                            <?php endif; ?>
+                        </div>
+                        <p class="form-helper">کلید با رمزنگاری AES-256-GCM در سرور ذخیره می‌شود و مقدار آن هرگز در کد صفحه یا مرورگر ارسال نخواهد شد.</p>
+                    </div>
+
+                    <div class="settings-grid-2">
+                        <div class="form-group">
+                            <label class="settings-field-label" for="geminiModelInput">مدل پیش‌فرض Gemini:</label>
+                            <input
+                                class="form-control mono-num"
+                                id="geminiModelInput"
+                                type="text"
+                                name="gemini_model"
+                                dir="ltr"
+                                list="geminiModelOptions"
+                                value="<?= e($geminiModel ?? 'gemini-3.8-flash') ?>"
+                                placeholder="gemini-3.8-flash"
+                            >
+                            <datalist id="geminiModelOptions">
+                                <option value="gemini-3.8-flash">
+                                <option value="gemini-3.5-flash-lite">
+                                <option value="gemini-3-flash-preview">
+                            </datalist>
+                            <p class="form-helper">از فهرست مدل‌های پیشنهادی انتخاب کنید یا شناسه مدل دلخواه را وارد نمایید.</p>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="settings-field-label" for="geminiEndpointInput">آدرس پروکسی / Base URL اختصاصی (اختیاری):</label>
+                            <input
+                                class="form-control mono-num"
+                                id="geminiEndpointInput"
+                                type="url"
+                                name="gemini_endpoint"
+                                dir="ltr"
+                                value="<?= e($geminiEndpoint ?? '') ?>"
+                                placeholder="https://your-gemini-proxy.workers.dev"
+                            >
+                            <p class="form-helper">برای هاست‌های اشتراکی داخل ایران، استفاده از یک پروکسی Cloudflare Worker (فایل <code>tools/cloudflare-gemini-proxy.js</code>) تحریم IP را بدون افشای کلید API در مرورگر دور می‌زند.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-form-actions gemini-actions-bar">
+                    <button type="button" id="geminiTestConnectionBtn" class="ab-btn ab-btn--outline">تست اتصال به Gemini</button>
+                    <button type="submit" class="btn-set-save">
+                        <span>ذخیره تنظیمات Gemini AI</span>
+                    </button>
+                </div>
+                <div id="geminiTestStatus" class="gemini-test-status" role="status" aria-live="polite" hidden></div>
+
+            </div>
+        </form>
+    </div>
 </div>

@@ -5,9 +5,13 @@
 
     <section class="c-section section">
         <div class="section-title category-header-wrap">
-            <?php if (!empty($category['image'])): ?>
+            <?php if (!empty($category['image'])):
+                $catHeaderMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $category['image'], [
+                    'sizes' => '64px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 72,
+                ]);
+            ?>
                 <div class="category-header-icon">
-                    <img src="<?= UPLOAD_URL . e($category['image']) ?>" alt="<?= e($category['name']) ?>" width="72" height="72" loading="eager" class="category-header-img">
+                    <img src="<?= e($catHeaderMedia['src']) ?>" <?= $catHeaderMedia['srcset'] !== '' ? 'srcset="' . e($catHeaderMedia['srcset']) . '" sizes="64px"' : '' ?> alt="<?= e($category['name']) ?>" width="<?= (int) ($catHeaderMedia['width'] ?: 72) ?>" height="<?= (int) ($catHeaderMedia['height'] ?: 72) ?>" loading="eager" decoding="async" class="category-header-img">
                 </div>
             <?php endif; ?>
             <div>
@@ -25,9 +29,13 @@
         <div class="category-sub-pills">
             <?php foreach ($subCategories as $sc): ?>
                 <a href="/category/<?= e($sc['slug']) ?>" class="category-card category-sub-pill">
-                    <?php if (!empty($sc['image'])): ?>
+                    <?php if (!empty($sc['image'])):
+                        $subCatMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $sc['image'], [
+                            'sizes' => '40px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 40,
+                        ]);
+                    ?>
                         <span class="cat-icon">
-                            <img src="<?= UPLOAD_URL . e($sc['image']) ?>" alt="<?= e($sc['name']) ?>" width="40" height="40" loading="lazy" class="cat-icon-img">
+                            <img src="<?= e($subCatMedia['src']) ?>" <?= $subCatMedia['srcset'] !== '' ? 'srcset="' . e($subCatMedia['srcset']) . '" sizes="40px"' : '' ?> alt="<?= e($sc['name']) ?>" width="<?= (int) ($subCatMedia['width'] ?: 40) ?>" height="<?= (int) ($subCatMedia['height'] ?: 40) ?>" loading="lazy" decoding="async" class="cat-icon-img">
                         </span>
                     <?php endif; ?>
                     <?= e($sc['name']) ?>

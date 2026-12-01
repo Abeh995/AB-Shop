@@ -55,7 +55,9 @@ $grandTotal = max(0, $subtotal - $discount + $postOrderTotal);
             <table class="c-cart-table cart-table">
                 <?php foreach ($cart['items'] as $item):
                     $p = $item['product'];
-                    $img = !empty($p['image']) ? UPLOAD_URL . e($p['image']) : '/assets/img/placeholder-sock.svg';
+                    $cartImgMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $p['image'] ?? null, [
+                        'sizes' => '64px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 64,
+                    ]);
                     $variantLabel = !empty($item['variant'])
                         ? trim((string) ($item['variant']['size'] ?? '') . ' ' . (string) ($item['variant']['color'] ?? ''))
                         : '';
@@ -63,7 +65,7 @@ $grandTotal = max(0, $subtotal - $discount + $postOrderTotal);
                 <tr class="cart-item-row">
                     <td>
                         <a href="/product/<?= e($p['slug']) ?>" class="c-cart-item__info cart-item-info">
-                            <img src="<?= $img ?>" alt="<?= e($p['name']) ?>" width="64" height="64" class="c-cart-item__img">
+                            <img src="<?= e($cartImgMedia['src']) ?>" <?= $cartImgMedia['srcset'] !== '' ? 'srcset="' . e($cartImgMedia['srcset']) . '" sizes="64px"' : '' ?> alt="<?= e($p['name']) ?>" width="<?= (int) ($cartImgMedia['width'] ?: 64) ?>" height="<?= (int) ($cartImgMedia['height'] ?: 64) ?>" loading="lazy" decoding="async" class="c-cart-item__img">
                             <div>
                                 <div class="c-cart-item__name cart-item-name"><?= e($p['name']) ?></div>
                                 <?php if ($variantLabel !== ''): ?>
@@ -107,12 +109,14 @@ $grandTotal = max(0, $subtotal - $discount + $postOrderTotal);
                     <h3 class="c-text-md c-mb-3">پیشنهاد بعد از سبد شما</h3>
                     <table class="c-cart-table cart-table">
                         <?php foreach ($postOrderLines as $line):
-                            $giftImg = !empty($line['image']) ? UPLOAD_URL . e($line['image']) : '/assets/img/placeholder-sock.svg';
+                            $giftImgMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $line['image'] ?? null, [
+                                'sizes' => '64px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 64,
+                            ]);
                         ?>
                         <tr class="cart-item-row">
                             <td>
                                 <div class="c-cart-item__info cart-item-info">
-                                    <img src="<?= $giftImg ?>" alt="<?= e($line['name']) ?>" width="64" height="64" class="c-cart-item__img">
+                                    <img src="<?= e($giftImgMedia['src']) ?>" <?= $giftImgMedia['srcset'] !== '' ? 'srcset="' . e($giftImgMedia['srcset']) . '" sizes="64px"' : '' ?> alt="<?= e($line['name']) ?>" width="<?= (int) ($giftImgMedia['width'] ?: 64) ?>" height="<?= (int) ($giftImgMedia['height'] ?: 64) ?>" loading="lazy" decoding="async" class="c-cart-item__img">
                                     <div class="c-cart-item__name cart-item-name"><?= e($line['name']) ?></div>
                                 </div>
                             </td>

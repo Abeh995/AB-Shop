@@ -218,6 +218,25 @@
           "description": "بررسی وضعیت فعال‌بودن و استخراج تنظیمات نمایش اینماد برای هر بخش مجاز (فوتر، درباره ما، تسویه حساب)"
         }
       ]
+    },
+    {
+      "module": "Media",
+      "path": "app/services/MediaService.php",
+      "description": "سرویس تولید واریانت‌های واکنش‌گرای WebP و محاسبه ابعاد و srcset امن برای تصاویر ویترین",
+      "functions": [
+        {
+          "name": "mediaBuildResponsiveAttrs",
+          "params": ["string $dir", "string $urlPrefix", "?string $filename", "array $options = []"],
+          "returns": "array{src: string, srcset: string, sizes: string, width: ?int, height: ?int, orig_width: ?int, orig_height: ?int, type: string, has_variants: bool}",
+          "description": "تولید خودکار src، srcset، sizes و ابعاد متناسب تصویر با Fallback امن به فایل اصلی"
+        },
+        {
+          "name": "mediaResolveVariantUrl",
+          "params": ["string $dir", "string $urlPrefix", "?string $filename", "int $preferredWidth = 320", "?string $fallbackUrl = '/assets/img/placeholder-sock.svg'"],
+          "returns": "string",
+          "description": "یافتن نزدیک‌ترین واریانت موجود به عرض درخواستی برای اندپوینت‌های JSON و لیست‌ها"
+        }
+      ]
     }
   ],
   "ajax": [

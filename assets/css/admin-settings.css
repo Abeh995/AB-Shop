@@ -550,3 +550,79 @@
     margin-bottom: 6px;
     color: var(--set-text-main);
 }
+
+/* ==========================================================================
+   9. Gemini Vision AI Settings Card (Token-driven, RTL-logical)
+   ========================================================================== */
+@layer pages {
+  .settings-card--spaced {
+    margin-block-start: var(--space-5);
+  }
+
+  .gemini-key-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-end: var(--space-2);
+  }
+
+  .gemini-field-label {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .gemini-key-row {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .gemini-key-row .form-control {
+    flex: 1 1 18rem;
+  }
+
+  .gemini-key-remove {
+    flex: 0 0 auto;
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .gemini-actions-bar {
+    flex-wrap: wrap;
+  }
+
+  .gemini-test-status {
+    margin-block-start: var(--space-3);
+    padding-block: var(--space-3);
+    padding-inline: var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+  }
+
+  .gemini-test-status[data-state="success"] {
+    background: var(--success-soft);
+    border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+    color: var(--success-ink);
+  }
+
+  .gemini-test-status[data-state="error"] {
+    background: var(--danger-soft);
+    border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+    color: var(--danger-ink);
+  }
+
+  .gemini-test-meta {
+    margin-block-start: var(--space-1);
+    font-size: var(--text-xs);
+    opacity: 0.9;
+  }
+}

@@ -28,11 +28,17 @@
 
                 <div class="form-row">
                     <div class="form-group" style="flex: 2;">
-                        <label style="font-weight: 600;">نام کامل محصول <span style="color: var(--color-danger);">*</span></label>
+                        <label class="ai-anchor-label" style="font-weight: 600;">
+                            <span>نام کامل محصول <span style="color: var(--color-danger);">*</span></span>
+                            <span class="ab-badge ab-ai-badge" data-state="info">ورودی کلیدی AI</span>
+                        </label>
                         <input class="form-control" type="text" id="productNameInput" name="name" value="<?= e($product['name'] ?? '') ?>" placeholder="مثلاً: جوراب ساق‌دار نخی اعلا طرح آلیس" required>
                     </div>
                     <div class="form-group" style="flex: 1.2;">
-                        <label style="font-weight: 600;">دسته‌بندی <span style="color: var(--color-danger);">*</span></label>
+                        <label class="ai-anchor-label" style="font-weight: 600;">
+                            <span>دسته‌بندی <span style="color: var(--color-danger);">*</span></span>
+                            <span class="ab-badge ab-ai-badge" data-state="info">ورودی کلیدی AI</span>
+                        </label>
                         <select class="form-control" name="category_id" required>
                             <option value="">انتخاب دسته‌بندی</option>
                             <?php foreach ($categories as $c): ?>
@@ -308,6 +314,44 @@
                     <span class="serp-badge">رتبه ۱ گوگل و AI</span>
                 </div>
 
+                <!-- Gemini Vision AI Assistant Panel -->
+                <div class="ai-assistant-panel" id="geminiAssistantPanel" data-product-id="<?= (int) ($product['id'] ?? 0) ?>">
+                    <div class="ai-assistant-header">
+                        <div class="ai-assistant-title-row">
+                            <span class="ai-assistant-title">✨ دستیار هوشمند تولید سئو و مشخصات (Gemini Vision)</span>
+                            <span class="ab-badge" data-state="<?= !empty($geminiConfigured) ? 'success' : 'warning' ?>">
+                                <?= !empty($geminiConfigured) ? 'آماده تحلیل' : 'نیازمند پیکربندی' ?>
+                            </span>
+                        </div>
+                        <p class="ai-assistant-desc">
+                            هوش مصنوعی Gemini تصویر شاخص محصول را همراه با ورودی‌های کلیدی (تصویر، نام، دسته‌بندی و درصد پنبه) تحلیل کرده و هم برای فیلدهای خالی و هم برای بهبود فیلدهای تکمیل‌شده، پیشنهاد قابل بازبینی ارائه می‌دهد؛ هیچ مقداری بدون تایید شما جایگزین نمی‌شود.
+                        </p>
+                    </div>
+
+                    <div class="ai-anchor-strip" aria-label="وضعیت ورودی‌های کلیدی هوش مصنوعی">
+                        <span class="ai-anchor-pill" id="aiAnchorImage">تصویر محصول</span>
+                        <span class="ai-anchor-pill" id="aiAnchorName">نام محصول</span>
+                        <span class="ai-anchor-pill" id="aiAnchorCategory">دسته‌بندی</span>
+                        <span class="ai-anchor-pill" id="aiAnchorCotton">درصد پنبه</span>
+                    </div>
+
+                    <div class="ai-assistant-controls">
+                        <input type="text" id="aiAdminHintInput" class="form-control form-control-sm" placeholder="نکته کوتاه کمکی برای AI (اختیاری، مثلاً: مناسب باشگاه، برند X، ۸۵٪ نخ‌پنبه)...">
+                        <button type="button" id="geminiSuggestBtn" class="ab-btn ab-btn--primary" <?= empty($geminiConfigured) ? 'disabled' : '' ?>>✨ پیشنهاد هوشمند سئو و جئو با Gemini</button>
+                    </div>
+
+                    <?php if (empty($geminiConfigured)): ?>
+                    <div class="ab-alert ai-config-alert" data-state="warning">
+                        <div class="ab-alert__content">
+                            <p class="ab-alert__message">
+                                سرویس دستیار هوشمند Gemini هنوز فعال یا پیکربندی نشده است.
+                                <a href="settings.php#seo_social" class="ai-config-link">پیکربندی در تنظیمات سئو و هوش مصنوعی</a>
+                            </p>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
                 <!-- Google SERP Snippet Preview Box -->
                 <div class="serp-preview-box">
                     <span class="serp-preview-meta">پیش‌نمایش در نتایج گوگل (SERP Preview):</span>
@@ -536,7 +580,10 @@
                     <div class="seo-specs-grid">
                         <!-- 1. Fiber Composition -->
                         <div>
-                            <label class="seo-specs-label" for="specCotton">درصد پنبه / الیاف:</label>
+                            <label class="seo-specs-label ai-anchor-label" for="specCotton">
+                                <span>درصد پنبه / الیاف:</span>
+                                <span class="ab-badge ab-ai-badge" data-state="info">ورودی کلیدی AI</span>
+                            </label>
                             <input type="text" id="specCotton" name="material_specs[درصد پنبه]" class="form-control form-control-sm" value="<?= e($pSpecs['درصد پنبه'] ?? '۱۰۰٪ نخ‌پنبه سوپر شانه شده') ?>">
                             <?php if (!empty($specPresets['درصد پنبه'])): ?>
                             <div class="ab-quick-chips">
@@ -656,8 +703,11 @@
             </div>
 
             <!-- 2. Primary Product Image (Cover) -->
-            <div class="admin-card">
-                <h3 style="margin-top: 0; margin-bottom: 14px; font-size: 1.05rem;">تصویر شاخص (کاور)</h3>
+            <div class="admin-card" id="productCoverCard" data-has-saved-image="<?= !empty($product['image']) ? '1' : '0' ?>">
+                <h3 class="ai-cover-card-title" style="margin-top: 0; margin-bottom: 14px; font-size: 1.05rem;">
+                    <span>تصویر شاخص (کاور)</span>
+                    <span class="ab-badge ab-ai-badge" data-state="primary">ورودی اصلی AI</span>
+                </h3>
 
                 <div style="text-align: center; margin-bottom: 14px;">
                     <?php if (!empty($product['image'])): ?>
@@ -728,6 +778,29 @@
         </div>
     </div>
 </form>
+
+<dialog id="aiSuggestionModal" class="ab-modal ab-modal--xl" data-ab-modal aria-labelledby="aiSuggestionModalTitle">
+    <div class="ab-modal__header">
+        <h3 id="aiSuggestionModalTitle" class="ab-modal__title">بازبینی و تایید پیشنهادهای Gemini</h3>
+        <button type="button" class="ab-icon-btn ab-icon-btn--sm ab-modal__close" data-ab-modal-close aria-label="بستن">✕</button>
+    </div>
+    <div class="ab-modal__body">
+        <div id="aiModalNotes" class="ab-alert" data-state="info" hidden></div>
+        <div class="ai-modal-toolbar">
+            <div class="ai-modal-toolbar-actions">
+                <button type="button" id="aiSelectSmartBtn" class="ab-btn ab-btn--sm ab-btn--outline">انتخاب فیلدهای خالی/پیش‌فرض</button>
+                <button type="button" id="aiSelectAllBtn" class="ab-btn ab-btn--sm ab-btn--outline">انتخاب همه</button>
+                <button type="button" id="aiDeselectAllBtn" class="ab-btn ab-btn--sm ab-btn--outline">لغو همه</button>
+            </div>
+            <span id="aiSelectedCountBadge" class="ab-badge" data-state="muted"></span>
+        </div>
+        <div id="aiSuggestionList" class="ai-suggestion-list"></div>
+    </div>
+    <div class="ab-modal__footer">
+        <button type="button" class="ab-btn ab-btn--outline" data-ab-modal-close>انصراف</button>
+        <button type="button" id="aiApplySuggestionsBtn" class="ab-btn ab-btn--primary">اعمال موارد تاییدشده روی فرم</button>
+    </div>
+</dialog>
 
 <script id="productEditTagData" type="application/json"><?= json_encode(['allTags' => $allTags, 'selectedTagIds' => array_values($productTagIds)], JSON_UNESCAPED_UNICODE) ?></script>
 <script src="<?= e(asset('/assets/js/admin-product-edit.js')) ?>"></script>

@@ -18,6 +18,15 @@ $googleVerification = getSetting('google_site_verification', '');
 $bingVerification = getSetting('bing_site_verification', '');
 
 $logoUrl = siteLogoUrl();
+$logoMedia = ($logoUrl !== null)
+    ? mediaBuildResponsiveAttrs(BRANDING_UPLOAD_DIR, BRANDING_UPLOAD_URL, getSetting('site_logo', ''), [
+        'widths'         => MEDIA_LOGO_WIDTHS,
+        'sizes'          => '44px',
+        'preferredWidth' => 96,
+        'targetHeight'   => 42,
+        'fallbackUrl'    => $logoUrl,
+    ])
+    : null;
 $announcementBarEnabled = getSetting('announcement_bar_enabled', '0') === '1';
 $announcementBarText = getSetting('announcement_bar_text', '');
 $announcementBarLink = getSetting('announcement_bar_link', '');
@@ -72,7 +81,15 @@ $headerLoggedIn = isCustomerLoggedIn();
 <meta name="twitter:image" content="<?= e($ogImage) ?>">
 <?php endif; ?>
 
-<?php if (!empty($preloadHeroImage)): ?>
+<?php if (!empty($preloadHeroImageAttrs) && is_array($preloadHeroImageAttrs)): ?>
+<!-- Core Web Vitals: Preload LCP Candidate Image -->
+<link rel="preload" as="image"
+      href="<?= e($preloadHeroImageAttrs['src']) ?>"
+      <?= !empty($preloadHeroImageAttrs['srcset']) ? 'imagesrcset="' . e($preloadHeroImageAttrs['srcset']) . '" ' : '' ?>
+      <?= !empty($preloadHeroImageAttrs['sizes']) ? 'imagesizes="' . e($preloadHeroImageAttrs['sizes']) . '" ' : '' ?>
+      type="<?= e($preloadHeroImageAttrs['type'] ?? 'image/webp') ?>"
+      fetchpriority="high">
+<?php elseif (!empty($preloadHeroImage)): ?>
 <!-- Core Web Vitals: Preload LCP Candidate Image -->
 <link rel="preload" as="image" href="<?= e($preloadHeroImage) ?>" type="image/webp" fetchpriority="high">
 <?php endif; ?>
@@ -97,8 +114,7 @@ if ($themeCss !== '' && preg_match('/--color-primary:\s*([^;}\s]+)/', $themeCss,
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="<?= e($themeColorHex) ?>">
 <meta name="csrf-token" content="<?= e(csrfToken()) ?>">
-<link rel="preconnect" href="https://cdn.jsdelivr.net">
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+<link rel="preload" href="/assets/fonts/Vazirmatn-wght-v33.003.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('/assets/css/client-tokens.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('/assets/css/client-base.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('/assets/css/client-layout.css')) ?>">
@@ -245,8 +261,14 @@ if (!empty($jsonLd)) {
         </nav>
 
         <a href="/" class="logo">
-            <?php if ($logoUrl): ?>
-                <img src="<?= e($logoUrl) ?>" alt="<?= e(SITE_NAME) ?>" width="120" height="40" class="logo-img">
+            <?php if ($logoMedia): ?>
+                <img src="<?= e($logoMedia['src']) ?>"
+                     <?= $logoMedia['srcset'] !== '' ? 'srcset="' . e($logoMedia['srcset']) . '" sizes="' . e($logoMedia['sizes']) . '"' : '' ?>
+                     alt="<?= e(SITE_NAME) ?>"
+                     width="<?= (int) ($logoMedia['width'] ?: 42) ?>"
+                     height="<?= (int) ($logoMedia['height'] ?: 42) ?>"
+                     decoding="async"
+                     class="logo-img">
             <?php else: ?>
                 <?= e(SITE_NAME) ?>
             <?php endif; ?>
