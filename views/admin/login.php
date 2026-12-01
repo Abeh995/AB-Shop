@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ورود به پنل مدیریت</title>
 <meta name="robots" content="noindex, nofollow">
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+<link rel="preload" href="/assets/fonts/Vazirmatn-wght-v33.003.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('/assets/css/admin-tokens.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('/assets/css/admin-base.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('/assets/css/admin-shell.css')) ?>">

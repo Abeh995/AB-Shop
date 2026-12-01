@@ -50,29 +50,34 @@ $categories = ($homeCategoriesEnabled || $homeCategoryStripEnabled) ? getHomeCat
 $featured = $homeFeaturedEnabled ? getHomeFeaturedProducts($homeFeaturedLimit) : [];
 $newest = $homeNewestEnabled ? getHomeNewestProducts($homeNewestLimit) : [];
 
-// Prefer the admin-managed hero asset; otherwise use a real catalog image already in memory.
+// Prefer the admin-managed hero asset; otherwise use a real catalog image already on disk.
 $homeHeroImage = null;
+$homeHeroMedia = null;
 $homeHeroImageKind = 'product';
 $homeHeroImageAlt = SITE_NAME;
+$heroDir = UPLOAD_DIR;
+$heroUrlPrefix = UPLOAD_URL;
+$heroFilename = '';
 if ($heroBannerEnabled && !empty($heroBannerImage)) {
-    $homeHeroImage = $heroBannerImage;
+    $heroDir = BRANDING_UPLOAD_DIR;
+    $heroUrlPrefix = BRANDING_UPLOAD_URL;
+    $heroFilename = getSetting('hero_banner_image', '');
     $homeHeroImageKind = 'banner';
     $homeHeroImageAlt = $heroBannerTitle !== '' ? $heroBannerTitle : SITE_NAME;
 } else {
     foreach ([$featured, $newest] as $productList) {
         foreach ($productList as $heroProduct) {
-            if (!empty($heroProduct['image'])) {
-                $homeHeroImage = UPLOAD_URL . $heroProduct['image'];
+            if (!empty($heroProduct['image']) && is_file(UPLOAD_DIR . $heroProduct['image'])) {
+                $heroFilename = $heroProduct['image'];
                 $homeHeroImageAlt = $heroProduct['name'] ?? SITE_NAME;
                 break 2;
             }
         }
     }
-
-    if (empty($homeHeroImage)) {
+    if ($heroFilename === '') {
         foreach ($categories as $heroCategory) {
-            if (!empty($heroCategory['image'])) {
-                $homeHeroImage = UPLOAD_URL . $heroCategory['image'];
+            if (!empty($heroCategory['image']) && is_file(UPLOAD_DIR . $heroCategory['image'])) {
+                $heroFilename = $heroCategory['image'];
                 $homeHeroImageKind = 'category';
                 $homeHeroImageAlt = $heroCategory['name'] ?? SITE_NAME;
                 break;
@@ -80,18 +85,28 @@ if ($heroBannerEnabled && !empty($heroBannerImage)) {
         }
     }
 }
+if ($heroFilename !== '') {
+    $homeHeroMedia = mediaBuildResponsiveAttrs($heroDir, $heroUrlPrefix, $heroFilename, [
+        'widths'         => MEDIA_PRODUCT_WIDTHS,
+        'sizes'          => '(max-width: 639px) min(320px, calc(100vw - 64px)), (max-width: 1179px) 45vw, 520px',
+        'preferredWidth' => 640,
+        'maxSrcsetWidth' => 1280,
+    ]);
+    $homeHeroImage = $homeHeroMedia['src'];
+}
 
+$preloadHeroImageAttrs = $homeHeroMedia;
 $preloadHeroImage = $homeHeroImage ?: null;
 $homeLogoUrl = siteLogoUrl();
 $pageStylesheets = ['/assets/css/client-home.css'];
 
 renderView('site/home', compact(
-    'pageTitle', 'canonicalUrl', 'metaDescription', 'jsonLd', 'preloadHeroImage', 'pageStylesheets',
+    'pageTitle', 'canonicalUrl', 'metaDescription', 'jsonLd', 'preloadHeroImage', 'preloadHeroImageAttrs', 'pageStylesheets',
     'categories', 'featured', 'newest',
     'homeIntroEnabled', 'homeIntroTitle', 'homeIntroSubtitle',
     'heroBannerEnabled', 'heroBannerImage', 'heroBannerBadge',
     'heroBannerTitle', 'heroBannerSubtitle', 'heroBannerCtaText', 'heroBannerCtaUrl',
-    'homeHeroImage', 'homeHeroImageKind', 'homeHeroImageAlt', 'homeLogoUrl',
+    'homeHeroImage', 'homeHeroMedia', 'homeHeroImageKind', 'homeHeroImageAlt', 'homeLogoUrl',
     'trustBarEnabled', 'trustItems',
     'homeCategoriesEnabled', 'homeCategoriesTitle',
     'homeFeaturedEnabled', 'homeFeaturedTitle',

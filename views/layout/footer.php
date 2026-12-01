@@ -10,6 +10,15 @@ $storePhone = getSiteContent('store_phone');
 $storeEmail = getSiteContent('store_email');
 $storeSupportHours = getSiteContent('store_support_hours');
 $footerLogoUrl = siteLogoUrl();
+$footerLogoMedia = ($footerLogoUrl !== null)
+    ? mediaBuildResponsiveAttrs(BRANDING_UPLOAD_DIR, BRANDING_UPLOAD_URL, getSetting('site_logo', ''), [
+        'widths'         => MEDIA_LOGO_WIDTHS,
+        'sizes'          => '44px',
+        'preferredWidth' => 96,
+        'targetHeight'   => 44,
+        'fallbackUrl'    => $footerLogoUrl,
+    ])
+    : null;
 
 $socialLabels = ['instagram' => 'اینستاگرام', 'telegram' => 'تلگرام', 'bale' => 'بله', 'torob' => 'ترب'];
 $socialIcons = [
@@ -44,8 +53,14 @@ $enamadFooterConfig = getStorefrontEnamadConfig('footer');
     <div class="container footer-inner">
         <div class="footer-col footer-col-brand">
             <a href="/" class="footer-logo">
-                <?php if ($footerLogoUrl): ?>
-                    <img src="<?= e($footerLogoUrl) ?>" alt="<?= e(SITE_NAME) ?>" width="108" height="36" loading="lazy">
+                <?php if ($footerLogoMedia): ?>
+                    <img src="<?= e($footerLogoMedia['src']) ?>"
+                         <?= $footerLogoMedia['srcset'] !== '' ? 'srcset="' . e($footerLogoMedia['srcset']) . '" sizes="' . e($footerLogoMedia['sizes']) . '"' : '' ?>
+                         alt="<?= e(SITE_NAME) ?>"
+                         width="<?= (int) ($footerLogoMedia['width'] ?: 44) ?>"
+                         height="<?= (int) ($footerLogoMedia['height'] ?: 44) ?>"
+                         loading="lazy"
+                         decoding="async">
                 <?php else: ?>
                     <?= e(SITE_NAME) ?>
                 <?php endif; ?>

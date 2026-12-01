@@ -98,6 +98,16 @@
     thumbs.forEach(function (thumb) {
       thumb.addEventListener('click', function () {
         const fullSrc = thumb.getAttribute('data-full');
+        const fullSrcset = thumb.getAttribute('data-srcset');
+        const fullSizes = thumb.getAttribute('data-sizes');
+        if (fullSrcset) {
+          mainImg.setAttribute('srcset', fullSrcset);
+        } else {
+          mainImg.removeAttribute('srcset');
+        }
+        if (fullSizes) {
+          mainImg.setAttribute('sizes', fullSizes);
+        }
         if (fullSrc) mainImg.src = fullSrc;
         thumbs.forEach(function (t) { t.classList.remove('active'); });
         thumb.classList.add('active');

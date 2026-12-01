@@ -152,3 +152,4 @@ tools/ui-test/pages.local.json
 # Local dev prototype files
 # =========================================================
 deckmobile_liquid.html
+/ab-temp-elements/

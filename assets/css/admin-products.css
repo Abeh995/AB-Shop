@@ -432,4 +432,298 @@
     font-weight: 600;
   }
 
+  /* ==========================================================================
+     4. Gemini Vision AI Assistant & Approval Modal (product_edit.php)
+     ========================================================================== */
+
+  .ai-cover-card-title,
+  .ai-anchor-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  .ab-ai-badge {
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+
+  .ai-assistant-panel {
+    background: color-mix(in srgb, var(--tone) 5%, var(--surface));
+    border: 1px solid var(--tone-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-4);
+    margin-block-end: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .ai-assistant-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .ai-assistant-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .ai-assistant-title {
+    font-size: var(--text-md);
+    font-weight: 800;
+    color: var(--text);
+  }
+
+  .ai-assistant-desc {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  .ai-anchor-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .ai-anchor-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+  }
+
+  .ai-anchor-pill::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: var(--radius-pill);
+    background: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .ai-anchor-pill.is-ready {
+    background: var(--success-soft);
+    border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+    color: var(--success-ink);
+  }
+
+  .ai-anchor-pill.is-ready::before {
+    background: var(--success);
+  }
+
+  .ai-anchor-pill.is-missing {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text-muted);
+  }
+
+  .ai-assistant-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .ai-assistant-controls .form-control {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  .ai-assistant-controls .ab-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .ai-config-alert {
+    margin-block-end: 0;
+  }
+
+  .ai-config-link {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    margin-inline-start: var(--space-1);
+  }
+
+  /* Approval Modal */
+  .ai-modal-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-end: var(--space-3);
+    padding-block-end: var(--space-3);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .ai-modal-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .ai-suggestion-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    container-type: inline-size;
+  }
+
+  .ai-suggestion-row {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: var(--space-3);
+    background: var(--surface);
+    transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  }
+
+  .ai-suggestion-row.is-checked {
+    border-color: var(--tone-border);
+    background: color-mix(in srgb, var(--tone) 4%, var(--surface));
+  }
+
+  .ai-sug-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-end: var(--space-3);
+  }
+
+  .ai-sug-check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .ai-sug-field-title {
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .ai-sug-badges {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .ai-sug-compare-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  @container (max-width: 40rem) {
+    .ai-sug-compare-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .ai-sug-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .ai-sug-col-label {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .ai-val-box {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-2);
+    font-size: var(--text-sm);
+    color: var(--text);
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .ai-val-box.is-empty {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .ai-val-box.is-ltr {
+    direction: ltr;
+    text-align: start;
+    font-family: monospace;
+  }
+
+  .ai-sug-editor {
+    width: 100%;
+  }
+
+  .ai-tag-pills-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .ai-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .ai-tag-pill.is-matched {
+    background: var(--tone-soft);
+    border-color: var(--tone-border);
+    color: var(--tone-ink);
+  }
+
+  .ai-tag-pill.is-new {
+    background: var(--success-soft);
+    border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+    color: var(--success-ink);
+  }
+
+  .ai-tag-kind {
+    font-size: var(--text-xs);
+    opacity: 0.85;
+    padding-inline: var(--space-1);
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--surface) 75%, transparent);
+  }
+
+  .ai-tags-mode-wrap {
+    margin-block-start: var(--space-2);
+  }
+
 }

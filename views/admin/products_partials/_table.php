@@ -33,7 +33,7 @@ component('data_table', [
     'cell'        => [
         'image' => function($p) {
             $pid = (int)$p['id'];
-            $img = !empty($p['image']) ? UPLOAD_URL . e($p['image']) : '/assets/img/placeholder-sock.svg';
+            $img = !empty($p['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320)) : '/assets/img/placeholder-sock.svg';
             return '<button type="button" class="prod-thumb-box btn-inspect" data-id="' . $pid . '" title="مشاهده پیش‌نمایش در کشو" aria-label="پیش‌نمایش در کشو">'
                 . '<img src="' . $img . '" class="prod-thumb-img" alt="" loading="lazy" width="44" height="44">'
                 . '</button>';

@@ -609,6 +609,37 @@ if (!empty($isolationViolations)) {
     pass("Client/Admin domain isolation guard passed (zero cross-domain asset leaks).");
 }
 
+// 7.1.7 Admin Image Upload Optimizer Guard (all image file inputs must wire data-optimize-image)
+$imageInputViolations = [];
+if (is_dir($root . '/views/admin')) {
+    $imgInputIter = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($root . '/views/admin', RecursiveDirectoryIterator::SKIP_DOTS)
+    );
+    foreach ($imgInputIter as $it) {
+        if ($it->isFile() && $it->getExtension() === 'php') {
+            $rel = normalizeRelPath($it->getRealPath(), $root);
+            $vContent = file_get_contents($it->getRealPath());
+            if (preg_match_all('/<input\b[^>]*type\s*=\s*["\']file["\'][^>]*>/is', $vContent, $mInputs)) {
+                foreach ($mInputs[0] as $tag) {
+                    $isImageInput = !preg_match('/\baccept\s*=/i', $tag)
+                        || preg_match('/\baccept\s*=\s*["\'][^"\']*(?:image\/|\.(?:jpg|jpeg|png|webp|heic|heif|gif))/i', $tag);
+                    if ($isImageInput && !preg_match('/\bdata-optimize-(?:image|exempt)\s*=/i', $tag)) {
+                        $imageInputViolations[] = "Admin view '{$rel}' has an image <input type=\"file\"> missing data-optimize-image";
+                    }
+                }
+            }
+        }
+    }
+}
+if (!empty($imageInputViolations)) {
+    foreach ($imageInputViolations as $iuv) {
+        fail($iuv);
+        $errors++;
+    }
+} else {
+    pass("Admin image optimizer guard passed: all admin image file inputs wire data-optimize-image.");
+}
+
 // 7.2 Compute Current Front-end Metrics
 $currentMetrics = [];
 

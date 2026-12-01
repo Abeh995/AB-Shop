@@ -118,8 +118,10 @@ foreach ($products as $p) {
     $discount = discountPercent($p);
     $stock = (int) ($p['effective_stock'] ?? 0);
 
-    // Format image URL
-    $imgUrl = $p['image'] ? UPLOAD_URL . $p['image'] : '/assets/img/placeholder-sock.svg';
+    // Format image URL using compact thumbnail variant with safe fallback
+    $imgUrl = !empty($p['image'])
+        ? mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320)
+        : '/assets/img/placeholder-sock.svg';
 
     $formattedResults[] = [
         'id' => (int) $p['id'],

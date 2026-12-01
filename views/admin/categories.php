@@ -400,7 +400,7 @@ foreach ($categories as $c) {
                                 <span class="cat-tree-branch"></span>
                                 <?php if (!empty($c['image'])): ?>
                                     <div class="cat-thumb-box" title="<?= e($c['name']) ?>">
-                                        <img src="<?= UPLOAD_URL . e($c['image']) ?>" class="cat-thumb-img" alt="" loading="lazy">
+                                        <img src="<?= e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $c['image'], 320)) ?>" class="cat-thumb-img" alt="" loading="lazy" decoding="async">
                                     </div>
                                 <?php else: ?>
                                     <div class="cat-node-icon <?= !$isRoot ? 'is-sub' : '' ?>">

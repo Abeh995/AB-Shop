@@ -10,6 +10,7 @@
  * - badgeTone (string): 'primary' | 'discount' | 'out' | 'info'
  * - actionForm (array|null): ['action' => string, 'inputs' => array, 'submitLabel' => string, 'asyncMode' => string]
  * - eager (bool): disable lazy loading when true
+ * - sizes (string|null): optional responsive sizes attribute override
  */
 $product = $product ?? ($p ?? null);
 if (empty($product) || !is_array($product)) {
@@ -20,12 +21,18 @@ $variant = $variant ?? 'default';
 $isCompact = ($variant === 'compact');
 $actionForm = !empty($actionForm) && is_array($actionForm) ? $actionForm : null;
 $eager = !empty($eager);
+$imgSizes = !empty($sizes) ? (string) $sizes : '(max-width: 639px) 46vw, (max-width: 859px) 31vw, (max-width: 1179px) 24vw, 220px';
 
 $discount = !empty($product['price']) ? discountPercent($product) : 0;
 $finalPrice = isset($product['post_order_price'])
     ? (float) $product['post_order_price']
     : effectivePrice($product);
-$imgSrc = !empty($product['image']) ? UPLOAD_URL . e($product['image']) : '/assets/img/placeholder-sock.svg';
+$imgMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $product['image'] ?? null, [
+    'sizes'          => $imgSizes,
+    'preferredWidth' => 480,
+    'maxSrcsetWidth' => 960,
+    'targetWidth'    => 300,
+]);
 $stockForBadge = array_key_exists('effective_stock', $product)
     ? (int) $product['effective_stock']
     : (int) ($product['stock'] ?? 1);
@@ -64,7 +71,13 @@ $catSlug = (string) ($product['category_slug'] ?? '');
     <?php endif; ?>
 
     <div class="c-product-card__thumb thumb">
-        <img src="<?= $imgSrc ?>" alt="<?= e($product['name'] ?? '') ?>" width="300" height="300" loading="<?= $eager ? 'eager' : 'lazy' ?>">
+        <img src="<?= e($imgMedia['src']) ?>"
+             <?= $imgMedia['srcset'] !== '' ? 'srcset="' . e($imgMedia['srcset']) . '" sizes="' . e($imgMedia['sizes']) . '"' : '' ?>
+             alt="<?= e($product['name'] ?? '') ?>"
+             width="<?= (int) ($imgMedia['width'] ?: 300) ?>"
+             height="<?= (int) ($imgMedia['height'] ?: 300) ?>"
+             loading="<?= $eager ? 'eager' : 'lazy' ?>"
+             decoding="async">
     </div>
 
     <div class="c-product-card__body body">

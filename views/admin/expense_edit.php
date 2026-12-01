@@ -191,7 +191,7 @@ $currentReceipt = $expense['receipt_image'] ?? null;
                     </div>
                 <?php endif; ?>
 
-                <input class="form-control" type="file" name="receipt" accept="image/jpeg,image/png,image/webp" style="height: auto; padding: 6px 10px; font-size: 0.84rem;">
+                <input class="form-control" type="file" name="receipt" accept="image/jpeg,image/png,image/webp" data-optimize-exempt="server-receipt-webp" style="height: auto; padding: 6px 10px; font-size: 0.84rem;">
                 <span style="font-size: 0.74rem; color: var(--fin-text-muted); margin-top: 4px; display: block;">فرمت‌های مجاز: JPG، PNG، WEBP (تصویر به صورت خودکار بهینه‌سازی و ذخیره می‌شود).</span>
             </div>
 

@@ -41,8 +41,9 @@ if (!$locked && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>نصب اولیه فروشگاه</title>
 <meta name="robots" content="noindex, nofollow">
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
-<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="preload" href="/assets/fonts/Vazirmatn-wght-v33.003.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/admin-tokens.css">
+<link rel="stylesheet" href="/assets/css/admin-base.css">
 <link rel="stylesheet" href="/assets/css/admin.css">
 </head>
 <body>

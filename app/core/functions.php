@@ -292,6 +292,9 @@ function renameUploadedImage(string $oldFilename, string $entityType, int $entit
     $newPath = UPLOAD_DIR . $newFilename;
 
     if (rename($oldPath, $newPath)) {
+        if (function_exists('mediaGenerateVariants')) {
+            mediaGenerateVariants(UPLOAD_DIR, $newFilename, MEDIA_PRODUCT_WIDTHS, MEDIA_PRODUCT_QUALITY);
+        }
         return $newFilename;
     }
     return null;
@@ -358,6 +361,11 @@ function handleProductImageUpload(array $file, string $entityType = '', int $ent
                 imagedestroy($gd);
             }
         }
+    }
+
+    // Generate responsive WebP variants once the final standard filename is known
+    if ($entityType !== '' && $entityId > 0 && function_exists('mediaGenerateVariants')) {
+        mediaGenerateVariants(UPLOAD_DIR, $filename, MEDIA_PRODUCT_WIDTHS, MEDIA_PRODUCT_QUALITY);
     }
 
     return ['ok' => true, 'filename' => $filename];

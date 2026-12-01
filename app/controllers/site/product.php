@@ -20,6 +20,14 @@ $imgStmt = db()->prepare("SELECT image_path FROM product_images WHERE product_id
 $imgStmt->execute([$product['id']]);
 $gallery = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
 $mainImage = $product['image'] ? UPLOAD_URL . $product['image'] : '/assets/img/placeholder-sock.svg';
+$mainImageSizes = '(max-width: 860px) calc(100vw - 32px), 550px';
+$mainImageMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $product['image'] ?? null, [
+    'widths'         => MEDIA_PRODUCT_WIDTHS,
+    'sizes'          => $mainImageSizes,
+    'preferredWidth' => 640,
+    'maxSrcsetWidth' => 1280,
+    'targetWidth'    => 600,
+]);
 if (empty($gallery) && $product['image']) $gallery = [$product['image']];
 
 $varStmt = db()->prepare("SELECT * FROM product_variants WHERE product_id = ? ORDER BY id ASC");
@@ -61,9 +69,10 @@ if ($productFaq) {
 }
 
 $preloadHeroImage = $mainImage;
+$preloadHeroImageAttrs = $mainImageMedia;
 
 renderView('site/product', compact(
-    'pageTitle', 'product', 'gallery', 'mainImage', 'variants', 'hasVariants', 'totalStock', 'discount', 'finalPrice', 'tags',
+    'pageTitle', 'product', 'gallery', 'mainImage', 'mainImageMedia', 'mainImageSizes', 'variants', 'hasVariants', 'totalStock', 'discount', 'finalPrice', 'tags',
     'defaultVariantId', 'selectedVariant', 'selectedVariantLabel', 'initialVariantStock', 'initialMaxQty', 'initialPrice',
-    'metaDescription', 'ogImage', 'canonicalUrl', 'breadcrumbs', 'materialSpecs', 'jsonLd', 'preloadHeroImage', 'productFaq'
+    'metaDescription', 'ogImage', 'canonicalUrl', 'breadcrumbs', 'materialSpecs', 'jsonLd', 'preloadHeroImage', 'preloadHeroImageAttrs', 'productFaq'
 ));

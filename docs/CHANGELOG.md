@@ -7,6 +7,25 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.46.0 — 2026-12-01
+
+### Responsive WebP Media Pipeline, Self-Hosted Variable Vazirmatn Font & Gemini Vision Product SEO Assistant
+
+- **Responsive WebP Variants & Media Lifecycle (`app/services/MediaService.php`, `admin/backfill_image_variants.php`, `app/core/functions.php`, `ProductService.php`, `GiftService.php`, `SettingService.php`, `.htaccess`)**:
+  - Added deterministic responsive WebP variant generation (`{base}-w{width}.webp`) via PHP GD without altering original masters or requiring schema changes (`MEDIA_PRODUCT_WIDTHS` `[320, 480, 640, 960, 1280]` at quality `76`, `MEDIA_LOGO_WIDTHS` `[96, 192]` at quality `80`).
+  - Wired automatic variant generation and `mediaDeleteWithVariants()` cleanup into `handleProductImageUpload()`, `renameUploadedImage()`, `saveBrandingLogo()`, `removeBrandingLogo()`, `saveHeroBannerImage()`, `removeHeroBannerImage()`, `ProductService`, and `GiftService`.
+  - Updated storefront layout, controllers, and components (`header.php`, `footer.php`, `home.php`, `product.php`, `category.php`, `categories.php`, `product_card.php`, `search_workspace.php`, `cart_workspace.php`, `ajax/search_suggest.php`, `assets/js/client/product.js`) to emit `mediaBuildResponsiveAttrs()` (`srcset`, `sizes`, `width`/`height`, `decoding`) and LCP `<link rel="preload" imagesrcset imagesizes>` while keeping `og:image`, Schema.org JSON-LD, and sitemaps on high-resolution originals.
+  - Added idempotent CLI & `super_admin` batch backfill script (`admin/backfill_image_variants.php`), wired `data-optimize-image` on `site_logo` and `hero_banner_image`, added the `Admin image optimizer guard` in `tools/verify.php` + `AGENTS.md`, added `mod_expires` 1-year caching rules in `.htaccess`, and updated `docs/architecture/theme-and-media.md` and `docs/registers/client-{front,back}.json`.
+- **Self-Hosted Variable Vazirmatn Font (`assets/fonts/Vazirmatn-wght-v33.003.woff2`, `assets/fonts/OFL.txt`, `assets/css/{client,admin}-base.css`, `views/layout/header.php`, `views/admin/layout/header.php`, `views/admin/login.php`, `install.php`, `.htaccess`)**:
+  - Self-hosted the official variable `Vazirmatn` WOFF2 font (`wght` `100 900`, SIL OFL 1.1) and replaced all `cdn.jsdelivr.net` font stylesheet links and preconnects with local `@font-face` (`font-display: swap`) and `<link rel="preload" as="font" type="font/woff2" crossorigin>`.
+  - Added `font/woff2` / `font/woff` 1-year `Expires` and `Cache-Control: public, max-age=31536000, immutable` headers in `.htaccess`, and modernized `install.php` stylesheet references to `admin-tokens.css` / `admin-base.css`.
+- **Gemini Vision AI Product SEO & GEO Assistant (`app/core/crypto.php`, `app/services/GeminiService.php`, `ajax/admin_ai_gemini.php`, `assets/js/admin-ai-settings.js`, `assets/js/admin-product-edit.js`, `tools/cloudflare-gemini-proxy.js`)**:
+  - Extracted shared AES-256-GCM credential helpers (`encryptAppSecret()`, `decryptAppSecret()`) from `app/core/mailbox.php` into `app/core/crypto.php` to encrypt Gemini API keys at rest using `APP_SECRET`.
+  - Built `GeminiService.php` supporting `x-goog-api-key` auth, custom Cloudflare Worker reverse proxy endpoints (`tools/cloudflare-gemini-proxy.js` for Iran shared-hosting access), live connectivity checks (`testGeminiConnection()`), and structured JSON-Schema SEO/GEO/taxonomy suggestions from product images (`suggestProductSeoFromImage()`).
+  - Added Admin Settings UI (`views/admin/settings_partials/_tab_seo_social.php`, `app/controllers/admin/settings.php`, `SettingService.php`, `assets/css/admin-settings.css`) and Product Edit AI assistant panel + diff-approval `<dialog id="aiSuggestionModal">` (`views/admin/product_edit.php`, `app/controllers/admin/product_edit.php`, `assets/css/admin-products.css`).
+
+---
+
 ## 1.45.0 — 2026-11-30
 
 ### Local Fast eNamad Trust Button, Storefront Home Polish & Search Discovery Hub

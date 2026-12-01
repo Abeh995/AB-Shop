@@ -27,6 +27,10 @@ $settings = getStoreSettingsData();
 $stats = getSettingsDirectoryStats();
 
 renderView('admin/settings', array_merge(
-    ['pageTitle' => $pageTitle, 'stats' => $stats],
+    [
+        'pageTitle'   => $pageTitle,
+        'stats'       => $stats,
+        'pageScripts' => ['/assets/js/admin-ai-settings.js'],
+    ],
     $settings
 ));

@@ -336,8 +336,8 @@ function saveProduct(array $data, array $files, int $adminId): array
             ? handleProductImageUpload($files['image'], 'product', $id, 'main')
             : handleProductImageUpload($files['image']);
         if ($uploadResult['ok']) {
-            if ($newImageName && file_exists(UPLOAD_DIR . $newImageName)) {
-                @unlink(UPLOAD_DIR . $newImageName);
+            if ($newImageName) {
+                mediaDeleteWithVariants(UPLOAD_DIR, $newImageName);
             }
             $newImageName = $uploadResult['filename'];
         } else {
@@ -529,9 +529,7 @@ function saveProduct(array $data, array $files, int $adminId): array
             $imgStmt = $pdo->prepare("SELECT id, image_path FROM product_images WHERE id IN ($placeholders) AND product_id = ?");
             $imgStmt->execute([...$deleteImageIds, $productId]);
             foreach ($imgStmt->fetchAll() as $img) {
-                if (file_exists(UPLOAD_DIR . $img['image_path'])) {
-                    @unlink(UPLOAD_DIR . $img['image_path']);
-                }
+                mediaDeleteWithVariants(UPLOAD_DIR, $img['image_path'] ?? null);
             }
             $pdo->prepare("DELETE FROM product_images WHERE id IN ($placeholders) AND product_id = ?")
                 ->execute([...$deleteImageIds, $productId]);
@@ -583,16 +581,16 @@ function deleteProduct(int $id): array
     $stmt->execute([$id]);
     $img = $stmt->fetchColumn();
 
-    if ($img && file_exists(UPLOAD_DIR . $img)) {
-        @unlink(UPLOAD_DIR . $img);
+    if ($img) {
+        mediaDeleteWithVariants(UPLOAD_DIR, $img);
     }
 
     // Delete gallery images from disk
     $galleryStmt = $pdo->prepare("SELECT image_path FROM product_images WHERE product_id = ?");
     $galleryStmt->execute([$id]);
     foreach ($galleryStmt->fetchAll() as $g) {
-        if (!empty($g['image_path']) && file_exists(UPLOAD_DIR . $g['image_path'])) {
-            @unlink(UPLOAD_DIR . $g['image_path']);
+        if (!empty($g['image_path'])) {
+            mediaDeleteWithVariants(UPLOAD_DIR, $g['image_path']);
         }
     }
 
@@ -844,9 +842,7 @@ function saveCategory(array $data, ?array $imageFile = null): array
 
     // Handle image removal if requested
     if ($removeImage && $existingImage) {
-        if (file_exists(UPLOAD_DIR . $existingImage)) {
-            @unlink(UPLOAD_DIR . $existingImage);
-        }
+        mediaDeleteWithVariants(UPLOAD_DIR, $existingImage);
         $image = null;
     }
 
@@ -859,8 +855,8 @@ function saveCategory(array $data, ?array $imageFile = null): array
         }
 
         // Clean up previous image if exists
-        if ($existingImage && file_exists(UPLOAD_DIR . $existingImage)) {
-            @unlink(UPLOAD_DIR . $existingImage);
+        if ($existingImage) {
+            mediaDeleteWithVariants(UPLOAD_DIR, $existingImage);
         }
 
         $image = $uploadRes['filename'];
@@ -957,8 +953,8 @@ function deleteCategory(int $id): array
     $imgStmt = $pdo->prepare("SELECT image FROM categories WHERE id = ?");
     $imgStmt->execute([$id]);
     $catImg = $imgStmt->fetchColumn();
-    if ($catImg && file_exists(UPLOAD_DIR . $catImg)) {
-        @unlink(UPLOAD_DIR . $catImg);
+    if ($catImg) {
+        mediaDeleteWithVariants(UPLOAD_DIR, $catImg);
     }
 
     $pdo->prepare("DELETE FROM categories WHERE id = ?")->execute([$id]);

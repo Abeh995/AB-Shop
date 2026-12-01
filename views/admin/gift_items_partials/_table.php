@@ -71,7 +71,7 @@
             </thead>
             <tbody id="giftTableBody">
                 <?php foreach ($items as $it):
-                    $img = !empty($it['image']) ? UPLOAD_URL . e($it['image']) : '/assets/img/placeholder-sock.svg';
+                    $img = !empty($it['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $it['image'], 320)) : '/assets/img/placeholder-sock.svg';
                     $stockVal = (int) $it['stock'];
                     $salePrice = $it['post_order_price'] !== null ? (int)$it['post_order_price'] : null;
                     $margin = $it['margin_percent'];

@@ -482,8 +482,8 @@ function saveGiftItem(array $data, ?array $file, int $adminId): array
             ? handleProductImageUpload($file, 'giftitem', $id, 'main')
             : handleProductImageUpload($file);
         if ($uploadResult['ok']) {
-            if ($newImageName && file_exists(UPLOAD_DIR . $newImageName)) {
-                @unlink(UPLOAD_DIR . $newImageName);
+            if ($newImageName) {
+                mediaDeleteWithVariants(UPLOAD_DIR, $newImageName);
             }
             $newImageName = $uploadResult['filename'];
         } else {
@@ -552,8 +552,8 @@ function deleteGiftItem(int $id): array
     $stmt = $pdo->prepare("SELECT image FROM gift_items WHERE id = ?");
     $stmt->execute([$id]);
     $img = $stmt->fetchColumn();
-    if ($img && file_exists(UPLOAD_DIR . $img)) {
-        @unlink(UPLOAD_DIR . $img);
+    if ($img) {
+        mediaDeleteWithVariants(UPLOAD_DIR, $img);
     }
 
     $pdo->prepare("DELETE FROM gift_items WHERE id = ?")->execute([$id]);

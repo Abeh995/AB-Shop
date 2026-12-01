@@ -3,6 +3,14 @@
  * Layered in @layer reset and @layer base; 100% token-driven.
  */
 
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/assets/fonts/Vazirmatn-wght-v33.003.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer reset {
   *,
   *::before,

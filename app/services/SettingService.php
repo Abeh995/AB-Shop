@@ -92,6 +92,8 @@ function getStoreSettingsData(): array
         ];
     }
 
+    $gemini = getGeminiSettings(false);
+
     return [
         'socialNetworks' => $socialNetworks,
         'socialSettings' => $socialSettings,
@@ -208,6 +210,12 @@ function getStoreSettingsData(): array
         'trustItem3Desc'            => getSetting('trust_item_3_desc', 'ضد حساسیت، لطیف و بسیار با دوام'),
         'trustItem4Title'           => getSetting('trust_item_4_title', 'بسته‌بندی بهداشتی و شیک'),
         'trustItem4Desc'            => getSetting('trust_item_4_desc', 'مناسب برای کادو با بسته‌بندی استاندارد'),
+
+        // Gemini Vision AI
+        'geminiEnabled'             => $gemini['gemini_enabled'],
+        'geminiModel'               => $gemini['gemini_model'],
+        'geminiEndpoint'            => $gemini['gemini_endpoint'],
+        'geminiHasApiKey'           => $gemini['gemini_has_api_key'],
     ];
 }
 
@@ -454,6 +462,31 @@ function saveStoreSection(string $section, array $post, array $files = []): arra
             setSetting('footer_tagline', trim($post['footer_tagline'] ?? ''));
             return ['ok' => true, 'error' => null, 'message' => 'تنظیمات فوتر ذخیره شد.'];
 
+        case 'gemini_ai':
+            $rawEndpoint = rtrim(trim((string) ($post['gemini_endpoint'] ?? '')), '/');
+            if ($rawEndpoint !== '') {
+                $parts = parse_url($rawEndpoint);
+                $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+                if (!filter_var($rawEndpoint, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
+                    return ['ok' => false, 'error' => 'آدرس پروکسی/اندپوینت نامعتبر است.', 'message' => null];
+                }
+            }
+
+            $rawModel = trim((string) ($post['gemini_model'] ?? ''));
+            $model = preg_match('/^[a-zA-Z0-9._\-]+$/', $rawModel) ? $rawModel : 'gemini-3.8-flash';
+
+            setSetting('gemini_enabled', isset($post['gemini_enabled']) ? '1' : '0');
+            setSetting('gemini_model', $model);
+            setSetting('gemini_endpoint', $rawEndpoint);
+
+            if (isset($post['remove_gemini_api_key'])) {
+                saveGeminiSecretKey('');
+            } elseif (trim((string) ($post['gemini_api_key'] ?? '')) !== '') {
+                saveGeminiSecretKey(trim((string) $post['gemini_api_key']));
+            }
+
+            return ['ok' => true, 'error' => null, 'message' => 'تنظیمات دستیار هوش مصنوعی Gemini ذخیره شد.'];
+
         default:
             return ['ok' => false, 'error' => 'بخش تنظیمات نامعتبر است.', 'message' => null];
     }
@@ -519,10 +552,15 @@ function saveBrandingLogo(array $file): array
         }
     }
 
-    // Remove old logo file if it exists
+    // Generate compact WebP variants for raster logos (SVG is kept vector-only)
+    if ($mime !== 'image/svg+xml' && function_exists('mediaGenerateVariants')) {
+        mediaGenerateVariants(BRANDING_UPLOAD_DIR, $filename, MEDIA_LOGO_WIDTHS, MEDIA_LOGO_QUALITY);
+    }
+
+    // Remove old logo file and variants if they exist
     $oldLogo = getSetting('site_logo');
-    if ($oldLogo && file_exists(BRANDING_UPLOAD_DIR . $oldLogo)) {
-        @unlink(BRANDING_UPLOAD_DIR . $oldLogo);
+    if ($oldLogo) {
+        mediaDeleteWithVariants(BRANDING_UPLOAD_DIR, $oldLogo);
     }
 
     setSetting('site_logo', $filename);
@@ -535,8 +573,8 @@ function saveBrandingLogo(array $file): array
 function removeBrandingLogo(): bool
 {
     $oldLogo = getSetting('site_logo');
-    if ($oldLogo && file_exists(BRANDING_UPLOAD_DIR . $oldLogo)) {
-        @unlink(BRANDING_UPLOAD_DIR . $oldLogo);
+    if ($oldLogo) {
+        mediaDeleteWithVariants(BRANDING_UPLOAD_DIR, $oldLogo);
     }
     setSetting('site_logo', '');
     return true;
@@ -658,9 +696,13 @@ function saveHeroBannerImage(array $file): array
         }
     }
 
+    if (function_exists('mediaGenerateVariants')) {
+        mediaGenerateVariants(BRANDING_UPLOAD_DIR, $filename, MEDIA_PRODUCT_WIDTHS, MEDIA_PRODUCT_QUALITY);
+    }
+
     $oldBanner = getSetting('hero_banner_image');
-    if ($oldBanner && file_exists(BRANDING_UPLOAD_DIR . $oldBanner)) {
-        @unlink(BRANDING_UPLOAD_DIR . $oldBanner);
+    if ($oldBanner) {
+        mediaDeleteWithVariants(BRANDING_UPLOAD_DIR, $oldBanner);
     }
 
     setSetting('hero_banner_image', $filename);
@@ -673,8 +715,8 @@ function saveHeroBannerImage(array $file): array
 function removeHeroBannerImage(): bool
 {
     $oldBanner = getSetting('hero_banner_image');
-    if ($oldBanner && file_exists(BRANDING_UPLOAD_DIR . $oldBanner)) {
-        @unlink(BRANDING_UPLOAD_DIR . $oldBanner);
+    if ($oldBanner) {
+        mediaDeleteWithVariants(BRANDING_UPLOAD_DIR, $oldBanner);
     }
     setSetting('hero_banner_image', '');
     return true;

@@ -259,8 +259,12 @@ if ($minPrice !== null || $maxPrice !== null) {
                             <a href="/search?category=<?= e($cat['slug']) ?>"
                                class="search-category-pill"
                                data-ab-search-category="<?= e($cat['slug']) ?>">
-                                <?php if (!empty($cat['image'])): ?>
-                                    <img src="<?= UPLOAD_URL . e($cat['image']) ?>" alt="<?= e($cat['name']) ?>" width="36" height="36" loading="lazy">
+                                <?php if (!empty($cat['image'])):
+                                    $searchCatMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $cat['image'], [
+                                        'sizes' => '36px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 36,
+                                    ]);
+                                ?>
+                                    <img src="<?= e($searchCatMedia['src']) ?>" <?= $searchCatMedia['srcset'] !== '' ? 'srcset="' . e($searchCatMedia['srcset']) . '" sizes="36px"' : '' ?> alt="<?= e($cat['name']) ?>" width="<?= (int) ($searchCatMedia['width'] ?: 36) ?>" height="<?= (int) ($searchCatMedia['height'] ?: 36) ?>" loading="lazy" decoding="async">
                                 <?php endif; ?>
                                 <div class="search-category-pill-meta">
                                     <strong><?= e($cat['name']) ?></strong>
