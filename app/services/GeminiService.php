@@ -10,12 +10,29 @@ const GEMINI_OFFICIAL_BASE_URL = 'https://generativelanguage.googleapis.com';
 const GEMINI_MAX_IMAGE_BYTES = 4194304; // 4 MB raw binary limit
 
 /**
+ * Return detailed Gemini configuration status for UI diagnostics.
+ *
+ * @return array{configured: bool, enabled: bool, has_key: bool}
+ */
+function getGeminiConfigurationStatus(): array
+{
+    $settings = getGeminiSettings(true);
+    $enabled = (bool) ($settings['gemini_enabled'] ?? false);
+    $hasKey = trim((string) ($settings['api_key'] ?? '')) !== '';
+
+    return [
+        'configured' => $enabled && $hasKey,
+        'enabled'    => $enabled,
+        'has_key'    => $hasKey,
+    ];
+}
+
+/**
  * Determine whether Gemini AI integration is enabled and has a valid API key.
  */
 function isGeminiConfigured(): bool
 {
-    $settings = getGeminiSettings(true);
-    return $settings['gemini_enabled'] && trim((string) ($settings['api_key'] ?? '')) !== '';
+    return getGeminiConfigurationStatus()['configured'];
 }
 
 /**
@@ -241,13 +258,81 @@ function testGeminiConnection(): array
         ];
     }
 
+    $enabledNote = !empty($settings['gemini_enabled'])
+        ? 'اتصال به Gemini API با موفقیت برقرار شد.'
+        : 'اتصال برقرار شد، اما تاگل «فعال‌سازی دستیار هوشمند» خاموش است؛ برای استفاده در صفحه محصول آن را روشن و ذخیره کنید.';
+
     return [
         'ok'         => true,
         'model'      => $model,
         'latency_ms' => $latencyMs,
-        'message'    => 'اتصال به Gemini API با موفقیت برقرار شد.',
+        'message'    => $enabledNote,
         'error'      => null,
     ];
+}
+
+/**
+ * Fetch available generateContent models from Gemini API for live selection.
+ *
+ * @return array{ok: bool, models: array, error: ?string}
+ */
+function listAvailableGeminiModels(): array
+{
+    $settings = getGeminiSettings(true);
+    $apiKey = trim((string) ($settings['api_key'] ?? ''));
+    if ($apiKey === '') {
+        return ['ok' => false, 'models' => [], 'error' => 'کلید API جمنای هنوز ثبت نشده است.'];
+    }
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'models' => [], 'error' => 'افزونه cURL روی سرور فعال نیست.'];
+    }
+
+    $baseUrl = $settings['gemini_endpoint'] !== '' ? rtrim($settings['gemini_endpoint'], '/') : GEMINI_OFFICIAL_BASE_URL;
+    $url = $baseUrl . '/v1beta/models?pageSize=100';
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPGET        => true,
+        CURLOPT_HTTPHEADER     => ['Accept: application/json', 'x-goog-api-key: ' . $apiKey],
+        CURLOPT_TIMEOUT        => 20,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_SSL_VERIFYPEER => true,
+    ]);
+
+    $raw = curl_exec($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr = curl_error($ch);
+    curl_close($ch);
+
+    if ($raw === false || $curlErr !== '') {
+        return ['ok' => false, 'models' => [], 'error' => 'خطا در دریافت لیست مدل‌ها: ' . $curlErr];
+    }
+
+    $decoded = json_decode($raw, true);
+    if ($httpCode < 200 || $httpCode >= 300 || !is_array($decoded)) {
+        $msg = is_array($decoded) ? trim((string) ($decoded['error']['message'] ?? '')) : '';
+        return ['ok' => false, 'models' => [], 'error' => 'دریافت مدل‌ها ناموفق بود (HTTP ' . $httpCode . ')' . ($msg !== '' ? ': ' . $msg : '.')];
+    }
+
+    $models = [];
+    foreach (($decoded['models'] ?? []) as $item) {
+        $methods = $item['supportedGenerationMethods'] ?? [];
+        if (!is_array($methods) || !in_array('generateContent', $methods, true)) {
+            continue;
+        }
+        $fullName = (string) ($item['name'] ?? '');
+        $id = preg_replace('/^models\//', '', $fullName);
+        if ($id === '' || str_contains($id, 'embedding') || str_contains($id, 'tts') || str_contains($id, 'imagen')) {
+            continue;
+        }
+        $models[] = [
+            'id'           => $id,
+            'display_name' => trim((string) ($item['displayName'] ?? $id)),
+        ];
+    }
+
+    return ['ok' => true, 'models' => $models, 'error' => null];
 }
 
 /**

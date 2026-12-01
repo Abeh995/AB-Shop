@@ -49,7 +49,8 @@ $pageTitle = $product && !empty($product['id']) ? 'ویرایش محصول: ' . 
 $categories = getCategoriesForDropdown();
 $allTags = getAllTags();
 $specPresets = getProductSpecPresets();
-$geminiConfigured = isGeminiConfigured();
+$geminiStatus = getGeminiConfigurationStatus();
+$geminiConfigured = $geminiStatus['configured'];
 
 renderView('admin/product_edit', compact(
     'pageTitle',
@@ -63,6 +64,7 @@ renderView('admin/product_edit', compact(
     'priceHistory',
     'hasVariantsInitial',
     'specPresets',
+    'geminiStatus',
     'geminiConfigured',
     'errors'
 ));

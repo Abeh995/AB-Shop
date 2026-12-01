@@ -309,11 +309,18 @@
                                 placeholder="gemini-3.8-flash"
                             >
                             <datalist id="geminiModelOptions">
+                                <option value="gemini-4-hydrogen">
+                                <option value="gemini-4-neon">
+                                <option value="gemini-4-carbon">
                                 <option value="gemini-3.8-flash">
                                 <option value="gemini-3.5-flash-lite">
                                 <option value="gemini-3-flash-preview">
                             </datalist>
-                            <p class="form-helper">از فهرست مدل‌های پیشنهادی انتخاب کنید یا شناسه مدل دلخواه را وارد نمایید.</p>
+                            <div class="gemini-model-tools">
+                                <button type="button" id="geminiFetchModelsBtn" class="ab-btn ab-btn--outline ab-btn--sm">دریافت مدل‌های فعال از API</button>
+                                <span class="form-helper">از فهرست انتخاب کنید یا مدل‌های فعال کلید خود را زنده دریافت نمایید.</span>
+                            </div>
+                            <div id="geminiModelsPicker" class="gemini-models-picker" hidden></div>
                         </div>
 
                         <div class="form-group">

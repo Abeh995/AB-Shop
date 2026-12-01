@@ -344,7 +344,11 @@
                     <div class="ab-alert ai-config-alert" data-state="warning">
                         <div class="ab-alert__content">
                             <p class="ab-alert__message">
-                                سرویس دستیار هوشمند Gemini هنوز فعال یا پیکربندی نشده است.
+                                <?php if (!empty($geminiStatus['has_key']) && empty($geminiStatus['enabled'])): ?>
+                                    کلید API جمنای ثبت شده است، اما تاگل «فعال‌سازی دستیار هوشمند» در تنظیمات خاموش است.
+                                <?php else: ?>
+                                    کلید API جمنای هنوز در تنظیمات ثبت نشده است.
+                                <?php endif; ?>
                                 <a href="settings.php#seo_social" class="ai-config-link">پیکربندی در تنظیمات سئو و هوش مصنوعی</a>
                             </p>
                         </div>

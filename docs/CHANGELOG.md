@@ -7,6 +7,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.46.1 — 2026-12-02
+
+### Gemini Vision AI Diagnostics, Live Model Discovery & Gemini 4 Support
+
+- **Configuration Diagnostics (`GeminiService.php`, `app/controllers/admin/product_edit.php`, `views/admin/product_edit.php`)**:
+  - Added `getGeminiConfigurationStatus()` to distinguish between missing API key and disabled `gemini_enabled` toggle, and updated `testGeminiConnection()` to warn explicitly when the toggle is off.
+- **Live Model Discovery & Gemini 4 (`GeminiService.php`, `ajax/admin_ai_gemini.php`, `views/admin/settings_partials/_tab_seo_social.php`, `assets/js/admin-ai-settings.js`, `assets/css/admin-settings.css`, `tools/cloudflare-gemini-proxy.js`)**:
+  - Added `listAvailableGeminiModels()` (`GET /v1beta/models`) with `action=list_models` endpoint and interactive model chip picker in Settings, plus `gemini-4-hydrogen`, `gemini-4-neon`, and `gemini-4-carbon` presets.
+  - Updated Cloudflare Worker proxy `ALLOWED_PATH_PATTERN` to permit `GET /v1beta/models` alongside model `generateContent` endpoints.
+
+---
+
 ## 1.46.0 — 2026-12-01
 
 ### Responsive WebP Media Pipeline, Self-Hosted Variable Vazirmatn Font & Gemini Vision Product SEO Assistant

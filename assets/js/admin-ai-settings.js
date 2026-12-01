@@ -63,5 +63,57 @@
                     testBtn.disabled = false;
                 });
         });
+
+        const fetchModelsBtn = document.getElementById('geminiFetchModelsBtn');
+        const modelsPickerEl = document.getElementById('geminiModelsPicker');
+        const modelInputEl = document.getElementById('geminiModelInput');
+
+        if (fetchModelsBtn && modelsPickerEl && modelInputEl) {
+            fetchModelsBtn.addEventListener('click', function () {
+                fetchModelsBtn.setAttribute('aria-busy', 'true');
+                fetchModelsBtn.disabled = true;
+
+                const fd = new FormData();
+                fd.append('action', 'list_models');
+
+                AB.api.post('/ajax/admin_ai_gemini.php', fd)
+                    .then(function (res) {
+                        if (!res || !res.ok || !Array.isArray(res.models) || res.models.length === 0) {
+                            const msg = (res && res.error) ? res.error : 'مدل فعالی از API دریافت نشد.';
+                            AB.toast(msg, 'error');
+                            return;
+                        }
+
+                        const currentVal = (modelInputEl.value || '').trim();
+                        let html = '';
+                        res.models.forEach(function (m) {
+                            const id = String(m.id || '');
+                            const active = id === currentVal ? ' is-active' : '';
+                            html += '<button type="button" class="ab-chip' + active + '" data-model-id="' + AB.fmt.esc(id) + '" title="' + AB.fmt.esc(m.display_name || id) + '">' + AB.fmt.esc(id) + '</button>';
+                        });
+                        modelsPickerEl.innerHTML = html;
+                        modelsPickerEl.hidden = false;
+                        AB.toast(AB.fmt.faDigits(res.models.length) + ' مدل فعال دریافت شد.', 'success');
+                    })
+                    .catch(function (err) {
+                        AB.toast('خطا در دریافت مدل‌ها' + (err && err.message ? ' (' + err.message + ')' : '.'), 'error');
+                    })
+                    .finally(function () {
+                        fetchModelsBtn.removeAttribute('aria-busy');
+                        fetchModelsBtn.disabled = false;
+                    });
+            });
+
+            modelsPickerEl.addEventListener('click', function (e) {
+                const chip = e.target.closest('[data-model-id]');
+                if (!chip) return;
+                const selectedId = chip.getAttribute('data-model-id') || '';
+                modelInputEl.value = selectedId;
+                modelsPickerEl.querySelectorAll('[data-model-id]').forEach(function (c) {
+                    c.classList.toggle('is-active', c === chip);
+                });
+                AB.toast('مدل «' + selectedId + '» انتخاب شد. برای اعمال، تنظیمات را ذخیره کنید.', 'info');
+            });
+        }
     });
 })();

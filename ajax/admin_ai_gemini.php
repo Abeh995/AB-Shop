@@ -45,6 +45,10 @@ switch ($action) {
         jsonResponse(testGeminiConnection());
         break;
 
+    case 'list_models':
+        jsonResponse(listAvailableGeminiModels());
+        break;
+
     case 'suggest':
         $productId = (int) ($_POST['product_id'] ?? 0);
         $imageInput = null;

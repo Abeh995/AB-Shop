@@ -22,7 +22,7 @@
  */
 
 const UPSTREAM_ORIGIN = 'https://generativelanguage.googleapis.com';
-const ALLOWED_PATH_PATTERN = /^\/v1beta\/models\/[a-zA-Z0-9._:-]+$/;
+const ALLOWED_PATH_PATTERN = /^\/v1beta\/models(\/[a-zA-Z0-9._:-]+)?$/;
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
