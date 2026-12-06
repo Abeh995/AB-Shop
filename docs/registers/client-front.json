@@ -533,6 +533,18 @@
       "description": "ارسال خودکار فرم هنگام تغییر فیلتر یا تعداد"
     },
     {
+      "name": "pjax",
+      "selector": "[data-ab-dock] a[href], [data-ab-desktop-dock] a[href], .desktop-hub-menu a[href]",
+      "path": "assets/js/ab-client.js",
+      "description": "ناوبری نرم بدون رفرش (PJAX) با کش DOM جداشده (Keep-Alive)، حفظ اسکرول/کاروسل، ابطال هوشمند و SWR برای سبد خرید و حساب کاربری"
+    },
+    {
+      "name": "search-workspace",
+      "selector": "[data-ab-search-root]",
+      "path": "assets/js/client/search.js",
+      "description": "راه‌اندازی فضای جستجو و فیلترهای چندوجهی با پشتیبانی از ریمانت PJAX"
+    },
+    {
       "name": "variant-selector",
       "selector": "[data-ab-variant-group], .variant-options",
       "path": "assets/js/client/product.js",

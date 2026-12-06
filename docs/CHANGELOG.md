@@ -7,6 +7,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.46.2 — 2026-12-07
+
+### DoH Resolver for Gemini AI & Storefront Client-Kit Polish
+
+- **DNS-over-HTTPS & Gemini AI (`DohResolverService.php`, `GeminiService.php`, `ajax/admin_ai_gemini.php`, `SettingService.php`, `admin-ai-settings.js`, `admin-product-edit.js`)**:
+  - Added `DohResolverService.php` for resilient DNS-over-HTTPS resolution and integrated it into `GeminiService.php` and admin AI settings/product edit workflows.
+- **Storefront Client-Kit & Search (`ab-client.js`, `search.js`, `client-layout.css`, `header.php`, `bottom_dock.php`, `client-front.json`)**:
+  - Enhanced storefront interactive client behaviors, search discovery, bottom dock, and layout styling.
+
+---
+
 ## 1.46.1 — 2026-12-02
 
 ### Gemini Vision AI Diagnostics, Live Model Discovery & Gemini 4 Support

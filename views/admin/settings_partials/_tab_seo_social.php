@@ -295,6 +295,26 @@
                         <p class="form-helper">کلید با رمزنگاری AES-256-GCM در سرور ذخیره می‌شود و مقدار آن هرگز در کد صفحه یا مرورگر ارسال نخواهد شد.</p>
                     </div>
 
+                    <div class="form-group">
+                        <label class="settings-field-label">روش اتصال به Gemini API:</label>
+                        <?php $connMode = ($geminiConnectionMode ?? 'doh') === 'proxy' ? 'proxy' : 'doh'; ?>
+                        <div class="settings-grid-2">
+                            <label class="settings-check-card">
+                                <span>DNS &amp; DoH اختصاصی (پیش‌فرض — dns.delusional.ir)</span>
+                                <input type="radio" name="gemini_connection_mode" value="doh" <?= $connMode === 'doh' ? 'checked' : '' ?>>
+                            </label>
+                            <label class="settings-check-card">
+                                <span>پروکسی Cloudflare Worker (آدرس اختصاصی)</span>
+                                <input type="radio" name="gemini_connection_mode" value="proxy" <?= $connMode === 'proxy' ? 'checked' : '' ?>>
+                            </label>
+                        </div>
+                        <label class="settings-check-card gemini-fallback-toggle">
+                            <span>در صورت اختلال DoH، به صورت خودکار از DNS سرور (System DNS Fallback) استفاده شود</span>
+                            <input type="checkbox" name="gemini_allow_system_dns_fallback" value="1" <?= !empty($geminiAllowSystemDnsFallback) ? 'checked' : '' ?>>
+                        </label>
+                        <p class="form-helper">در حالت DoH، آی‌پی دامنه از <code>dns.delusional.ir/dns-query</code> دریافت و کش می‌شود تا زمانی که منقضی یا مسدود نشود؛ با خاموش بودن Fallback، در صورت خطای DoH درخواست به DNS پیش‌فرض سرور ارسال نمی‌شود.</p>
+                    </div>
+
                     <div class="settings-grid-2">
                         <div class="form-group">
                             <label class="settings-field-label" for="geminiModelInput">مدل پیش‌فرض Gemini:</label>
@@ -305,16 +325,15 @@
                                 name="gemini_model"
                                 dir="ltr"
                                 list="geminiModelOptions"
-                                value="<?= e($geminiModel ?? 'gemini-3.8-flash') ?>"
-                                placeholder="gemini-3.8-flash"
+                                value="<?= e($geminiModel ?? 'gemini-3.5-flash-lite') ?>"
+                                placeholder="gemini-3.5-flash-lite"
                             >
                             <datalist id="geminiModelOptions">
-                                <option value="gemini-4-hydrogen">
-                                <option value="gemini-4-neon">
-                                <option value="gemini-4-carbon">
-                                <option value="gemini-3.8-flash">
                                 <option value="gemini-3.5-flash-lite">
+                                <option value="gemini-flash-latest">
                                 <option value="gemini-3-flash-preview">
+                                <option value="gemini-3.1-flash-lite">
+                                <option value="gemini-2.5-pro">
                             </datalist>
                             <div class="gemini-model-tools">
                                 <button type="button" id="geminiFetchModelsBtn" class="ab-btn ab-btn--outline ab-btn--sm">دریافت مدل‌های فعال از API</button>

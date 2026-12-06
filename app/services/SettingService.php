@@ -212,10 +212,12 @@ function getStoreSettingsData(): array
         'trustItem4Desc'            => getSetting('trust_item_4_desc', 'مناسب برای کادو با بسته‌بندی استاندارد'),
 
         // Gemini Vision AI
-        'geminiEnabled'             => $gemini['gemini_enabled'],
-        'geminiModel'               => $gemini['gemini_model'],
-        'geminiEndpoint'            => $gemini['gemini_endpoint'],
-        'geminiHasApiKey'           => $gemini['gemini_has_api_key'],
+        'geminiEnabled'                  => $gemini['gemini_enabled'],
+        'geminiModel'                    => $gemini['gemini_model'],
+        'geminiEndpoint'                 => $gemini['gemini_endpoint'],
+        'geminiConnectionMode'           => $gemini['gemini_connection_mode'],
+        'geminiAllowSystemDnsFallback'   => $gemini['gemini_allow_system_dns_fallback'],
+        'geminiHasApiKey'                => $gemini['gemini_has_api_key'],
     ];
 }
 
@@ -463,6 +465,9 @@ function saveStoreSection(string $section, array $post, array $files = []): arra
             return ['ok' => true, 'error' => null, 'message' => 'تنظیمات فوتر ذخیره شد.'];
 
         case 'gemini_ai':
+            $rawMode = trim((string) ($post['gemini_connection_mode'] ?? 'doh'));
+            $connectionMode = in_array($rawMode, ['doh', 'proxy'], true) ? $rawMode : 'doh';
+
             $rawEndpoint = rtrim(trim((string) ($post['gemini_endpoint'] ?? '')), '/');
             if ($rawEndpoint !== '') {
                 $parts = parse_url($rawEndpoint);
@@ -470,14 +475,22 @@ function saveStoreSection(string $section, array $post, array $files = []): arra
                 if (!filter_var($rawEndpoint, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
                     return ['ok' => false, 'error' => 'آدرس پروکسی/اندپوینت نامعتبر است.', 'message' => null];
                 }
+            } elseif ($connectionMode === 'proxy') {
+                return ['ok' => false, 'error' => 'در حالت پروکسی Cloudflare Worker، وارد کردن آدرس پروکسی الزامی است.', 'message' => null];
             }
 
             $rawModel = trim((string) ($post['gemini_model'] ?? ''));
-            $model = preg_match('/^[a-zA-Z0-9._\-]+$/', $rawModel) ? $rawModel : 'gemini-3.8-flash';
+            $model = preg_match('/^[a-zA-Z0-9._\-]+$/', $rawModel) ? $rawModel : 'gemini-3.5-flash-lite';
 
             setSetting('gemini_enabled', isset($post['gemini_enabled']) ? '1' : '0');
+            setSetting('gemini_connection_mode', $connectionMode);
+            setSetting('gemini_allow_system_dns_fallback', isset($post['gemini_allow_system_dns_fallback']) ? '1' : '0');
             setSetting('gemini_model', $model);
             setSetting('gemini_endpoint', $rawEndpoint);
+
+            if (function_exists('recordDohSuccess')) {
+                recordDohSuccess('generativelanguage.googleapis.com');
+            }
 
             if (isset($post['remove_gemini_api_key'])) {
                 saveGeminiSecretKey('');

@@ -153,7 +153,7 @@ if (!empty($jsonLd)) {
             <div class="liquid-drop" id="desktopLiquidDrop" aria-hidden="true"></div>
 
             <a href="/" class="desktop-dock-item<?= $desktopActiveHub === 'home' ? ' active' : '' ?>"
-               data-index="0"<?= $desktopActiveHub === 'home' ? ' aria-current="page"' : '' ?>>
+               data-index="0" draggable="false"<?= $desktopActiveHub === 'home' ? ' aria-current="page"' : '' ?>>
                 <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h3a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1h3a1 1 0 001-1V10"></path>
                 </svg>
@@ -162,7 +162,7 @@ if (!empty($jsonLd)) {
 
             <div class="desktop-hub-dropdown" data-ab-hub-dropdown="hover">
                 <a href="/categories" class="desktop-dock-item<?= $desktopActiveHub === 'categories' ? ' active' : '' ?>"
-                   data-index="1" aria-haspopup="true" aria-expanded="false"
+                   data-index="1" draggable="false" aria-haspopup="true" aria-expanded="false"
                    aria-controls="desktopCategoriesMenu"<?= $desktopActiveHub === 'categories' ? ' aria-current="page"' : '' ?>>
                     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
@@ -187,7 +187,7 @@ if (!empty($jsonLd)) {
             </div>
 
             <a href="/cart" class="desktop-dock-item desktop-dock-item--cart<?= $desktopActiveHub === 'cart' ? ' active' : '' ?>"
-               data-index="2"<?= $desktopActiveHub === 'cart' ? ' aria-current="page"' : '' ?>>
+               data-index="2" draggable="false"<?= $desktopActiveHub === 'cart' ? ' aria-current="page"' : '' ?>>
                 <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path>
                 </svg>
@@ -198,7 +198,7 @@ if (!empty($jsonLd)) {
 
             <div class="desktop-hub-dropdown desktop-hub-dropdown--search" data-ab-hub-dropdown="hover-pin">
                 <a href="/search" class="desktop-dock-item<?= $desktopActiveHub === 'search' ? ' active' : '' ?>"
-                   data-index="3" data-ab-desktop-search-link aria-haspopup="true" aria-expanded="false"
+                   data-index="3" draggable="false" data-ab-desktop-search-link aria-haspopup="true" aria-expanded="false"
                    aria-controls="desktopSearchMenu"<?= $desktopActiveHub === 'search' ? ' aria-current="page"' : '' ?>>
                     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
@@ -231,7 +231,7 @@ if (!empty($jsonLd)) {
             </div>
 
             <a href="<?= $headerLoggedIn ? '/account' : '/login' ?>" class="desktop-dock-item<?= $desktopActiveHub === 'account' ? ' active' : '' ?>"
-               data-index="4"<?= $desktopActiveHub === 'account' ? ' aria-current="page"' : '' ?>>
+               data-index="4" draggable="false"<?= $desktopActiveHub === 'account' ? ' aria-current="page"' : '' ?>>
                 <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
                 </svg>
@@ -347,4 +347,4 @@ if (!empty($jsonLd)) {
     </div>
 <?php endif; ?>
 
-<main>
+<main id="abMain" data-ab-pjax-main>

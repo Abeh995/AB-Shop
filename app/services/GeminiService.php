@@ -5,7 +5,7 @@
  * connection diagnostics, and multimodal product metadata extraction.
  */
 
-const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
+const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_OFFICIAL_BASE_URL = 'https://generativelanguage.googleapis.com';
 const GEMINI_MAX_IMAGE_BYTES = 4194304; // 4 MB raw binary limit
 
@@ -41,7 +41,7 @@ function isGeminiConfigured(): bool
  */
 function getGeminiSettings(bool $includeSecret = false): array
 {
-    $keys = ['gemini_enabled', 'gemini_model', 'gemini_endpoint', 'gemini_api_key_enc'];
+    $keys = ['gemini_enabled', 'gemini_model', 'gemini_endpoint', 'gemini_connection_mode', 'gemini_allow_system_dns_fallback', 'gemini_api_key_enc'];
     $values = [];
 
     try {
@@ -62,14 +62,19 @@ function getGeminiSettings(bool $includeSecret = false): array
     }
 
     $endpoint = rtrim(trim((string) ($values['gemini_endpoint'] ?? '')), '/');
+    $rawMode = trim((string) ($values['gemini_connection_mode'] ?? ''));
+    $connectionMode = in_array($rawMode, ['doh', 'proxy'], true) ? $rawMode : 'doh';
+    $allowSystemFallback = ($values['gemini_allow_system_dns_fallback'] ?? '0') === '1';
     $encryptedKey = trim((string) ($values['gemini_api_key_enc'] ?? ''));
     $hasApiKey = $encryptedKey !== '';
 
     $result = [
-        'gemini_enabled'     => $enabled,
-        'gemini_model'       => $model,
-        'gemini_endpoint'    => $endpoint,
-        'gemini_has_api_key' => $hasApiKey,
+        'gemini_enabled'                   => $enabled,
+        'gemini_model'                     => $model,
+        'gemini_endpoint'                  => $endpoint,
+        'gemini_connection_mode'           => $connectionMode,
+        'gemini_allow_system_dns_fallback' => $allowSystemFallback,
+        'gemini_has_api_key'               => $hasApiKey,
     ];
 
     if ($includeSecret) {
@@ -125,6 +130,142 @@ function resolveGeminiEndpointUrl(string $model, string $customBaseUrl = ''): st
 }
 
 /**
+ * Resolve effective Gemini base URL, DoH usage, and System DNS fallback policy.
+ *
+ * @return array{base_url: string, use_doh: bool, allow_system_fallback: bool}
+ */
+function resolveGeminiTransport(array $settings): array
+{
+    $mode = (string) ($settings['gemini_connection_mode'] ?? 'doh');
+    $endpoint = rtrim(trim((string) ($settings['gemini_endpoint'] ?? '')), '/');
+    $allowFallback = (bool) ($settings['gemini_allow_system_dns_fallback'] ?? false);
+
+    if ($mode === 'proxy' && $endpoint !== '') {
+        return ['base_url' => $endpoint, 'use_doh' => false, 'allow_system_fallback' => false];
+    }
+
+    return ['base_url' => GEMINI_OFFICIAL_BASE_URL, 'use_doh' => true, 'allow_system_fallback' => $allowFallback];
+}
+
+/**
+ * Execute a Gemini cURL request with DoH resolution, sticky IP caching,
+ * cache-refresh retry on failure, optional system-DNS fallback, and 3-strike circuit breaker.
+ *
+ * @return array{raw: string|false, http_code: int, errno: int, error: string, circuit_open: bool, circuit_retry_after: int, transport_label: string, doh_ip: ?string}
+ */
+function executeGeminiCurlRequest(string $url, array $curlOpts, bool $useDoh, bool $allowSystemFallback = false): array
+{
+    $runCurl = static function (?string $resolveEntry) use ($url, $curlOpts): array {
+        $ch = curl_init($url);
+        $opts = $curlOpts;
+        if ($resolveEntry !== null) {
+            $opts[CURLOPT_RESOLVE] = [$resolveEntry];
+            $opts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
+        }
+        curl_setopt_array($ch, $opts);
+        $raw = curl_exec($ch);
+        $errno = curl_errno($ch);
+        $err = curl_error($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return ['raw' => $raw, 'http_code' => $httpCode, 'errno' => $errno, 'error' => $err];
+    };
+
+    if (!$useDoh) {
+        $res = $runCurl(null);
+        $res['circuit_open'] = false;
+        $res['circuit_retry_after'] = 0;
+        $res['transport_label'] = 'Proxy';
+        $res['doh_ip'] = null;
+        return $res;
+    }
+
+    $parts = parse_url($url);
+    $host = strtolower((string) ($parts['host'] ?? ''));
+    $port = (int) ($parts['port'] ?? (((string) ($parts['scheme'] ?? 'https')) === 'https' ? 443 : 80));
+
+    $circuit = isDohCircuitOpen($host);
+    if ($circuit['open']) {
+        return [
+            'raw'                 => false,
+            'http_code'           => 0,
+            'errno'               => 0,
+            'error'               => '',
+            'circuit_open'        => true,
+            'circuit_retry_after' => (int) $circuit['retry_after'],
+            'transport_label'     => 'CircuitOpen',
+            'doh_ip'              => null,
+        ];
+    }
+
+    $isTransportOrBlockFailure = static function (array $res): bool {
+        return $res['raw'] === false || $res['errno'] !== 0 || in_array($res['http_code'], [403, 421], true);
+    };
+
+    $dohRes = resolveHostViaDohDetailed($host, false);
+    $ip = $dohRes['ok'] ? $dohRes['ip'] : null;
+
+    if ($ip === null && !$allowSystemFallback) {
+        $cb = recordDohFailure($host);
+        $dohErr = $dohRes['error'] !== '' ? ' (' . $dohRes['error'] . ')' : '';
+        return [
+            'raw'                 => false,
+            'http_code'           => 0,
+            'errno'               => -1,
+            'error'               => 'استعلام DNS از ' . DOH_DEFAULT_URL . ' ناموفق بود' . $dohErr . ' و Fallback به System DNS غیرفعال است.',
+            'circuit_open'        => $cb['tripped'],
+            'circuit_retry_after' => $cb['retry_after'],
+            'transport_label'     => 'DoH-failed',
+            'doh_ip'              => null,
+        ];
+    }
+
+    $usedLabel = $ip !== null ? ('DoH:' . $ip) : 'SystemDNS(DoH-empty)';
+    $res = $runCurl($ip !== null ? "{$host}:{$port}:{$ip}" : null);
+
+    if (!$isTransportOrBlockFailure($res)) {
+        recordDohSuccess($host);
+        $res['circuit_open'] = false;
+        $res['circuit_retry_after'] = 0;
+        $res['transport_label'] = $usedLabel;
+        $res['doh_ip'] = $ip;
+        return $res;
+    }
+
+    // Invalidate stale IP, refresh via DoH, and retry once with new IP (or system DNS if allowed)
+    invalidateDohHostCache($host);
+    $freshDoh = resolveHostViaDohDetailed($host, true);
+    $freshIp = $freshDoh['ok'] ? $freshDoh['ip'] : null;
+
+    if ($freshIp !== null && $freshIp !== $ip) {
+        $ip = $freshIp;
+        $usedLabel = 'DoH-refresh:' . $freshIp;
+        $res = $runCurl("{$host}:{$port}:{$freshIp}");
+    } elseif ($allowSystemFallback && $ip !== null) {
+        $ip = null;
+        $usedLabel = 'SystemDNS(fallback)';
+        $res = $runCurl(null);
+    }
+
+    if (!$isTransportOrBlockFailure($res)) {
+        recordDohSuccess($host);
+        $res['circuit_open'] = false;
+        $res['circuit_retry_after'] = 0;
+        $res['transport_label'] = $usedLabel;
+        $res['doh_ip'] = $ip;
+        return $res;
+    }
+
+    $cb = recordDohFailure($host);
+    $res['circuit_open'] = $cb['tripped'];
+    $res['circuit_retry_after'] = $cb['retry_after'];
+    $res['transport_label'] = $usedLabel;
+    $res['doh_ip'] = $ip;
+    return $res;
+}
+
+/**
  * Execute a POST request against Gemini's generateContent API using x-goog-api-key header.
  */
 function callGeminiGenerateContent(array $payload, int $timeout = 35): array
@@ -139,8 +280,10 @@ function callGeminiGenerateContent(array $payload, int $timeout = 35): array
         return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'کلید API جمنای تنظیم نشده است.'];
     }
 
+    $transport = resolveGeminiTransport($settings);
     try {
-        $url = resolveGeminiEndpointUrl($settings['gemini_model'], $settings['gemini_endpoint']);
+        $customBase = $transport['use_doh'] ? '' : $transport['base_url'];
+        $url = resolveGeminiEndpointUrl($settings['gemini_model'], $customBase);
     } catch (InvalidArgumentException $e) {
         return ['ok' => false, 'status' => 0, 'data' => null, 'error' => $e->getMessage()];
     }
@@ -151,8 +294,7 @@ function callGeminiGenerateContent(array $payload, int $timeout = 35): array
     }
 
     $safeTimeout = max(5, min(120, $timeout));
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
+    $exec = executeGeminiCurlRequest($url, [
         CURLOPT_POST           => true,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => $safeTimeout,
@@ -163,16 +305,25 @@ function callGeminiGenerateContent(array $payload, int $timeout = 35): array
             'Accept: application/json',
             'x-goog-api-key: ' . $apiKey,
         ],
-    ]);
+    ], $transport['use_doh'], $transport['allow_system_fallback']);
 
-    $rawResponse = curl_exec($ch);
-    $curlErrNo = curl_errno($ch);
-    $curlError = curl_error($ch);
-    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    if ($exec['circuit_open'] && $exec['raw'] === false && $exec['http_code'] === 0) {
+        $mins = max(1, (int) ceil($exec['circuit_retry_after'] / 60));
+        return [
+            'ok'     => false,
+            'status' => 0,
+            'data'   => null,
+            'error'  => 'سرویس Gemini به دلیل ۳ خطای متوالی موقتاً به مدت ' . $mins . ' دقیقه غیرفعال شده است. پس از آن یا با تغییر روش اتصال به پروکسی Cloudflare Worker دوباره تلاش کنید.',
+        ];
+    }
+
+    $rawResponse = $exec['raw'];
+    $curlErrNo = $exec['errno'];
+    $curlError = $exec['error'];
+    $httpCode = $exec['http_code'];
 
     if ($rawResponse === false || $curlErrNo !== 0) {
-        $hint = 'در صورت میزبانی سرور در ایران یا محدودیت شبکه، آدرس پراکسی اختصاصی (Cloudflare Worker) را در تنظیمات وارد کنید.';
+        $hint = 'در صورت تداوم خطا، در تنظیمات روش اتصال را روی پروکسی Cloudflare Worker قرار دهید.';
         $detail = $curlError !== '' ? ' (' . $curlError . ')' : '';
         return [
             'ok'     => false,
@@ -186,14 +337,15 @@ function callGeminiGenerateContent(array $payload, int $timeout = 35): array
 
     if ($httpCode < 200 || $httpCode >= 300) {
         $upstreamMsg = is_array($decoded) ? trim((string) ($decoded['error']['message'] ?? '')) : '';
+        $transportNote = !empty($exec['transport_label']) ? ' [' . $exec['transport_label'] . ']' : '';
         if ($httpCode === 403) {
-            $errorMsg = 'دسترسی به Gemini API مسدود یا غیرمجاز است (کد ۴۰۳). در صورت قرارگیری سرور در ایران از پراکسی Cloudflare Worker استفاده کنید یا دسترسی کلید API را بررسی نمایید.';
+            $errorMsg = 'دسترسی به Gemini API مسدود یا غیرمجاز است (کد ۴۰۳)' . ($upstreamMsg !== '' ? ': ' . $upstreamMsg : '.') . ' در صورت قرارگیری سرور در ایران از پراکسی Cloudflare Worker استفاده کنید یا دسترسی کلید API را بررسی نمایید.' . $transportNote;
         } elseif ($httpCode === 401) {
             $errorMsg = 'کلید API جمنای نامعتبر است (کد ۴۰۱).';
         } elseif ($httpCode === 429) {
             $errorMsg = 'سهمیه یا محدودیت نرخ درخواست Gemini API تکمیل شده است (کد ۴۲۹). لطفاً دقایقی دیگر تلاش کنید.';
         } elseif ($httpCode === 404) {
-            $errorMsg = 'مدل انتخاب‌شده یا آدرس Endpoint جمنای یافت نشد (کد ۴۰۴). نام مدل را بررسی کنید.';
+            $errorMsg = 'مدل انتخاب‌شده یا آدرس Endpoint جمنای یافت نشد (کد ۴۰۴)' . ($upstreamMsg !== '' ? ': ' . $upstreamMsg : '. نام مدل را بررسی کنید.');
         } elseif ($httpCode === 503) {
             $errorMsg = 'این مدل Gemini موقتاً با ترافیک بالا روبه‌روست (کد ۵۰۳). چند لحظه دیگر دوباره تلاش کنید یا در تنظیمات از مدل gemini-3.5-flash-lite استفاده نمایید.';
         } else {
@@ -207,7 +359,7 @@ function callGeminiGenerateContent(array $payload, int $timeout = 35): array
         return ['ok' => false, 'status' => $httpCode, 'data' => null, 'error' => 'پاسخ دریافتی از Gemini فرمت JSON معتبر ندارد.'];
     }
 
-    return ['ok' => true, 'status' => $httpCode, 'data' => $decoded, 'error' => null];
+    return ['ok' => true, 'status' => $httpCode, 'data' => $decoded, 'transport' => $exec['transport_label'] ?? '', 'doh_ip' => $exec['doh_ip'] ?? null, 'error' => null];
 }
 
 /**
@@ -266,6 +418,8 @@ function testGeminiConnection(): array
         'ok'         => true,
         'model'      => $model,
         'latency_ms' => $latencyMs,
+        'transport'  => (string) ($res['transport'] ?? ''),
+        'doh_ip'     => $res['doh_ip'] ?? null,
         'message'    => $enabledNote,
         'error'      => null,
     ];
@@ -287,23 +441,26 @@ function listAvailableGeminiModels(): array
         return ['ok' => false, 'models' => [], 'error' => 'افزونه cURL روی سرور فعال نیست.'];
     }
 
-    $baseUrl = $settings['gemini_endpoint'] !== '' ? rtrim($settings['gemini_endpoint'], '/') : GEMINI_OFFICIAL_BASE_URL;
-    $url = $baseUrl . '/v1beta/models?pageSize=100';
+    $transport = resolveGeminiTransport($settings);
+    $url = $transport['base_url'] . '/v1beta/models?pageSize=100';
 
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
+    $exec = executeGeminiCurlRequest($url, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPGET        => true,
         CURLOPT_HTTPHEADER     => ['Accept: application/json', 'x-goog-api-key: ' . $apiKey],
         CURLOPT_TIMEOUT        => 20,
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_SSL_VERIFYPEER => true,
-    ]);
+    ], $transport['use_doh'], $transport['allow_system_fallback']);
 
-    $raw = curl_exec($ch);
-    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlErr = curl_error($ch);
-    curl_close($ch);
+    if ($exec['circuit_open'] && $exec['raw'] === false && $exec['http_code'] === 0) {
+        $mins = max(1, (int) ceil($exec['circuit_retry_after'] / 60));
+        return ['ok' => false, 'models' => [], 'error' => 'درخواست‌های Gemini به دلیل ۳ خطای متوالی موقتاً به مدت ' . $mins . ' دقیقه غیرفعال است.'];
+    }
+
+    $raw = $exec['raw'];
+    $httpCode = $exec['http_code'];
+    $curlErr = $exec['error'];
 
     if ($raw === false || $curlErr !== '') {
         return ['ok' => false, 'models' => [], 'error' => 'خطا در دریافت لیست مدل‌ها: ' . $curlErr];
@@ -312,7 +469,8 @@ function listAvailableGeminiModels(): array
     $decoded = json_decode($raw, true);
     if ($httpCode < 200 || $httpCode >= 300 || !is_array($decoded)) {
         $msg = is_array($decoded) ? trim((string) ($decoded['error']['message'] ?? '')) : '';
-        return ['ok' => false, 'models' => [], 'error' => 'دریافت مدل‌ها ناموفق بود (HTTP ' . $httpCode . ')' . ($msg !== '' ? ': ' . $msg : '.')];
+        $transportNote = !empty($exec['transport_label']) ? ' [' . $exec['transport_label'] . ']' : '';
+        return ['ok' => false, 'models' => [], 'error' => 'دریافت مدل‌ها ناموفق بود (HTTP ' . $httpCode . ')' . ($msg !== '' ? ': ' . $msg : '.') . $transportNote];
     }
 
     $models = [];
@@ -336,29 +494,20 @@ function listAvailableGeminiModels(): array
 }
 
 /**
- * Analyze a product image and optional admin context to suggest Persian SEO/GEO metadata.
+ * Validate and normalize an inline image input for Gemini Vision API.
  *
- * @param array $imageInput ['mime_type' => string, 'data_base64' => string]
- * @param array $context    Optional existing form fields and admin hints
- * @return array ['ok' => bool, 'suggestions' => array, 'error' => ?string]
+ * @return array{ok: bool, mime_type: string, data_base64: string, error: ?string}
  */
-function suggestProductSeoFromImage(array $imageInput, array $context = []): array
+function normalizeGeminiInlineImage(array $imageInput, string $labelFa = 'تصویر'): array
 {
-    if (!isGeminiConfigured()) {
-        return [
-            'ok'          => false,
-            'suggestions' => [],
-            'error'       => 'دستیار هوشمند Gemini غیرفعال است یا کلید API آن تنظیم نشده است.',
-        ];
-    }
-
     $mimeType = strtolower(trim((string) ($imageInput['mime_type'] ?? '')));
     $allowedMimes = ['image/webp', 'image/jpeg', 'image/png'];
     if (!in_array($mimeType, $allowedMimes, true)) {
         return [
             'ok'          => false,
-            'suggestions' => [],
-            'error'       => 'فرمت تصویر برای تحلیل هوش مصنوعی مجاز نیست (فقط WebP، JPEG یا PNG).',
+            'mime_type'   => '',
+            'data_base64' => '',
+            'error'       => 'فرمت ' . $labelFa . ' برای تحلیل هوش مصنوعی مجاز نیست (فقط WebP، JPEG یا PNG).',
         ];
     }
 
@@ -370,38 +519,86 @@ function suggestProductSeoFromImage(array $imageInput, array $context = []): arr
     if ($dataBase64 === '' || $binary === false || $binary === '') {
         return [
             'ok'          => false,
-            'suggestions' => [],
-            'error'       => 'داده‌های تصویر ارسال‌شده معتبر نیست.',
+            'mime_type'   => '',
+            'data_base64' => '',
+            'error'       => 'داده‌های ' . $labelFa . ' ارسال‌شده معتبر نیست.',
         ];
     }
 
     if (strlen($binary) > GEMINI_MAX_IMAGE_BYTES) {
         return [
             'ok'          => false,
-            'suggestions' => [],
-            'error'       => 'حجم تصویر برای ارسال به هوش مصنوعی نباید بیشتر از ۴ مگابایت باشد.',
+            'mime_type'   => '',
+            'data_base64' => '',
+            'error'       => 'حجم ' . $labelFa . ' برای ارسال به هوش مصنوعی نباید بیشتر از ۴ مگابایت باشد.',
         ];
+    }
+
+    return [
+        'ok'          => true,
+        'mime_type'   => $mimeType,
+        'data_base64' => $dataBase64,
+        'error'       => null,
+    ];
+}
+
+/**
+ * Analyze a product image (plus optional brand/label image) and admin context to suggest Persian SEO/GEO metadata.
+ *
+ * @param array      $imageInput      ['mime_type' => string, 'data_base64' => string]
+ * @param array      $context         Optional existing form fields and admin hints
+ * @param array|null $labelImageInput Optional second image of the sock's paper brand/label
+ * @return array ['ok' => bool, 'suggestions' => array, 'error' => ?string]
+ */
+function suggestProductSeoFromImage(array $imageInput, array $context = [], ?array $labelImageInput = null): array
+{
+    if (!isGeminiConfigured()) {
+        return [
+            'ok'          => false,
+            'suggestions' => [],
+            'error'       => 'دستیار هوشمند Gemini غیرفعال است یا کلید API آن تنظیم نشده است.',
+        ];
+    }
+
+    $mainImg = normalizeGeminiInlineImage($imageInput, 'تصویر محصول');
+    if (!$mainImg['ok']) {
+        return ['ok' => false, 'suggestions' => [], 'error' => $mainImg['error']];
+    }
+
+    $parts = [
+        [
+            'inline_data' => [
+                'mime_type' => $mainImg['mime_type'],
+                'data'      => $mainImg['data_base64'],
+            ],
+        ],
+    ];
+
+    $hasLabelImage = false;
+    if ($labelImageInput !== null) {
+        $labelImg = normalizeGeminiInlineImage($labelImageInput, 'تصویر لیبل/برند');
+        if (!$labelImg['ok']) {
+            return ['ok' => false, 'suggestions' => [], 'error' => $labelImg['error']];
+        }
+        $parts[] = [
+            'inline_data' => [
+                'mime_type' => $labelImg['mime_type'],
+                'data'      => $labelImg['data_base64'],
+            ],
+        ];
+        $hasLabelImage = true;
     }
 
     $allTags = TagService::getAllWithCounts();
     $specPresets = getProductSpecPresets();
-    $prompt = buildGeminiProductPrompt($context, $allTags, $specPresets);
+    $prompt = buildGeminiProductPrompt($context, $allTags, $specPresets, $hasLabelImage);
+    $parts[] = ['text' => $prompt];
 
     $payload = [
         'contents' => [
             [
                 'role'  => 'user',
-                'parts' => [
-                    [
-                        'inline_data' => [
-                            'mime_type' => $mimeType,
-                            'data'      => $dataBase64,
-                        ],
-                    ],
-                    [
-                        'text' => $prompt,
-                    ],
-                ],
+                'parts' => $parts,
             ],
         ],
         'generationConfig' => [
@@ -515,6 +712,14 @@ function buildGeminiProductResponseSchema(): array
             'pattern' => [
                 'type' => 'STRING',
                 'enum' => ['solid', 'striped', 'graphic', 'novelty', 'geometric', 'floral', 'plaid'],
+            ],
+            'brand' => [
+                'type'        => 'STRING',
+                'description' => 'Only if a brand or Iranian workshop name is clearly printed on the attached label/packaging; otherwise empty string',
+            ],
+            'gtin' => [
+                'type'        => 'STRING',
+                'description' => 'Only if a valid numeric EAN-13/UPC barcode is clearly readable on the label; otherwise empty string',
             ],
             'material_specs' => [
                 'type'     => 'OBJECT',
@@ -674,6 +879,9 @@ function normalizeGeminiProductSuggestions(array $raw, array $allTags): array
     }
 
     $overallNotes = trim((string) ($raw['overall_notes'] ?? ''));
+    $brand = trim((string) ($raw['brand'] ?? ''));
+    $gtinRaw = preg_replace('/\D+/', '', (string) ($raw['gtin'] ?? '')) ?? '';
+    $gtin = (strlen($gtinRaw) >= 8 && strlen($gtinRaw) <= 14) ? $gtinRaw : '';
 
     return [
         'name'             => $name,
@@ -684,6 +892,8 @@ function normalizeGeminiProductSuggestions(array $raw, array $allTags): array
         'gender'           => $gender,
         'cuff_height'      => $cuffHeight,
         'pattern'          => $pattern,
+        'brand'            => $brand,
+        'gtin'             => $gtin,
         'material_specs'   => $materialSpecs,
         'tags'             => $cleanTags,
         'matched_tags'     => $matchedTags,
@@ -697,7 +907,7 @@ function normalizeGeminiProductSuggestions(array $raw, array $allTags): array
 /**
  * Build the structured Persian + English multimodal prompt for Gemini.
  */
-function buildGeminiProductPrompt(array $context, array $allTags, array $specPresets): string
+function buildGeminiProductPrompt(array $context, array $allTags, array $specPresets, bool $hasLabelImage = false): string
 {
     $siteName = defined('SITE_NAME') ? SITE_NAME : 'AB-Socks';
 
@@ -727,6 +937,10 @@ function buildGeminiProductPrompt(array $context, array $allTags, array $specPre
         'category_name'   => trim((string) ($context['category_name'] ?? '')),
         'admin_hint'      => trim((string) ($context['admin_hint'] ?? '')),
         'description'     => trim((string) ($context['description'] ?? '')),
+        'price'           => trim((string) ($context['price'] ?? '')),
+        'brand'           => trim((string) ($context['brand'] ?? '')),
+        'mpn'             => trim((string) ($context['mpn'] ?? '')),
+        'gtin'            => trim((string) ($context['gtin'] ?? '')),
         'material_specs'  => is_array($context['material_specs'] ?? null) ? $context['material_specs'] : [],
         'gender'          => trim((string) ($context['gender'] ?? '')),
         'cuff_height'     => trim((string) ($context['cuff_height'] ?? '')),
@@ -741,14 +955,20 @@ function buildGeminiProductPrompt(array $context, array $allTags, array $specPre
     $presetsJson = json_encode($presetSummary, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $tagsJson = json_encode(array_slice($tagNames, 0, 120), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
+    $imageGuide = $hasLabelImage
+        ? "Two images are attached: Image 1 is the sock product photo, and Image 2 is the sock's paper label/brand tag. Carefully read fiber percentages, care/washing instructions, workshop/brand name, and any real barcode from Image 2."
+        : "One product image is attached. No separate paper label image was provided.";
+
     return <<<PROMPT
 You are a senior Persian e-commerce merchandiser and SEO/GEO specialist for "{$siteName}" (an Iranian online socks & hosiery store).
-Carefully inspect the attached product image together with the provided admin context below, and generate complete structured JSON matching the response schema.
+{$imageGuide}
+Carefully inspect the attached image(s) together with the provided admin context below, and generate complete structured JSON matching the response schema.
 
 CRITICAL ANTI-HALLUCINATION & CONFIDENCE RULES:
 1. NEVER fabricate confidential data, brand endorsements, certifications, or unverified claims.
-2. NEVER state uncertain fiber composition (`درصد پنبه`) or toe-seam stitching (`نوع دوخت پنجه`) as high-confidence facts unless clearly readable on a visible label/packaging in the image OR explicitly provided in the admin context. When uncertain, provide a cautious industry-typical suggestion and set `specs_confidence['درصد پنبه']` / `specs_confidence['نوع دوخت پنجه']` to `"low"` (or `"medium"` if partially inferred) and explain the assumption briefly in `overall_notes`.
-3. Even when fields such as `name`, `description`, `seo_title`, `slug`, `seo_description`, or `material_specs` already contain values in the input context, STILL generate refined, high-converting, SEO-optimized suggestions for ALL fields so the store admin can compare and optionally overwrite them.
+2. NEVER state uncertain fiber composition (`درصد پنبه`) or toe-seam stitching (`نوع دوخت پنجه`) as high-confidence facts unless clearly readable on a visible label/packaging in the image(s) OR explicitly provided in the admin context. When readable on Image 2, set `specs_confidence['درصد پنبه']` (and washing instructions) to `"high"`. Otherwise provide a cautious industry-typical suggestion with `"low"`/`"medium"` confidence and explain briefly in `overall_notes`.
+3. IRANIAN BRANDS & GOOGLE MERCHANT (`brand`, `gtin`): Most Iranian sock workshops are not registered in Google Merchant. Set `brand` ONLY if a real brand/workshop name is clearly printed on the label/packaging (otherwise return `""` so the default store brand stays untouched). Set `gtin` ONLY if a valid numeric EAN-13/UPC barcode is clearly readable on the label (otherwise return `""`, never guess).
+4. Even when fields such as `name`, `description`, `seo_title`, `slug`, `seo_description`, or `material_specs` already contain values in the input context, STILL generate refined, high-converting, SEO-optimized suggestions for ALL fields so the store admin can compare and optionally overwrite them.
 
 STRICT FIELD & SEO/GEO FORMULAS:
 - `name`: Clean, accurate Persian product title (no keyword stuffing, no excessive symbols).

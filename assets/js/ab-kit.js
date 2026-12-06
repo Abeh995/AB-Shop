@@ -362,12 +362,13 @@
         },
 
         /**
-         * Performs a POST request with automatic CSRF and JSON parsing.
+         * Performs a POST request with automatic CSRF, JSON parsing, and optional timeout.
          * @param {string} url
          * @param {FormData|object} payload
+         * @param {{signal?: AbortSignal, timeoutMs?: number}} [options]
          * @returns {Promise<object>}
          */
-        post: function (url, payload = {}) {
+        post: function (url, payload = {}, options = {}) {
             let body = payload;
             const headers = {
                 'X-Requested-With': 'XMLHttpRequest'
@@ -384,15 +385,36 @@
                 payload.append('csrf_token', token);
             }
 
+            let controller = null;
+            let timerId = null;
+            let signal = options.signal || undefined;
+            if (!signal && typeof AbortController !== 'undefined' && options.timeoutMs > 0) {
+                controller = new AbortController();
+                signal = controller.signal;
+                timerId = setTimeout(function () {
+                    controller.abort();
+                }, options.timeoutMs);
+            }
+
             return fetch(url, {
                 method: 'POST',
                 headers: headers,
-                body: body
+                body: body,
+                signal: signal
             }).then(function (response) {
                 if (!response.ok) {
                     throw new Error('HTTP ' + response.status + ': ' + response.statusText);
                 }
                 return response.json();
+            }).catch(function (err) {
+                if (err && err.name === 'AbortError') {
+                    throw new Error('زمان انتظار پاسخ سرور به پایان رسید (Timeout).');
+                }
+                throw err;
+            }).finally(function () {
+                if (timerId !== null) {
+                    clearTimeout(timerId);
+                }
             });
         }
     };

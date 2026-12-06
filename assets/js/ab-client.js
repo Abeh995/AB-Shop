@@ -669,84 +669,161 @@
     const controller = createLiquidDropController(dockEl, '.liquid-drop', itemSelector);
     if (!controller) return;
 
-    let activeTouchItem = null;
-
-    controller.items.forEach(function (item) {
-      item.addEventListener('mouseenter', function () {
-        controller.moveTo(item, true);
-      });
-      item.addEventListener('focus', function () {
-        controller.moveTo(item, true);
-      });
-      item.addEventListener('pointerdown', function () {
-        activeTouchItem = item;
-        controller.moveTo(item, true);
-      });
-    });
-
-    dockEl.addEventListener('touchmove', function (e) {
-      if (!e.touches || !e.touches.length) return;
-      const touch = e.touches[0];
-      const hitEl = document.elementFromPoint(touch.clientX, touch.clientY);
-      const hitItem = hitEl ? hitEl.closest(itemSelector) : null;
-      if (hitItem && dockEl.contains(hitItem) && hitItem !== activeTouchItem) {
-        activeTouchItem = hitItem;
-        controller.moveTo(hitItem, true);
-      }
-    }, { passive: true });
-
-    dockEl.addEventListener('touchend', function (e) {
-      const touch = e.changedTouches && e.changedTouches[0];
-      const hitEl = touch ? document.elementFromPoint(touch.clientX, touch.clientY) : null;
-      const hitItem = hitEl ? hitEl.closest(itemSelector) : activeTouchItem;
-      activeTouchItem = null;
-      const isSamePageDockSearch = hitItem && hitItem.hasAttribute('data-ab-dock-search') && window.location.pathname === '/search';
-      const isSamePageAction = !hitItem || hitItem.tagName === 'BUTTON' || isSamePageDockSearch;
-      if (isSamePageAction) {
-        window.setTimeout(function () {
-          controller.syncActive(true);
-        }, 220);
-      }
-    }, { passive: true });
-
-    dockEl.addEventListener('pointercancel', function () {
-      activeTouchItem = null;
-      controller.syncActive(true);
-    });
+    const dragState = {
+      pointerId: null,
+      startItem: null,
+      currentItem: null,
+      movedAcross: false
+    };
+    const suppressClick = {
+      item: null,
+      until: 0
+    };
 
     const getOpenDropdownTrigger = function () {
       const openDrop = dockEl.querySelector('[data-ab-hub-dropdown].is-open, [data-ab-hub-dropdown]:focus-within');
       return openDrop ? openDrop.querySelector(itemSelector) : null;
     };
 
-    dockEl.addEventListener('mouseleave', function () {
+    const syncHeldOrActive = function () {
       const heldTrigger = getOpenDropdownTrigger();
       if (heldTrigger) {
         controller.moveTo(heldTrigger, true);
       } else {
         controller.syncActive(true);
+      }
+    };
+
+    const isSamePageTarget = function (item) {
+      if (!item) return true;
+      if (item.tagName === 'BUTTON') return true;
+      if (item.hasAttribute('data-ab-dock-search') && window.location.pathname === '/search') return true;
+      if (item.hasAttribute('data-ab-desktop-search-link')) return true;
+      const wrapper = item.closest('[data-ab-hub-dropdown]');
+      if (wrapper && wrapper.getAttribute('data-ab-hub-dropdown') === 'hover-pin') return true;
+      if (item.tagName === 'A' && item.href) {
+        try {
+          const u = new URL(item.href, window.location.origin);
+          return u.pathname === window.location.pathname && u.search === window.location.search;
+        } catch (err) {
+          return false;
+        }
+      }
+      return false;
+    };
+
+    const resetDragState = function () {
+      dragState.pointerId = null;
+      dragState.startItem = null;
+      dragState.currentItem = null;
+      dragState.movedAcross = false;
+    };
+
+    dockEl.addEventListener('dragstart', function (e) {
+      e.preventDefault();
+    });
+
+    dockEl.addEventListener('click', function (e) {
+      const clickedItem = e.target.closest(itemSelector);
+      if (
+        clickedItem &&
+        suppressClick.item === clickedItem &&
+        Date.now() < suppressClick.until
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        suppressClick.item = null;
+        suppressClick.until = 0;
+      }
+    }, true);
+
+    controller.items.forEach(function (item) {
+      item.addEventListener('mouseenter', function () {
+        if (dragState.pointerId === null) {
+          controller.moveTo(item, true);
+        }
+      });
+      item.addEventListener('focus', function () {
+        if (dragState.pointerId === null) {
+          controller.moveTo(item, true);
+        }
+      });
+      item.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        dragState.pointerId = e.pointerId;
+        dragState.startItem = item;
+        dragState.currentItem = item;
+        dragState.movedAcross = false;
+        controller.moveTo(item, true);
+      });
+    });
+
+    window.addEventListener('pointermove', function (e) {
+      if (dragState.pointerId === null || e.pointerId !== dragState.pointerId) return;
+      const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+      const hitItem = hitEl && dockEl.contains(hitEl) ? hitEl.closest(itemSelector) : null;
+      if (hitItem && dockEl.contains(hitItem)) {
+        if (hitItem !== dragState.currentItem) {
+          dragState.currentItem = hitItem;
+          if (hitItem !== dragState.startItem) {
+            dragState.movedAcross = true;
+          }
+          controller.moveTo(hitItem, true);
+        }
+      } else if (dragState.currentItem !== null) {
+        dragState.currentItem = null;
+        syncHeldOrActive();
+      }
+    });
+
+    window.addEventListener('pointerup', function (e) {
+      if (dragState.pointerId === null || e.pointerId !== dragState.pointerId) return;
+      const startItem = dragState.startItem;
+      const movedAcross = dragState.movedAcross;
+      resetDragState();
+
+      const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+      const endItem = hitEl && dockEl.contains(hitEl) ? hitEl.closest(itemSelector) : null;
+
+      if (!endItem) {
+        syncHeldOrActive();
+        return;
+      }
+
+      const shouldSynthesizeClick =
+        endItem !== startItem || (movedAcross && e.pointerType !== 'mouse');
+
+      if (shouldSynthesizeClick) {
+        endItem.click();
+        suppressClick.item = endItem;
+        suppressClick.until = Date.now() + 80;
+      }
+
+      if (isSamePageTarget(endItem)) {
+        window.setTimeout(syncHeldOrActive, 220);
+      }
+    });
+
+    window.addEventListener('pointercancel', function (e) {
+      if (dragState.pointerId === null || e.pointerId !== dragState.pointerId) return;
+      resetDragState();
+      syncHeldOrActive();
+    });
+
+    dockEl.addEventListener('mouseleave', function () {
+      if (dragState.pointerId === null) {
+        syncHeldOrActive();
       }
     });
 
     dockEl.addEventListener('focusout', function (e) {
       if (!e.relatedTarget || !dockEl.contains(e.relatedTarget)) {
-        const openDrop = dockEl.querySelector('[data-ab-hub-dropdown].is-open');
-        const heldTrigger = openDrop ? openDrop.querySelector(itemSelector) : null;
-        if (heldTrigger) {
-          controller.moveTo(heldTrigger, true);
-        } else {
-          controller.syncActive(true);
-        }
+        syncHeldOrActive();
       }
     });
 
     ABClient.events.on('dock:sync', function () {
-      const heldTrigger = getOpenDropdownTrigger();
-      if (heldTrigger) {
-        controller.moveTo(heldTrigger, true);
-      } else {
-        controller.syncActive(true);
-      }
+      syncHeldOrActive();
     });
   };
 
@@ -1019,13 +1096,750 @@
     });
   });
 
+  // =========================================================================
+  // 8. Hub Soft Navigation & Keep-Alive (PJAX + Detached DOM Cache + SWR)
+  // =========================================================================
+  ABClient.pjax = (function () {
+    const HUB_LINK_SELECTOR = '[data-ab-dock] a[href], [data-ab-desktop-dock] a[href], .desktop-hub-menu a[href]';
+    const DOCK_HUB_SELECTOR = '[data-ab-dock] .dock-item[href], [data-ab-desktop-dock] > .desktop-dock-item[href], [data-ab-desktop-dock] > .desktop-hub-dropdown > .desktop-dock-item[href]';
+    const EXCLUDED_PREFIXES = ['/checkout', '/payment/', '/logout', '/admin'];
+    const DYNAMIC_HUBS = { cart: true, account: true };
+    const CATALOG_TTL_MS = 5 * 60 * 1000;
+
+    const hubCache = new Map();
+    const initialRawHtmlMap = new WeakMap();
+    let activeAbort = null;
+    let bgAbort = null;
+    let lastPjaxPath = window.location.pathname;
+    let progressEl = null;
+    let progressTimer = null;
+    let initialized = false;
+
+    const getProgressBar = function () {
+      if (progressEl && document.body.contains(progressEl)) return progressEl;
+      progressEl = document.createElement('div');
+      progressEl.id = 'abPjaxProgress';
+      progressEl.className = 'ab-pjax-progress';
+      progressEl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(progressEl);
+      return progressEl;
+    };
+
+    const startProgress = function () {
+      window.clearTimeout(progressTimer);
+      const bar = getProgressBar();
+      bar.classList.remove('is-done');
+      void bar.offsetWidth;
+      bar.classList.add('is-active');
+      const mainEl = document.querySelector('main[data-ab-pjax-main], main');
+      if (mainEl) mainEl.classList.add('is-pjax-loading');
+    };
+
+    const finishProgress = function () {
+      const bar = getProgressBar();
+      bar.classList.remove('is-active');
+      bar.classList.add('is-done');
+      progressTimer = window.setTimeout(function () {
+        bar.classList.remove('is-done');
+      }, 320);
+      const mainEl = document.querySelector('main[data-ab-pjax-main], main');
+      if (mainEl) mainEl.classList.remove('is-pjax-loading');
+    };
+
+    const resolveHubFromPath = function (pathname, includeDesktopMore) {
+      const path = pathname || '/';
+      if (path.indexOf('/categories') === 0 || path.indexOf('/category') === 0) return 'categories';
+      if (path.indexOf('/cart') === 0 || path.indexOf('/checkout') === 0) return 'cart';
+      if (path.indexOf('/search') === 0) return 'search';
+      if (
+        path.indexOf('/account') === 0 ||
+        path.indexOf('/login') === 0 ||
+        path.indexOf('/signup') === 0 ||
+        path.indexOf('/verify') === 0
+      ) {
+        return 'account';
+      }
+      if (
+        includeDesktopMore && (
+          path.indexOf('/about') === 0 ||
+          path.indexOf('/contact') === 0 ||
+          path.indexOf('/terms') === 0 ||
+          path.indexOf('/privacy') === 0
+        )
+      ) {
+        return 'more';
+      }
+      return 'home';
+    };
+
+    const getCurrentCartQty = function () {
+      const badge = document.getElementById('dockCartBadge') || document.getElementById('desktopCartBadge');
+      if (!badge || badge.hidden) return 0;
+      const parsed = parseInt(ABClient.fmt.normalize(badge.textContent || '0'), 10);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    };
+
+    const getCurrentLoggedIn = function () {
+      const accountLink = document.querySelector('#liquidDock .dock-item[data-index="4"], #desktopDock .desktop-dock-item[data-index="4"]');
+      if (!accountLink) return false;
+      const href = accountLink.getAttribute('href') || '';
+      return href.indexOf('/account') === 0;
+    };
+
+    const closeDesktopDropdowns = function () {
+      document.querySelectorAll('[data-ab-hub-dropdown].is-open').forEach(function (wrapper) {
+        wrapper.classList.remove('is-open');
+        const trigger = wrapper.querySelector('.desktop-dock-item');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      });
+    };
+
+    const applyOptimisticDockState = function (pathname) {
+      const mobileHub = resolveHubFromPath(pathname, false);
+      const desktopHub = resolveHubFromPath(pathname, true);
+
+      const mobileDock = document.getElementById('liquidDock');
+      if (mobileDock) {
+        const indexMap = { home: '0', categories: '1', cart: '2', search: '3', account: '4' };
+        const targetIdx = indexMap[mobileHub] || '0';
+        mobileDock.querySelectorAll('.dock-item').forEach(function (item) {
+          const isMatch = item.getAttribute('data-index') === targetIdx;
+          item.classList.toggle('active', isMatch);
+          if (isMatch) item.setAttribute('aria-current', 'page');
+          else item.removeAttribute('aria-current');
+        });
+      }
+
+      const desktopDock = document.getElementById('desktopDock');
+      if (desktopDock) {
+        const indexMap = { home: '0', categories: '1', cart: '2', search: '3', account: '4', more: '5' };
+        const targetIdx = indexMap[desktopHub] || '0';
+        desktopDock.querySelectorAll('.desktop-dock-item').forEach(function (item) {
+          const isMatch = item.getAttribute('data-index') === targetIdx;
+          item.classList.toggle('active', isMatch);
+          if (isMatch) item.setAttribute('aria-current', 'page');
+          else item.removeAttribute('aria-current');
+        });
+      }
+
+      ABClient.events.emit('dock:sync');
+    };
+
+    const syncDockFromDocument = function (nextDoc) {
+      const syncNav = function (selector, itemSelector) {
+        const currentNav = document.querySelector(selector);
+        const nextNav = nextDoc.querySelector(selector);
+        if (!currentNav || !nextNav) return;
+
+        const currentItems = currentNav.querySelectorAll(itemSelector);
+        const nextItems = nextNav.querySelectorAll(itemSelector);
+        currentItems.forEach(function (curItem, idx) {
+          const nxtItem = nextItems[idx];
+          if (!nxtItem) return;
+          curItem.classList.toggle('active', nxtItem.classList.contains('active'));
+          if (nxtItem.hasAttribute('aria-current')) {
+            curItem.setAttribute('aria-current', nxtItem.getAttribute('aria-current'));
+          } else {
+            curItem.removeAttribute('aria-current');
+          }
+          if (curItem.tagName === 'A' && nxtItem.tagName === 'A') {
+            const nextHref = nxtItem.getAttribute('href');
+            if (nextHref) curItem.setAttribute('href', nextHref);
+          }
+          const curLabel = curItem.querySelector('.dock-label, .desktop-dock-label');
+          const nxtLabel = nxtItem.querySelector('.dock-label, .desktop-dock-label');
+          if (curLabel && nxtLabel) curLabel.textContent = nxtLabel.textContent;
+        });
+      };
+
+      syncNav('#liquidDock', '.dock-item');
+      syncNav('#desktopDock', '.desktop-dock-item');
+
+      const nextBadge = nextDoc.getElementById('dockCartBadge') || nextDoc.getElementById('desktopCartBadge');
+      if (nextBadge) {
+        const parsedQty = parseInt(ABClient.fmt.normalize(nextBadge.textContent || '0'), 10);
+        if (!Number.isNaN(parsedQty)) {
+          ABClient.events.emit('cart:updated', { cartCount: parsedQty, source: 'pjax' });
+        }
+      }
+
+      ABClient.events.emit('dock:sync');
+    };
+
+    const normalizeAssetPath = function (rawUrl) {
+      try {
+        return new URL(rawUrl, window.location.origin).pathname;
+      } catch (e) {
+        return rawUrl;
+      }
+    };
+
+    const ensureStylesheets = function (nextDoc) {
+      const existing = new Set();
+      document.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (el) {
+        existing.add(normalizeAssetPath(el.getAttribute('href')));
+      });
+
+      const pending = [];
+      nextDoc.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (el) {
+        const href = el.getAttribute('href');
+        const path = normalizeAssetPath(href);
+        if (!href || existing.has(path)) return;
+        existing.add(path);
+
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+
+        const p = new Promise(function (resolve) {
+          let settled = false;
+          const done = function () {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          link.addEventListener('load', done, { once: true });
+          link.addEventListener('error', done, { once: true });
+          window.setTimeout(done, 1500);
+        });
+        pending.push(p);
+
+        const themeStyle = document.getElementById('active-theme-vars');
+        if (themeStyle && themeStyle.parentNode === document.head) {
+          document.head.insertBefore(link, themeStyle);
+        } else {
+          document.head.appendChild(link);
+        }
+      });
+
+      return Promise.all(pending);
+    };
+
+    const ensureScripts = function (nextDoc) {
+      const existing = new Set();
+      document.querySelectorAll('script[src]').forEach(function (el) {
+        existing.add(normalizeAssetPath(el.getAttribute('src')));
+      });
+
+      const toLoad = [];
+      nextDoc.querySelectorAll('script[src]').forEach(function (el) {
+        const src = el.getAttribute('src');
+        const path = normalizeAssetPath(src);
+        if (!src || existing.has(path)) return;
+        existing.add(path);
+        toLoad.push(src);
+      });
+
+      return toLoad.reduce(function (chain, src) {
+        return chain.then(function () {
+          return new Promise(function (resolve) {
+            const script = document.createElement('script');
+            script.src = src;
+            script.defer = true;
+            let settled = false;
+            const done = function () {
+              if (settled) return;
+              settled = true;
+              resolve();
+            };
+            script.addEventListener('load', done, { once: true });
+            script.addEventListener('error', done, { once: true });
+            window.setTimeout(done, 3000);
+            document.body.appendChild(script);
+          });
+        });
+      }, Promise.resolve());
+    };
+
+    const syncHeadMeta = function (nextDoc) {
+      if (nextDoc.title) document.title = nextDoc.title;
+
+      const nextCsrf = nextDoc.querySelector('meta[name="csrf-token"]');
+      const curCsrf = document.querySelector('meta[name="csrf-token"]');
+      if (nextCsrf && curCsrf) {
+        curCsrf.setAttribute('content', nextCsrf.getAttribute('content') || '');
+      }
+
+      const nextCanon = nextDoc.querySelector('link[rel="canonical"]');
+      const curCanon = document.querySelector('link[rel="canonical"]');
+      if (nextCanon && curCanon) {
+        curCanon.setAttribute('href', nextCanon.getAttribute('href') || '');
+      }
+    };
+
+    const isEligibleUrl = function (url) {
+      if (url.origin !== window.location.origin) return false;
+      for (let i = 0; i < EXCLUDED_PREFIXES.length; i++) {
+        if (url.pathname.indexOf(EXCLUDED_PREFIXES[i]) === 0) return false;
+      }
+      return true;
+    };
+
+    const captureCurrentHub = function () {
+      const curMain = document.querySelector('main[data-ab-pjax-main], main');
+      if (!curMain) return;
+
+      const hubKey = resolveHubFromPath(window.location.pathname, true);
+      const scrollY = window.scrollY || 0;
+      const carouselScrolls = Array.from(curMain.querySelectorAll('.carousel-track')).map(function (el, idx) {
+        return { index: idx, left: el.scrollLeft };
+      });
+
+      const rawHtml = initialRawHtmlMap.get(curMain) || curMain.innerHTML.trim();
+      const fragment = document.createDocumentFragment();
+      while (curMain.firstChild) {
+        fragment.appendChild(curMain.firstChild);
+      }
+
+      const canonEl = document.querySelector('link[rel="canonical"]');
+      const existing = hubCache.get(hubKey);
+
+      hubCache.set(hubKey, {
+        hubKey: hubKey,
+        lastUrl: window.location.href,
+        fragment: fragment,
+        title: document.title,
+        canonical: canonEl ? (canonEl.getAttribute('href') || '') : '',
+        scrollY: scrollY,
+        carouselScrolls: carouselScrolls,
+        cartQty: getCurrentCartQty(),
+        isLoggedIn: getCurrentLoggedIn(),
+        cachedAt: existing ? existing.cachedAt : Date.now(),
+        dirty: existing ? existing.dirty : false,
+        rawMainHtml: rawHtml
+      });
+    };
+
+    const restoreScrollState = function (curMain, scrollY, carouselScrolls) {
+      window.requestAnimationFrame(function () {
+        window.scrollTo(0, typeof scrollY === 'number' ? scrollY : 0);
+        if (Array.isArray(carouselScrolls) && carouselScrolls.length) {
+          const tracks = curMain.querySelectorAll('.carousel-track');
+          carouselScrolls.forEach(function (item) {
+            if (tracks[item.index]) {
+              tracks[item.index].scrollLeft = item.left;
+            }
+          });
+        }
+      });
+    };
+
+    const isCacheUsable = function (entry, targetUrl) {
+      if (!entry || entry.dirty || !entry.fragment) return false;
+      if (entry.lastUrl !== targetUrl) return false;
+      if (entry.hubKey === 'cart' && entry.cartQty !== getCurrentCartQty()) return false;
+      if (entry.hubKey === 'account' && entry.isLoggedIn !== getCurrentLoggedIn()) return false;
+      return true;
+    };
+
+    const isUserTypingInMain = function (curMain) {
+      const active = document.activeElement;
+      if (!active || !curMain.contains(active)) return false;
+      return /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+    };
+
+    const revalidateInBackground = function (hubKey, targetUrl, expectedEntry) {
+      if (bgAbort) bgAbort.abort();
+      bgAbort = typeof AbortController === 'function' ? new AbortController() : null;
+      const signal = bgAbort ? bgAbort.signal : undefined;
+
+      fetch(targetUrl, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {
+          'X-AB-Pjax': '1',
+          'Accept': 'text/html'
+        },
+        signal: signal
+      })
+        .then(function (res) {
+          const contentType = res.headers.get('content-type') || '';
+          if ((!res.ok && res.status !== 404) || contentType.indexOf('text/html') === -1) return null;
+          return res.text().then(function (html) {
+            return { html: html, finalUrl: res.url || targetUrl };
+          });
+        })
+        .then(function (payload) {
+          if (!payload) return;
+          if (resolveHubFromPath(window.location.pathname, true) !== hubKey) return;
+
+          const parser = new DOMParser();
+          const nextDoc = parser.parseFromString(payload.html, 'text/html');
+          const nextMain = nextDoc.querySelector('main[data-ab-pjax-main], main');
+          const curMain = document.querySelector('main[data-ab-pjax-main], main');
+          if (!nextMain || !curMain) return;
+
+          const nextRawHtml = nextMain.innerHTML.trim();
+          const hasChanged = payload.finalUrl !== expectedEntry.lastUrl || nextRawHtml !== expectedEntry.rawMainHtml;
+
+          if (!hasChanged) {
+            expectedEntry.cachedAt = Date.now();
+            expectedEntry.dirty = false;
+            return;
+          }
+
+          if (isUserTypingInMain(curMain)) {
+            expectedEntry.dirty = true;
+            return;
+          }
+
+          ensureStylesheets(nextDoc).then(function () {
+            if (resolveHubFromPath(window.location.pathname, true) !== hubKey) return;
+            const preservedScrollY = window.scrollY || 0;
+            curMain.innerHTML = nextRawHtml;
+            initialRawHtmlMap.set(curMain, nextRawHtml);
+            syncHeadMeta(nextDoc);
+            syncDockFromDocument(nextDoc);
+            ensureScripts(nextDoc).then(function () {
+              ABClient.behavior.mount(curMain);
+              window.scrollTo(0, preservedScrollY);
+
+              expectedEntry.rawMainHtml = nextRawHtml;
+              expectedEntry.lastUrl = payload.finalUrl;
+              expectedEntry.title = document.title;
+              expectedEntry.cartQty = getCurrentCartQty();
+              expectedEntry.isLoggedIn = getCurrentLoggedIn();
+              expectedEntry.cachedAt = Date.now();
+              expectedEntry.dirty = false;
+            });
+          });
+        })
+        .catch(function () {
+          // Silent background failure preserves the already-visible cached hub
+        });
+    };
+
+    const restoreFromCache = function (entry, options) {
+      const curMain = document.querySelector('main[data-ab-pjax-main], main');
+      if (!curMain || !entry || !entry.fragment) return false;
+
+      const targetParsed = new URL(entry.lastUrl, window.location.origin);
+
+      if (!options.isPopstate && window.history && typeof window.history.pushState === 'function') {
+        const prevState = Object.assign({}, window.history.state || {}, {
+          abPjax: true,
+          url: window.location.href,
+          scrollY: window.scrollY || 0
+        });
+        window.history.replaceState(prevState, '', window.location.href);
+        window.history.pushState(
+          { abPjax: true, url: targetParsed.href, scrollY: 0 },
+          '',
+          targetParsed.href
+        );
+      }
+
+      while (curMain.firstChild) {
+        curMain.removeChild(curMain.firstChild);
+      }
+      curMain.appendChild(entry.fragment);
+      initialRawHtmlMap.set(curMain, entry.rawMainHtml);
+
+      if (entry.title) document.title = entry.title;
+      const curCanon = document.querySelector('link[rel="canonical"]');
+      if (curCanon && entry.canonical) curCanon.setAttribute('href', entry.canonical);
+
+      applyOptimisticDockState(targetParsed.pathname);
+      lastPjaxPath = targetParsed.pathname;
+
+      const targetScrollY = options.isPopstate && typeof options.restoreScrollY === 'number'
+        ? options.restoreScrollY
+        : entry.scrollY;
+      restoreScrollState(curMain, targetScrollY, entry.carouselScrolls);
+
+      ABClient.events.emit('pjax:complete', {
+        url: targetParsed.href,
+        pathname: targetParsed.pathname,
+        isPopstate: Boolean(options.isPopstate),
+        fromCache: true
+      });
+
+      const isExpired = (Date.now() - entry.cachedAt) > CATALOG_TTL_MS;
+      if (DYNAMIC_HUBS[entry.hubKey] || isExpired) {
+        revalidateInBackground(entry.hubKey, targetParsed.href, entry);
+      }
+
+      return true;
+    };
+
+    const navigate = function (targetUrl, opts) {
+      const options = opts || {};
+      const parsedTarget = new URL(targetUrl, window.location.origin);
+      if (!isEligibleUrl(parsedTarget)) {
+        window.location.assign(parsedTarget.href);
+        return Promise.resolve();
+      }
+
+      if (activeAbort) activeAbort.abort();
+      if (bgAbort) bgAbort.abort();
+
+      closeDesktopDropdowns();
+
+      const targetHubKey = resolveHubFromPath(parsedTarget.pathname, true);
+      const currentHubKey = resolveHubFromPath(window.location.pathname, true);
+
+      if (targetHubKey !== currentHubKey) {
+        captureCurrentHub();
+      }
+
+      const cachedEntry = hubCache.get(targetHubKey);
+      if (!options.forceNetwork && isCacheUsable(cachedEntry, parsedTarget.href)) {
+        if (restoreFromCache(cachedEntry, options)) {
+          return Promise.resolve();
+        }
+      }
+
+      activeAbort = typeof AbortController === 'function' ? new AbortController() : null;
+      const currentSignal = activeAbort ? activeAbort.signal : undefined;
+
+      applyOptimisticDockState(parsedTarget.pathname);
+      startProgress();
+
+      return fetch(parsedTarget.href, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {
+          'X-AB-Pjax': '1',
+          'Accept': 'text/html'
+        },
+        signal: currentSignal
+      })
+        .then(function (res) {
+          const contentType = res.headers.get('content-type') || '';
+          if ((!res.ok && res.status !== 404) || contentType.indexOf('text/html') === -1) {
+            window.location.assign(res.url || parsedTarget.href);
+            return null;
+          }
+          return res.text().then(function (html) {
+            return { html: html, finalUrl: res.url || parsedTarget.href };
+          });
+        })
+        .then(function (payload) {
+          if (!payload) return null;
+          const parser = new DOMParser();
+          const nextDoc = parser.parseFromString(payload.html, 'text/html');
+          const nextMain = nextDoc.querySelector('main[data-ab-pjax-main], main');
+          const curMain = document.querySelector('main[data-ab-pjax-main], main');
+
+          if (!nextMain || !curMain) {
+            window.location.assign(payload.finalUrl);
+            return null;
+          }
+
+          return ensureStylesheets(nextDoc).then(function () {
+            const finalParsed = new URL(payload.finalUrl, window.location.origin);
+            const finalHubKey = resolveHubFromPath(finalParsed.pathname, true);
+
+            if (!options.isPopstate && window.history && typeof window.history.pushState === 'function') {
+              const prevState = Object.assign({}, window.history.state || {}, {
+                abPjax: true,
+                url: window.location.href,
+                scrollY: window.scrollY || 0
+              });
+              window.history.replaceState(prevState, '', window.location.href);
+              window.history.pushState(
+                { abPjax: true, url: finalParsed.href, scrollY: 0 },
+                '',
+                finalParsed.href
+              );
+            }
+
+            const rawMainHtml = nextMain.innerHTML.trim();
+            curMain.innerHTML = rawMainHtml;
+            initialRawHtmlMap.set(curMain, rawMainHtml);
+            curMain.classList.remove('is-pjax-loading', 'is-pjax-entering');
+            void curMain.offsetWidth;
+            curMain.classList.add('is-pjax-entering');
+            window.setTimeout(function () {
+              curMain.classList.remove('is-pjax-entering');
+            }, 240);
+
+            syncHeadMeta(nextDoc);
+            syncDockFromDocument(nextDoc);
+            lastPjaxPath = finalParsed.pathname;
+
+            const existing = hubCache.get(finalHubKey);
+            if (existing) {
+              existing.dirty = false;
+              existing.cachedAt = Date.now();
+              existing.lastUrl = finalParsed.href;
+              existing.rawMainHtml = rawMainHtml;
+            }
+
+            return ensureScripts(nextDoc).then(function () {
+              ABClient.behavior.mount(curMain);
+
+              if (options.isPopstate && typeof options.restoreScrollY === 'number') {
+                window.scrollTo(0, options.restoreScrollY);
+              } else if (finalParsed.hash) {
+                const hashTarget = document.getElementById(finalParsed.hash.slice(1));
+                if (hashTarget) hashTarget.scrollIntoView();
+                else window.scrollTo(0, 0);
+              } else {
+                window.scrollTo(0, 0);
+              }
+
+              ABClient.events.emit('pjax:complete', {
+                url: finalParsed.href,
+                pathname: finalParsed.pathname,
+                isPopstate: Boolean(options.isPopstate),
+                fromCache: false
+              });
+            });
+          });
+        })
+        .catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          window.location.assign(parsedTarget.href);
+        })
+        .finally(function () {
+          finishProgress();
+        });
+    };
+
+    const init = function () {
+      if (initialized) return;
+      initialized = true;
+
+      const curMain = document.querySelector('main[data-ab-pjax-main], main');
+      if (curMain) {
+        initialRawHtmlMap.set(curMain, curMain.innerHTML.trim());
+      }
+
+      if (window.history && typeof window.history.replaceState === 'function') {
+        const initialState = Object.assign({}, window.history.state || {}, {
+          abPjax: true,
+          url: window.location.href,
+          scrollY: window.scrollY || 0
+        });
+        window.history.replaceState(initialState, '', window.location.href);
+      }
+
+      ABClient.events.on('cart:updated', function (detail) {
+        if (detail && detail.source === 'pjax') return;
+        const cartEntry = hubCache.get('cart');
+        if (cartEntry) cartEntry.dirty = true;
+      });
+
+      ABClient.events.on('async-form:done', function (detail) {
+        if (!detail || !detail.mode) return;
+        if (detail.mode.indexOf('cart') !== -1) {
+          const cartEntry = hubCache.get('cart');
+          if (cartEntry) cartEntry.dirty = true;
+        }
+        if (detail.mode.indexOf('account') !== -1 || detail.mode.indexOf('auth') !== -1) {
+          const accEntry = hubCache.get('account');
+          if (accEntry) accEntry.dirty = true;
+        }
+      });
+
+      ABClient.events.on('pjax:url-updated', function (detail) {
+        if (detail && detail.url) {
+          try {
+            lastPjaxPath = new URL(detail.url, window.location.origin).pathname;
+          } catch (e) {}
+        }
+      });
+
+      document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+          return;
+        }
+        const link = e.target.closest(HUB_LINK_SELECTOR);
+        if (!link) return;
+        if (
+          link.hasAttribute('data-no-pjax') ||
+          link.hasAttribute('data-ab-desktop-search-link') ||
+          link.hasAttribute('download') ||
+          (link.getAttribute('target') && link.getAttribute('target') !== '_self')
+        ) {
+          return;
+        }
+
+        const rawHref = link.getAttribute('href') || '';
+        if (!rawHref || rawHref.charAt(0) === '#') return;
+
+        const rootUrl = new URL(link.href, window.location.origin);
+        if (!isEligibleUrl(rootUrl)) return;
+
+        e.preventDefault();
+
+        const isTopLevelDockHub = Boolean(link.matches(DOCK_HUB_SELECTOR));
+        const currentHubKey = resolveHubFromPath(window.location.pathname, true);
+        const targetHubKey = resolveHubFromPath(rootUrl.pathname, true);
+
+        if (isTopLevelDockHub) {
+          if (targetHubKey === currentHubKey) {
+            if (
+              window.location.pathname === rootUrl.pathname &&
+              window.location.search === rootUrl.search
+            ) {
+              closeDesktopDropdowns();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+            // Active hub on a sub-route -> tap returns to hub root
+            navigate(rootUrl.href, { isPopstate: false, forceNetwork: false });
+            return;
+          }
+
+          // Switching to another hub -> restore lastUrl if cached & usable
+          const cached = hubCache.get(targetHubKey);
+          const resolvedHref = (cached && !cached.dirty && cached.lastUrl) ? cached.lastUrl : rootUrl.href;
+          navigate(resolvedHref, { isPopstate: false });
+          return;
+        }
+
+        // Explicit dropdown sub-link (desktop Categories / More / Search link)
+        if (
+          rootUrl.pathname === window.location.pathname &&
+          rootUrl.search === window.location.search
+        ) {
+          closeDesktopDropdowns();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+
+        navigate(rootUrl.href, { isPopstate: false });
+      });
+
+      window.addEventListener('popstate', function (e) {
+        if (
+          window.location.pathname === '/search' &&
+          lastPjaxPath === '/search' &&
+          e.state &&
+          e.state.searchUrl
+        ) {
+          return;
+        }
+        const restoreY = e.state && typeof e.state.scrollY === 'number' ? e.state.scrollY : 0;
+        navigate(window.location.href, { isPopstate: true, restoreScrollY: restoreY });
+      });
+    };
+
+    return {
+      init: init,
+      navigate: navigate,
+      invalidate: function (hubKey) {
+        if (hubKey) {
+          const entry = hubCache.get(hubKey);
+          if (entry) entry.dirty = true;
+        } else {
+          hubCache.forEach(function (entry) { entry.dirty = true; });
+        }
+      }
+    };
+  })();
+
   window.ABClient = ABClient;
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       ABClient.behavior.mount(document);
+      ABClient.pjax.init();
     });
   } else {
     ABClient.behavior.mount(document);
+    ABClient.pjax.init();
   }
 })(window, document);

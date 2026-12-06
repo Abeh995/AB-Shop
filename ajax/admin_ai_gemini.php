@@ -52,25 +52,26 @@ switch ($action) {
     case 'suggest':
         $productId = (int) ($_POST['product_id'] ?? 0);
         $imageInput = null;
+        $labelImageInput = null;
 
-        if (isset($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $uploadError = (int) ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE);
+        $readUploadedImage = static function (array $fileEntry, string $labelFa): array {
+            $uploadError = (int) ($fileEntry['error'] ?? UPLOAD_ERR_NO_FILE);
             if ($uploadError !== UPLOAD_ERR_OK) {
                 $errText = ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE)
-                    ? 'حجم تصویر بیشتر از حد مجاز سرور است.'
-                    : 'بارگذاری تصویر با خطا مواجه شد.';
-                jsonResponse(['ok' => false, 'error' => $errText]);
+                    ? 'حجم ' . $labelFa . ' بیشتر از حد مجاز سرور است.'
+                    : 'بارگذاری ' . $labelFa . ' با خطا مواجه شد.';
+                return ['ok' => false, 'data' => null, 'error' => $errText];
             }
 
-            $tmpName = (string) ($_FILES['image']['tmp_name'] ?? '');
-            $fileSize = (int) ($_FILES['image']['size'] ?? 0);
+            $tmpName = (string) ($fileEntry['tmp_name'] ?? '');
+            $fileSize = (int) ($fileEntry['size'] ?? 0);
             if ($fileSize <= 0 || $fileSize > GEMINI_MAX_IMAGE_BYTES) {
-                jsonResponse(['ok' => false, 'error' => 'حجم تصویر نباید بیشتر از ۴ مگابایت باشد.']);
+                return ['ok' => false, 'data' => null, 'error' => 'حجم ' . $labelFa . ' نباید بیشتر از ۴ مگابایت باشد.'];
             }
 
             $rawBytes = @file_get_contents($tmpName);
             if ($rawBytes === false || $rawBytes === '') {
-                jsonResponse(['ok' => false, 'error' => 'امکان خواندن تصویر بارگذاری‌شده وجود ندارد.']);
+                return ['ok' => false, 'data' => null, 'error' => 'امکان خواندن ' . $labelFa . ' بارگذاری‌شده وجود ندارد.'];
             }
 
             $mimeType = '';
@@ -85,13 +86,25 @@ switch ($action) {
                 }
             }
             if ($mimeType === '' || $mimeType === 'application/octet-stream') {
-                $mimeType = (string) ($_FILES['image']['type'] ?? '');
+                $mimeType = (string) ($fileEntry['type'] ?? '');
             }
 
-            $imageInput = [
-                'mime_type'   => $mimeType,
-                'data_base64' => base64_encode($rawBytes),
+            return [
+                'ok'    => true,
+                'error' => null,
+                'data'  => [
+                    'mime_type'   => $mimeType,
+                    'data_base64' => base64_encode($rawBytes),
+                ],
             ];
+        };
+
+        if (isset($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $parsedMain = $readUploadedImage($_FILES['image'], 'تصویر محصول');
+            if (!$parsedMain['ok']) {
+                jsonResponse(['ok' => false, 'error' => $parsedMain['error']]);
+            }
+            $imageInput = $parsedMain['data'];
         } elseif ($productId > 0) {
             $editData = getProductForEdit($productId);
             $product = is_array($editData) ? ($editData['product'] ?? null) : null;
@@ -140,6 +153,14 @@ switch ($action) {
             jsonResponse(['ok' => false, 'error' => 'لطفاً ابتدا تصویر شاخص محصول را انتخاب یا بارگذاری کنید.']);
         }
 
+        if (isset($_FILES['label_image']) && ($_FILES['label_image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $parsedLabel = $readUploadedImage($_FILES['label_image'], 'تصویر لیبل/برند');
+            if (!$parsedLabel['ok']) {
+                jsonResponse(['ok' => false, 'error' => $parsedLabel['error']]);
+            }
+            $labelImageInput = $parsedLabel['data'];
+        }
+
         // Resolve category name from explicit name or category_id
         $categoryName = trim((string) ($_POST['category_name'] ?? ''));
         $categoryId = (int) ($_POST['category_id'] ?? 0);
@@ -179,6 +200,10 @@ switch ($action) {
             'category_name'   => $categoryName,
             'admin_hint'      => trim((string) ($_POST['admin_hint'] ?? '')),
             'description'     => trim((string) ($_POST['description'] ?? '')),
+            'price'           => trim((string) ($_POST['price'] ?? '')),
+            'brand'           => trim((string) ($_POST['brand'] ?? '')),
+            'mpn'             => trim((string) ($_POST['mpn'] ?? '')),
+            'gtin'            => trim((string) ($_POST['gtin'] ?? '')),
             'gender'          => trim((string) ($_POST['gender'] ?? '')),
             'cuff_height'     => trim((string) ($_POST['cuff_height'] ?? '')),
             'pattern'         => trim((string) ($_POST['pattern'] ?? '')),
@@ -189,7 +214,7 @@ switch ($action) {
             'existing_tags'   => $existingTags,
         ];
 
-        $res = suggestProductSeoFromImage($imageInput, $context);
+        $res = suggestProductSeoFromImage($imageInput, $context, $labelImageInput);
         jsonResponse($res);
         break;
 

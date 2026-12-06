@@ -164,6 +164,9 @@
             } else {
               window.history.replaceState({ searchUrl: nextUrl }, '', nextUrl);
             }
+            if (window.ABClient && ABClient.events) {
+              ABClient.events.emit('pjax:url-updated', { url: nextUrl });
+            }
           }
 
           if (preserveFocus) {
@@ -291,30 +294,37 @@
     });
   };
 
-  const init = function () {
-    const root = document.querySelector('[data-ab-search-root]');
-    if (!root) return;
+  let activeSearchRoot = null;
+  let globalListenersBound = false;
 
-    mountSearchWorkspace(root);
+  const bindGlobalSearchListeners = function () {
+    if (globalListenersBound) return;
+    globalListenersBound = true;
 
     document.addEventListener('keydown', function (e) {
+      if (!activeSearchRoot || !document.body.contains(activeSearchRoot)) return;
       if (e.key === 'Escape') {
-        const panel = root.querySelector('[data-ab-filter-panel].is-open');
-        if (panel) setTrayOpen(root, false);
+        const panel = activeSearchRoot.querySelector('[data-ab-filter-panel].is-open');
+        if (panel) setTrayOpen(activeSearchRoot, false);
       }
     });
 
-    window.addEventListener('popstate', function () {
+    window.addEventListener('popstate', function (e) {
+      if (!activeSearchRoot || !document.body.contains(activeSearchRoot)) return;
+      if (window.location.pathname !== '/search') return;
+      if (e.state && e.state.abPjax && !(e.state.searchUrl)) return;
+
       const params = new URLSearchParams(window.location.search);
       window.ABClient.api.get('/ajax/search_results.php' + (params.toString() ? '?' + params.toString() : ''))
         .then(function (data) {
           if (!data || !data.ok || typeof data.html !== 'string') return;
-          setTrayOpen(root, false);
-          root.innerHTML = data.html;
+          if (!activeSearchRoot || !document.body.contains(activeSearchRoot)) return;
+          setTrayOpen(activeSearchRoot, false);
+          activeSearchRoot.innerHTML = data.html;
           if (window.ABClient && ABClient.behavior) {
-            ABClient.behavior.mount(root);
+            ABClient.behavior.mount(activeSearchRoot);
           }
-          mountSearchWorkspace(root);
+          mountSearchWorkspace(activeSearchRoot);
         })
         .catch(function () {
           window.location.reload();
@@ -322,9 +332,23 @@
     });
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+  const setupSearchWorkspace = function (root) {
+    if (!root) return;
+    activeSearchRoot = root;
+    mountSearchWorkspace(root);
+    bindGlobalSearchListeners();
+  };
+
+  if (window.ABClient && window.ABClient.behavior) {
+    window.ABClient.behavior.register('search-workspace', '[data-ab-search-root]', setupSearchWorkspace);
   } else {
-    init();
+    const fallbackInit = function () {
+      setupSearchWorkspace(document.querySelector('[data-ab-search-root]'));
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', fallbackInit);
+    } else {
+      fallbackInit();
+    }
   }
 })(window, document);

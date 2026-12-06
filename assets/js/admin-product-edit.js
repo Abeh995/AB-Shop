@@ -201,6 +201,22 @@
         var slugInput = document.getElementById('productSlugInput');
         var seoDescInput = document.getElementById('seoDescInput');
         var hintInput = document.getElementById('aiAdminHintInput');
+        var priceInput = document.querySelector('input[name="price"]');
+        var brandInput = document.querySelector('input[name="brand"]');
+        var mpnInput = document.querySelector('input[name="mpn"]');
+        var gtinInput = document.querySelector('input[name="gtin"]');
+        var labelFileInput = document.getElementById('aiLabelImageInput');
+        var labelClearBtn = document.getElementById('aiLabelImageClearBtn');
+
+        if (labelFileInput && labelClearBtn) {
+            labelFileInput.addEventListener('change', function () {
+                labelClearBtn.hidden = !(labelFileInput.files && labelFileInput.files.length > 0);
+            });
+            labelClearBtn.addEventListener('click', function () {
+                labelFileInput.value = '';
+                labelClearBtn.hidden = true;
+            });
+        }
 
         var anchorImageEl = document.getElementById('aiAnchorImage');
         var anchorNameEl = document.getElementById('aiAnchorName');
@@ -523,6 +539,12 @@
             pushTextOrArea('seo_title', 'عنوان سئو', 'text', seoTitleInput, suggestions.seo_title, conf.seo || 'medium');
             pushTextOrArea('slug', 'نامک انگلیسی', 'text', slugInput, suggestions.slug, conf.seo || 'medium', 'ltr');
             pushTextOrArea('seo_description', 'توضیحات متا', 'textarea', seoDescInput, suggestions.seo_description, conf.seo || 'medium');
+            if (suggestions.brand && String(suggestions.brand).trim() !== '') {
+                pushTextOrArea('brand', 'برند / کارگاه تولیدی (از لیبل)', 'text', brandInput, suggestions.brand, 'high');
+            }
+            if (suggestions.gtin && String(suggestions.gtin).trim() !== '') {
+                pushTextOrArea('gtin', 'بارکد بین‌المللی GTIN (از لیبل)', 'text', gtinInput, suggestions.gtin, 'high', 'ltr');
+            }
 
             var sugSpecs = suggestions.material_specs || {};
             SPEC_FIELDS.forEach(function (sf) {
@@ -616,7 +638,9 @@
                     pattern: patternSelect,
                     seo_title: seoTitleInput,
                     slug: slugInput,
-                    seo_description: seoDescInput
+                    seo_description: seoDescInput,
+                    brand: brandInput,
+                    gtin: gtinInput
                 };
                 var specTargetMap = {};
                 SPEC_FIELDS.forEach(function (sf) {
@@ -745,30 +769,63 @@
             fd.append('seo_title', seoTitleInput ? seoTitleInput.value.trim() : '');
             fd.append('slug', slugInput ? slugInput.value.trim() : '');
             fd.append('seo_description', seoDescInput ? seoDescInput.value.trim() : '');
+            fd.append('price', priceInput ? priceInput.value.trim() : '');
+            fd.append('brand', brandInput ? brandInput.value.trim() : '');
+            fd.append('mpn', mpnInput ? mpnInput.value.trim() : '');
+            fd.append('gtin', gtinInput ? gtinInput.value.trim() : '');
             fd.append('material_specs', JSON.stringify(specsPayload));
             fd.append('existing_tags', JSON.stringify(getExistingTagNames()));
             if (file) {
                 fd.append('image', file, file.name || 'product.webp');
             }
+            if (labelFileInput && labelFileInput.files && labelFileInput.files.length > 0) {
+                var labelFile = labelFileInput.files[0];
+                fd.append('label_image', labelFile, labelFile.name || 'label.webp');
+            }
+
+            var suggestStatusEl = document.getElementById('geminiSuggestStatus');
+            var setSuggestStatus = function (state, headline, meta) {
+                if (!suggestStatusEl) return;
+                suggestStatusEl.setAttribute('data-state', state);
+                var html = '<strong>' + AB.fmt.esc(headline) + '</strong>';
+                if (meta) {
+                    html += '<div class="gemini-test-meta">' + meta + '</div>';
+                }
+                suggestStatusEl.innerHTML = html;
+                suggestStatusEl.hidden = false;
+            };
 
             suggestBtn.setAttribute('aria-busy', 'true');
             suggestBtn.disabled = true;
+            var startedAt = Date.now();
+            var updateSuggestTicker = function () {
+                var sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+                setSuggestStatus('info', 'در حال استعلام DoH و تحلیل تصویر محصول با Gemini...', 'سپری‌شده: ' + AB.fmt.faDigits(sec) + ' ثانیه · حداکثر انتظار ۵۰ ثانیه');
+            };
+            updateSuggestTicker();
+            var ticker = setInterval(updateSuggestTicker, 1000);
 
-            AB.api.post('/ajax/admin_ai_gemini.php', fd)
+            AB.api.post('/ajax/admin_ai_gemini.php', fd, { timeoutMs: 50000 })
                 .then(function (res) {
+                    clearInterval(ticker);
                     if (!res || !res.ok || !res.suggestions) {
                         var errMsg = (res && res.error) ? res.error : 'دریافت پیشنهاد از سرویس Gemini ناموفق بود.';
+                        setSuggestStatus('error', errMsg, '');
                         AB.toast(errMsg, 'error');
                         return;
                     }
+                    setSuggestStatus('success', 'پیشنهادهای هوشمند آماده بررسی هستند.', '');
                     renderSuggestionModal(res.suggestions);
                     AB.modal.open('aiSuggestionModal', suggestBtn);
                 })
                 .catch(function (err) {
+                    clearInterval(ticker);
                     var msg = 'خطا در برقراری ارتباط با سرور Gemini' + (err && err.message ? ' (' + err.message + ')' : '.');
+                    setSuggestStatus('error', msg, '');
                     AB.toast(msg, 'error');
                 })
                 .finally(function () {
+                    clearInterval(ticker);
                     suggestBtn.removeAttribute('aria-busy');
                     suggestBtn.disabled = false;
                 });

@@ -12,8 +12,8 @@
             return;
         }
 
-        const renderStatus = function (ok, headline, details) {
-            statusEl.setAttribute('data-state', ok ? 'success' : 'error');
+        const renderStatus = function (state, headline, details) {
+            statusEl.setAttribute('data-state', state);
             let html = '<strong>' + AB.fmt.esc(headline) + '</strong>';
             if (details) {
                 html += '<div class="gemini-test-meta">' + details + '</div>';
@@ -22,43 +22,57 @@
             statusEl.hidden = false;
         };
 
+        const startRealtimeTicker = function (headline) {
+            const startedAt = Date.now();
+            const update = function () {
+                const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+                renderStatus('info', headline, 'سپری‌شده: ' + AB.fmt.faDigits(sec) + ' ثانیه · برای جلوگیری از فریز شدن صفحه، حداکثر زمان انتظار ۲۵ ثانیه است.');
+            };
+            update();
+            return setInterval(update, 1000);
+        };
+
         testBtn.addEventListener('click', function () {
             testBtn.setAttribute('aria-busy', 'true');
             testBtn.disabled = true;
-            statusEl.hidden = true;
-            statusEl.removeAttribute('data-state');
-            statusEl.innerHTML = '';
+            const ticker = startRealtimeTicker('در حال استعلام DoH از dns.delusional.ir و تست اتصال به Gemini API...');
 
             const fd = new FormData();
             fd.append('action', 'test');
 
-            AB.api.post('/ajax/admin_ai_gemini.php', fd)
+            AB.api.post('/ajax/admin_ai_gemini.php', fd, { timeoutMs: 25000 })
                 .then(function (res) {
+                    clearInterval(ticker);
                     const isOk = Boolean(res && res.ok);
                     const modelPart = res && res.model
                         ? 'مدل: <span class="mono-num" dir="ltr">' + AB.fmt.esc(res.model) + '</span>'
                         : '';
+                    const transportPart = res && res.transport
+                        ? 'مسیر: <span class="mono-num" dir="ltr">' + AB.fmt.esc(res.transport) + '</span>'
+                        : '';
                     const latencyPart = res && typeof res.latency_ms === 'number' && res.latency_ms > 0
                         ? 'زمان پاسخ: ' + AB.fmt.faDigits(res.latency_ms) + ' میلی‌ثانیه'
                         : '';
-                    const metaHtml = [modelPart, latencyPart].filter(Boolean).join(' · ');
+                    const metaHtml = [modelPart, transportPart, latencyPart].filter(Boolean).join(' · ');
 
                     if (isOk) {
                         const okMsg = res.message || 'اتصال به Gemini API با موفقیت برقرار شد.';
-                        renderStatus(true, okMsg, metaHtml);
+                        renderStatus('success', okMsg, metaHtml);
                         AB.toast(okMsg, 'success');
                     } else {
                         const errMsg = (res && res.error) ? res.error : 'اتصال به سرویس Gemini ناموفق بود.';
-                        renderStatus(false, errMsg, metaHtml);
+                        renderStatus('error', errMsg, metaHtml);
                         AB.toast(errMsg, 'error');
                     }
                 })
                 .catch(function (err) {
+                    clearInterval(ticker);
                     const msg = 'خطا در برقراری ارتباط با سرور' + (err && err.message ? ' (' + err.message + ')' : '.');
-                    renderStatus(false, msg, '');
+                    renderStatus('error', msg, '');
                     AB.toast(msg, 'error');
                 })
                 .finally(function () {
+                    clearInterval(ticker);
                     testBtn.removeAttribute('aria-busy');
                     testBtn.disabled = false;
                 });
@@ -72,14 +86,17 @@
             fetchModelsBtn.addEventListener('click', function () {
                 fetchModelsBtn.setAttribute('aria-busy', 'true');
                 fetchModelsBtn.disabled = true;
+                const ticker = startRealtimeTicker('در حال دریافت فهرست مدل‌های فعال از Gemini API...');
 
                 const fd = new FormData();
                 fd.append('action', 'list_models');
 
-                AB.api.post('/ajax/admin_ai_gemini.php', fd)
+                AB.api.post('/ajax/admin_ai_gemini.php', fd, { timeoutMs: 25000 })
                     .then(function (res) {
+                        clearInterval(ticker);
                         if (!res || !res.ok || !Array.isArray(res.models) || res.models.length === 0) {
                             const msg = (res && res.error) ? res.error : 'مدل فعالی از API دریافت نشد.';
+                            renderStatus('error', msg, '');
                             AB.toast(msg, 'error');
                             return;
                         }
@@ -93,12 +110,18 @@
                         });
                         modelsPickerEl.innerHTML = html;
                         modelsPickerEl.hidden = false;
-                        AB.toast(AB.fmt.faDigits(res.models.length) + ' مدل فعال دریافت شد.', 'success');
+                        const okMsg = AB.fmt.faDigits(res.models.length) + ' مدل فعال دریافت شد.';
+                        renderStatus('success', okMsg, '');
+                        AB.toast(okMsg, 'success');
                     })
                     .catch(function (err) {
-                        AB.toast('خطا در دریافت مدل‌ها' + (err && err.message ? ' (' + err.message + ')' : '.'), 'error');
+                        clearInterval(ticker);
+                        const msg = 'خطا در دریافت مدل‌ها' + (err && err.message ? ' (' + err.message + ')' : '.');
+                        renderStatus('error', msg, '');
+                        AB.toast(msg, 'error');
                     })
                     .finally(function () {
+                        clearInterval(ticker);
                         fetchModelsBtn.removeAttribute('aria-busy');
                         fetchModelsBtn.disabled = false;
                     });

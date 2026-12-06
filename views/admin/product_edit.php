@@ -335,10 +335,19 @@
                         <span class="ai-anchor-pill" id="aiAnchorCotton">درصد پنبه</span>
                     </div>
 
+                    <div class="ai-label-upload-row">
+                        <label for="aiLabelImageInput" class="ai-label-upload-title">عکس لیبل / کاغذ برند (اختیاری — برای خواندن دقیق درصد نخ‌پنبه، شستشو و نام کارگاه):</label>
+                        <div class="ai-label-upload-controls">
+                            <input type="file" id="aiLabelImageInput" accept="image/*,.heic,.heif" class="form-control form-control-sm" data-optimize-image="product" data-max-dimension="1600" data-default-quality="0.85">
+                            <button type="button" id="aiLabelImageClearBtn" class="ab-btn ab-btn--outline ab-btn--sm" hidden>حذف لیبل</button>
+                        </div>
+                    </div>
+
                     <div class="ai-assistant-controls">
                         <input type="text" id="aiAdminHintInput" class="form-control form-control-sm" placeholder="نکته کوتاه کمکی برای AI (اختیاری، مثلاً: مناسب باشگاه، برند X، ۸۵٪ نخ‌پنبه)...">
                         <button type="button" id="geminiSuggestBtn" class="ab-btn ab-btn--primary" <?= empty($geminiConfigured) ? 'disabled' : '' ?>>✨ پیشنهاد هوشمند سئو و جئو با Gemini</button>
                     </div>
+                    <div id="geminiSuggestStatus" class="gemini-test-status" role="status" aria-live="polite" hidden></div>
 
                     <?php if (empty($geminiConfigured)): ?>
                     <div class="ab-alert ai-config-alert" data-state="warning">
