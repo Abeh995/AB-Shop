@@ -7,6 +7,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.46.3 — 2026-12-09
+
+### Storefront Auth Modal, Cart & Checkout Polish
+
+- **Customer Auth & OTP (`ajax/auth_login.php`, `ajax/auth_signup.php`, `ajax/auth_send_otp.php`, `ajax/auth_verify_otp.php`, `customer_auth.php`, `client-auth.css`, `auth.js`, `auth_modal.php`, `auth_workspace.php`)**:
+  - Added AJAX customer authentication, signup, and OTP verification endpoints with unified auth modal and workspace components.
+  - Updated `login.php` and `signup.php` controllers and views to integrate with the new storefront auth flow.
+- **Cart, Checkout & Layout (`cart.php`, `checkout.php`, `cart_workspace.php`, `header.php`, `footer.php`, `bottom_dock.php`, `ab-client.js`, `client-layout.css`, `client-patterns.css`, `client-tokens.css`)**:
+  - Refined cart workspace, checkout flow, storefront header/footer, bottom dock, and client design tokens.
+- **Admin Appearance & Registers (`SettingService.php`, `admin-appearance.css`, `_tab_announcement.php`, `client-front.json`, `client-back.json`)**:
+  - Updated announcement tab styling/settings and synced client-front and client-back registers.
+
+---
+
 ## 1.46.2 — 2026-12-07
 
 ### DoH Resolver for Gemini AI & Storefront Client-Kit Polish

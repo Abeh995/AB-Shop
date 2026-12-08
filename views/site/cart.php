@@ -1,7 +1,19 @@
 <?php require APP_ROOT . '/views/layout/header.php'; ?>
 
 <div class="container c-section section">
-    <h1 class="c-mb-6">سبد خرید</h1>
+    <div class="c-cart-header">
+        <div class="c-cart-header__title-wrap">
+            <h1 class="c-cart-header__title">سبد خرید</h1>
+            <?php $cartItemsCount = is_array($cart['items'] ?? null) ? count($cart['items']) : 0; ?>
+            <?php if ($cartItemsCount > 0): ?>
+                <span class="c-cart-count-pill"><?= toPersianDigits((string) $cartItemsCount) ?> کالا</span>
+            <?php endif; ?>
+        </div>
+        <a href="/" class="c-cart-header__back">
+            <span>ادامه خرید در فروشگاه</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
+    </div>
 
     <div class="c-cart-workspace" data-ab-cart-root>
         <?php site_component('cart_workspace', [

@@ -169,34 +169,50 @@ function getNavCategories(): array
 function resolveStorefrontActiveHub(?string $requestUri = null, bool $includeDesktopMore = false): string
 {
     $reqPath = parse_url($requestUri ?? ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
-    if (str_starts_with($reqPath, '/categories') || str_starts_with($reqPath, '/category')) {
-        return 'categories';
-    }
-    if (str_starts_with($reqPath, '/cart') || str_starts_with($reqPath, '/checkout')) {
-        return 'cart';
-    }
-    if (str_starts_with($reqPath, '/search')) {
-        return 'search';
-    }
-    if (
+    $matchedHub = null;
+
+    if ($reqPath === '/' || $reqPath === '/index.php') {
+        $matchedHub = 'home';
+    } elseif (str_starts_with($reqPath, '/categories') || str_starts_with($reqPath, '/category')) {
+        $matchedHub = 'categories';
+    } elseif (str_starts_with($reqPath, '/cart') || str_starts_with($reqPath, '/checkout')) {
+        $matchedHub = 'cart';
+    } elseif (str_starts_with($reqPath, '/search')) {
+        $matchedHub = 'search';
+    } elseif (
         str_starts_with($reqPath, '/account') ||
         str_starts_with($reqPath, '/login') ||
         str_starts_with($reqPath, '/signup') ||
         str_starts_with($reqPath, '/verify')
     ) {
-        return 'account';
-    }
-    if (
-        $includeDesktopMore && (
-            str_starts_with($reqPath, '/about') ||
-            str_starts_with($reqPath, '/contact') ||
-            str_starts_with($reqPath, '/terms') ||
-            str_starts_with($reqPath, '/privacy')
-        )
+        $matchedHub = 'account';
+    } elseif (
+        str_starts_with($reqPath, '/about') ||
+        str_starts_with($reqPath, '/contact') ||
+        str_starts_with($reqPath, '/terms') ||
+        str_starts_with($reqPath, '/privacy')
     ) {
-        return 'more';
+        $matchedHub = 'more';
     }
-    return 'home';
+
+    if ($matchedHub !== null) {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['ab_active_hub'] = $matchedHub;
+        }
+        $hub = $matchedHub;
+    } else {
+        $stored = (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['ab_active_hub']))
+            ? (string) $_SESSION['ab_active_hub']
+            : 'home';
+        $allowed = ['home', 'categories', 'cart', 'search', 'account', 'more'];
+        $hub = in_array($stored, $allowed, true) ? $stored : 'home';
+    }
+
+    if (!$includeDesktopMore && $hub === 'more') {
+        return 'home';
+    }
+
+    return $hub;
 }
 
 /**
@@ -506,6 +522,113 @@ function activeThemeCssVars(): string
     }
     $css .= '}';
     return $css;
+}
+
+/**
+ * Default palette for the animated footer background (exact absocks-footer6.html template colors).
+ *
+ * @return array<string, string>
+ */
+function footerBgDefaultColors(): array
+{
+    return [
+        'footer_neon_start'  => '#c98b78',
+        'footer_neon_mid'    => '#ea9b84',
+        'footer_neon_end'    => '#b87664',
+        'footer_neon_glow'   => '#e6957e',
+        'footer_neon_core'   => '#fff6f0',
+        'footer_neon_stitch' => '#7c493c',
+        'footer_grid_node'   => '#b88272',
+        'footer_grid_line'   => '#b88272',
+    ];
+}
+
+/**
+ * Default numeric settings for the animated footer background.
+ *
+ * @return array<string, int|float>
+ */
+function footerBgDefaultSettings(): array
+{
+    return [
+        'footer_neon_opacity_desktop' => 55,
+        'footer_neon_opacity_tablet'  => 48,
+        'footer_neon_opacity_mobile'  => 48,
+        'footer_card_opacity_desktop' => 42,
+        'footer_card_opacity_tablet'  => 38,
+        'footer_card_opacity_mobile'  => 38,
+        'footer_grid_node_scale'      => 100,
+        'footer_grid_step'            => 128,
+        'footer_grid_fade_base'       => 6.5,
+    ];
+}
+
+/**
+ * Clamp and return active numeric footer background settings.
+ *
+ * @return array<string, int|float>
+ */
+function activeFooterBgConfig(): array
+{
+    $defaults = footerBgDefaultSettings();
+
+    $clampInt = static function (string $key, int $min, int $max) use ($defaults): int {
+        $val = (int) getSetting($key, (string) $defaults[$key]);
+        return max($min, min($max, $val));
+    };
+
+    $fadeRaw = (float) getSetting('footer_grid_fade_base', (string) $defaults['footer_grid_fade_base']);
+    $fadeBase = round(max(1.5, min(20.0, $fadeRaw)), 2);
+
+    return [
+        'footer_neon_opacity_desktop' => $clampInt('footer_neon_opacity_desktop', 10, 100),
+        'footer_neon_opacity_tablet'  => $clampInt('footer_neon_opacity_tablet', 10, 100),
+        'footer_neon_opacity_mobile'  => $clampInt('footer_neon_opacity_mobile', 10, 100),
+        'footer_card_opacity_desktop' => $clampInt('footer_card_opacity_desktop', 0, 100),
+        'footer_card_opacity_tablet'  => $clampInt('footer_card_opacity_tablet', 0, 100),
+        'footer_card_opacity_mobile'  => $clampInt('footer_card_opacity_mobile', 0, 100),
+        'footer_grid_node_scale'      => $clampInt('footer_grid_node_scale', 50, 250),
+        'footer_grid_step'            => $clampInt('footer_grid_step', 48, 256),
+        'footer_grid_fade_base'       => $fadeBase,
+    ];
+}
+
+/**
+ * Build a `:root{...}` CSS block for footer background custom properties,
+ * independent of the active storefront theme.
+ */
+function activeFooterBgCssVars(): string
+{
+    $defaults = footerBgDefaultColors();
+    $colors = [];
+    foreach ($defaults as $key => $defaultHex) {
+        $val = trim((string) getSetting($key, $defaultHex));
+        $colors[$key] = preg_match('/^#[0-9a-fA-F]{6}$/', $val) ? $val : $defaultHex;
+    }
+
+    $cfg = activeFooterBgConfig();
+    $opDesktop = number_format($cfg['footer_neon_opacity_desktop'] / 100, 2, '.', '');
+    $opTablet  = number_format($cfg['footer_neon_opacity_tablet'] / 100, 2, '.', '');
+    $opMobile  = number_format($cfg['footer_neon_opacity_mobile'] / 100, 2, '.', '');
+
+    return ':root{'
+        . '--footer-neon-start:' . $colors['footer_neon_start'] . ';'
+        . '--footer-neon-mid:' . $colors['footer_neon_mid'] . ';'
+        . '--footer-neon-end:' . $colors['footer_neon_end'] . ';'
+        . '--footer-neon-glow:color-mix(in srgb,' . $colors['footer_neon_glow'] . ' 50%,transparent);'
+        . '--footer-neon-glow-soft:color-mix(in srgb,' . $colors['footer_neon_glow'] . ' 25%,transparent);'
+        . '--footer-neon-core:' . $colors['footer_neon_core'] . ';'
+        . '--footer-neon-stitch:' . $colors['footer_neon_stitch'] . ';'
+        . '--footer-grid-node:' . $colors['footer_grid_node'] . ';'
+        . '--footer-ornament-fill:color-mix(in srgb,' . $colors['footer_grid_node'] . ' 50%,transparent);'
+        . '--footer-grid-line:color-mix(in srgb,' . $colors['footer_grid_line'] . ' 10%,transparent);'
+        . '--footer-neon-opacity-desktop:' . $opDesktop . ';'
+        . '--footer-neon-opacity-tablet:' . $opTablet . ';'
+        . '--footer-neon-opacity-mobile:' . $opMobile . ';'
+        . '--footer-card-opacity-desktop:' . (int) $cfg['footer_card_opacity_desktop'] . '%;'
+        . '--footer-card-opacity-tablet:' . (int) $cfg['footer_card_opacity_tablet'] . '%;'
+        . '--footer-card-opacity-mobile:' . (int) $cfg['footer_card_opacity_mobile'] . '%;'
+        . '}';
 }
 
 /**

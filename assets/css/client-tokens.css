@@ -107,5 +107,23 @@
     /* ===== Layout Dimensions ===== */
     --container-w: 1180px;
     --header-h: 64px;
+
+    /* ===== Footer Animated Background Tokens (absocks-footer6.html defaults) ===== */
+    --footer-grid-line: rgba(184, 130, 114, 0.1);
+    --footer-grid-node: #b88272;
+    --footer-neon-start: #c98b78;
+    --footer-neon-mid: #ea9b84;
+    --footer-neon-end: #b87664;
+    --footer-neon-glow: rgba(230, 149, 126, 0.5);
+    --footer-neon-glow-soft: rgba(212, 134, 112, 0.25);
+    --footer-neon-core: #fff6f0;
+    --footer-neon-stitch: #7c493c;
+    --footer-ornament-fill: rgba(184, 130, 114, 0.5);
+    --footer-neon-opacity-desktop: 0.55;
+    --footer-neon-opacity-tablet: 0.48;
+    --footer-neon-opacity-mobile: 0.48;
+    --footer-card-opacity-desktop: 42%;
+    --footer-card-opacity-tablet: 38%;
+    --footer-card-opacity-mobile: 38%;
   }
 }

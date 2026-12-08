@@ -49,7 +49,7 @@ $loggedIn = isset($isLoggedIn) && $isLoggedIn !== null ? (bool) $isLoggedIn : is
             <span class="dock-label">جستجو</span>
         </a>
 
-        <a href="<?= $loggedIn ? '/account' : '/login' ?>" class="dock-item<?= $activeHub === 'account' ? ' active' : '' ?>" data-index="4" draggable="false">
+        <a href="<?= $loggedIn ? '/account' : '/login' ?>" class="dock-item<?= $activeHub === 'account' ? ' active' : '' ?>" data-index="4" draggable="false"<?= !$loggedIn ? ' data-ab-auth-trigger data-ab-auth-next="/account" data-ab-auth-tab="login"' : '' ?>>
             <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
             </svg>

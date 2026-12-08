@@ -450,6 +450,43 @@
       "props": []
     },
     {
+      "name": "SiteAuthWorkspace",
+      "type": "php_component",
+      "path": "views/site/components/auth_workspace.php",
+      "description": "کامپوننت یکپارچه دوتبی ورود/ثبت‌نام با تشخیص موبایل/ایمیل، فیلد تطبیق‌پذیر رمز/OTP و تایید پیامکی درون‌صفحه‌ای",
+      "props": [
+        "mode",
+        "activeTab",
+        "next",
+        "error",
+        "errors",
+        "identifierValue",
+        "formData",
+        "idPrefix"
+      ]
+    },
+    {
+      "name": "SiteAuthModal",
+      "type": "php_component",
+      "path": "views/site/components/auth_modal.php",
+      "description": "پوسته واکنش‌گرای پنجره احراز هویت (Modal در دسکتاپ و Bottom-Sheet در موبایل) برای کاربران مهمان",
+      "props": []
+    },
+    {
+      "name": "SiteAuthStyles",
+      "type": "css_module",
+      "path": "assets/css/client-auth.css",
+      "description": "استایل توکن‌محور صفحه دوتکه دسکتاپ، مودال دسکتاپ و باتم‌شیت موبایل",
+      "props": []
+    },
+    {
+      "name": "SiteAuthScript",
+      "type": "js_module",
+      "path": "assets/js/client/auth.js",
+      "description": "منطق تعاملی ورود/ثبت‌نام AJAX، تایمر OTP، تغییر حالت رمز/کد و بازوبسته‌کردن مودال/باتم‌شیت",
+      "props": []
+    },
+    {
       "name": "SiteCheckoutScript",
       "type": "js_module",
       "path": "assets/js/client/checkout.js",
@@ -573,6 +610,18 @@
       "selector": "[data-ab-c2c-uploader], #c2cDropzone",
       "path": "assets/js/client/card-to-card.js",
       "description": "درگ‌انددراپ، فشرده‌سازی WebP و ارسال رسید کارت‌به‌کارت"
+    },
+    {
+      "name": "auth-workspace",
+      "selector": "[data-ab-auth-workspace]",
+      "path": "assets/js/client/auth.js",
+      "description": "مدیریت ویجت دوتبی ورود/ثبت‌نام، تشخیص موبایل/ایمیل، تبدیل رمز به OTP و تایید پیامکی درون‌صفحه‌ای"
+    },
+    {
+      "name": "auth-modal",
+      "selector": "[data-ab-auth-modal]",
+      "path": "assets/js/client/auth.js",
+      "description": "پنجره ورود/ثبت‌نام واکنش‌گرا (Modal در دسکتاپ و Bottom-Sheet در موبایل)"
     }
   ]
 }

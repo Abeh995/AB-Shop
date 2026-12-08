@@ -176,6 +176,20 @@ function getStoreSettingsData(): array
         'enamadShowAbout'    => getSetting('enamad_show_about', '1') === '1',
         'enamadShowCheckout' => getSetting('enamad_show_checkout', '1') === '1',
 
+        // Footer animated background colors & geometry (independent of site theme)
+        'footerBgDefaults'         => footerBgDefaultColors(),
+        'footerBgColors'           => (static function (): array {
+            $defaults = footerBgDefaultColors();
+            $out = [];
+            foreach ($defaults as $key => $defaultHex) {
+                $val = trim((string) getSetting($key, $defaultHex));
+                $out[$key] = preg_match('/^#[0-9a-fA-F]{6}$/', $val) ? $val : $defaultHex;
+            }
+            return $out;
+        })(),
+        'footerBgSettingsDefaults' => footerBgDefaultSettings(),
+        'footerBgSettings'         => activeFooterBgConfig(),
+
         // Home Landing sections
         'homeIntroEnabled'          => getSetting('home_intro_enabled', '0') === '1',
         'homeIntroTitle'            => getSetting('home_intro_title', 'جوراب‌هایی که هر روزتان را راحت‌تر می‌کنند'),
@@ -463,6 +477,48 @@ function saveStoreSection(string $section, array $post, array $files = []): arra
             setSetting('footer_shipping_badge_text', trim($post['footer_shipping_badge_text'] ?? ''));
             setSetting('footer_tagline', trim($post['footer_tagline'] ?? ''));
             return ['ok' => true, 'error' => null, 'message' => 'تنظیمات فوتر ذخیره شد.'];
+
+        case 'footer_bg_colors':
+            $defaults = footerBgDefaultColors();
+            $numDefaults = footerBgDefaultSettings();
+            if (isset($post['reset_footer_colors'])) {
+                foreach ($defaults as $key => $defaultHex) {
+                    setSetting($key, $defaultHex);
+                }
+                foreach ($numDefaults as $key => $defaultVal) {
+                    setSetting($key, (string) $defaultVal);
+                }
+                return ['ok' => true, 'error' => null, 'message' => 'رنگ‌بندی و تنظیمات پس‌زمینه فوتر به پیش‌فرض تمپلیت بازگردانی شد.'];
+            }
+
+            foreach ($defaults as $key => $defaultHex) {
+                $raw = trim((string) ($post[$key] ?? ''));
+                if ($raw !== '' && !preg_match('/^#[0-9a-fA-F]{6}$/', $raw)) {
+                    return ['ok' => false, 'error' => 'کد رنگ واردشده معتبر نیست.', 'message' => null];
+                }
+                setSetting($key, $raw !== '' ? strtolower($raw) : $defaultHex);
+            }
+
+            $intRanges = [
+                'footer_neon_opacity_desktop' => [10, 100],
+                'footer_neon_opacity_tablet'  => [10, 100],
+                'footer_neon_opacity_mobile'  => [10, 100],
+                'footer_card_opacity_desktop' => [0, 100],
+                'footer_card_opacity_tablet'  => [0, 100],
+                'footer_card_opacity_mobile'  => [0, 100],
+                'footer_grid_node_scale'      => [50, 250],
+                'footer_grid_step'            => [48, 256],
+            ];
+            foreach ($intRanges as $key => [$min, $max]) {
+                $rawVal = $post[$key] ?? $numDefaults[$key];
+                $clamped = max($min, min($max, (int) $rawVal));
+                setSetting($key, (string) $clamped);
+            }
+            $fadeRaw = (float) ($post['footer_grid_fade_base'] ?? $numDefaults['footer_grid_fade_base']);
+            $fadeClamped = round(max(1.5, min(20.0, $fadeRaw)), 2);
+            setSetting('footer_grid_fade_base', (string) $fadeClamped);
+
+            return ['ok' => true, 'error' => null, 'message' => 'رنگ‌بندی و تنظیمات پس‌زمینه فوتر ذخیره شد.'];
 
         case 'gemini_ai':
             $rawMode = trim((string) ($post['gemini_connection_mode'] ?? 'doh'));

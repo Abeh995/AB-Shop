@@ -96,5 +96,89 @@
             </form>
         </div>
 
+        <!-- 3. Footer Animated Background Colors Card -->
+        <?php
+        $footerColorFields = [
+            'footer_neon_start'  => 'شروع گرادیانت امضا',
+            'footer_neon_mid'    => 'میانی گرادیانت امضا',
+            'footer_neon_end'    => 'پایان گرادیانت امضا',
+            'footer_neon_glow'   => 'درخشش نئونی (Glow)',
+            'footer_neon_core'   => 'هسته روشن امضا',
+            'footer_neon_stitch' => 'دوخت کاموا',
+            'footer_grid_node'   => 'نقاط شبکه و تزیینات',
+            'footer_grid_line'   => 'خطوط شبکه مختصاتی',
+        ];
+        $footerParamFields = [
+            'footer_neon_opacity_desktop' => ['label' => 'شفافیت امضا در دسکتاپ (٪)', 'min' => 10, 'max' => 100, 'step' => 1],
+            'footer_neon_opacity_tablet'  => ['label' => 'شفافیت امضا در تبلت (٪)', 'min' => 10, 'max' => 100, 'step' => 1],
+            'footer_neon_opacity_mobile'  => ['label' => 'شفافیت امضا در موبایل (٪)', 'min' => 10, 'max' => 100, 'step' => 1],
+            'footer_card_opacity_desktop' => ['label' => 'شفافیت کارت فوتر در دسکتاپ (٪)', 'min' => 0, 'max' => 100, 'step' => 1],
+            'footer_card_opacity_tablet'  => ['label' => 'شفافیت کارت‌های فوتر در تبلت (٪)', 'min' => 0, 'max' => 100, 'step' => 1],
+            'footer_card_opacity_mobile'  => ['label' => 'شفافیت کارت‌های فوتر در موبایل (٪)', 'min' => 0, 'max' => 100, 'step' => 1],
+            'footer_grid_node_scale'      => ['label' => 'سایز اموجی‌های شبکه (٪)', 'min' => 50, 'max' => 250, 'step' => 5],
+            'footer_grid_step'            => ['label' => 'فاصله خطوط مختصاتی (پیکسل)', 'min' => 48, 'max' => 256, 'step' => 4],
+            'footer_grid_fade_base'       => ['label' => 'زمان پایه محو نقاط (ثانیه)', 'min' => 1.5, 'max' => 20, 'step' => 0.5],
+        ];
+        ?>
+        <div class="appearance-card footer-colors-card">
+            <div class="appearance-card-header">
+                <div>
+                    <h3 class="appearance-card-title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                        رنگ‌بندی امضای نئونی و شبکه فوتر
+                    </h3>
+                    <p class="appearance-card-subtitle">تنظیم مستقل رنگ‌های امضا و شبکه مختصاتی فوتر (پیش‌فرض مطابق تمپلیت، جدا از تم کلی سایت).</p>
+                </div>
+            </div>
+
+            <form method="post" action="appearance.php">
+                <?= csrfField() ?>
+                <input type="hidden" name="section" value="footer_bg_colors">
+                <input type="hidden" name="tab" value="announcement">
+
+                <div class="appearance-card-body">
+                    <div class="footer-colors-grid">
+                        <?php foreach ($footerColorFields as $colorKey => $colorLabel): ?>
+                            <?php $currentColor = $footerBgColors[$colorKey] ?? ($footerBgDefaults[$colorKey] ?? '#c98b78'); ?>
+                            <div class="form-group footer-color-item">
+                                <div>
+                                    <label for="<?= e($colorKey) ?>" class="footer-color-label"><?= e($colorLabel) ?></label>
+                                    <code class="footer-color-hex" dir="ltr"><?= e(strtoupper($currentColor)) ?></code>
+                                </div>
+                                <input id="<?= e($colorKey) ?>" class="footer-color-input" type="color" name="<?= e($colorKey) ?>" value="<?= e($currentColor) ?>">
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <div class="footer-params-grid">
+                        <?php foreach ($footerParamFields as $paramKey => $paramMeta): ?>
+                            <?php $currentVal = $footerBgSettings[$paramKey] ?? ($footerBgSettingsDefaults[$paramKey] ?? ''); ?>
+                            <div class="form-group footer-param-item">
+                                <label for="<?= e($paramKey) ?>" class="footer-param-label"><?= e($paramMeta['label']) ?></label>
+                                <input id="<?= e($paramKey) ?>"
+                                       class="form-control"
+                                       type="number"
+                                       dir="ltr"
+                                       name="<?= e($paramKey) ?>"
+                                       min="<?= e((string) $paramMeta['min']) ?>"
+                                       max="<?= e((string) $paramMeta['max']) ?>"
+                                       step="<?= e((string) $paramMeta['step']) ?>"
+                                       value="<?= e((string) $currentVal) ?>">
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <div class="form-actions-bar footer-colors-actions">
+                    <button type="submit" name="reset_footer_colors" value="1" class="btn-appr-secondary">
+                        بازگردانی به رنگ پیش‌فرض تمپلیت
+                    </button>
+                    <button type="submit" class="btn-appr-save">
+                        ذخیره رنگ‌بندی فوتر
+                    </button>
+                </div>
+            </form>
+        </div>
+
     </div>
 </div>

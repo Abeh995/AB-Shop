@@ -38,10 +38,80 @@ foreach (array_keys($socialLabels) as $key) {
 }
 
 $enamadFooterConfig = getStorefrontEnamadConfig('footer');
+$footerBgCfg = activeFooterBgConfig();
+$footerGridStep = (int) $footerBgCfg['footer_grid_step'];
+$footerNodeScale = number_format(((int) $footerBgCfg['footer_grid_node_scale']) / 100, 2, '.', '');
+$footerFadeBase = number_format((float) $footerBgCfg['footer_grid_fade_base'], 2, '.', '');
 ?>
 </main>
 
-<footer class="site-footer">
+<footer class="site-footer"
+        data-ab-footer-bg
+        data-ab-grid-step="<?= $footerGridStep ?>"
+        data-ab-node-scale="<?= e($footerNodeScale) ?>"
+        data-ab-fade-base="<?= e($footerFadeBase) ?>">
+    <div class="coord-grid-layer" aria-hidden="true">
+        <svg class="coord-svg" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <pattern id="abCoordLines" width="<?= $footerGridStep ?>" height="<?= $footerGridStep ?>" patternUnits="userSpaceOnUse">
+                    <path d="M <?= $footerGridStep ?> 0 L 0 0 0 <?= $footerGridStep ?>" fill="none" stroke="var(--footer-grid-line)" stroke-width="1" />
+                </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#abCoordLines)" />
+            <g data-ab-coord-nodes></g>
+        </svg>
+    </div>
+
+    <div class="footer-neon-bg" data-ab-neon-bg aria-hidden="true">
+        <svg class="neon-bg-svg" viewBox="0 0 640 260" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="abNeonPenGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="var(--footer-neon-start)" />
+                    <stop offset="50%" stop-color="var(--footer-neon-mid)" />
+                    <stop offset="100%" stop-color="var(--footer-neon-end)" />
+                </linearGradient>
+            </defs>
+
+            <g class="neon-signature-group">
+                <path class="bg-ornament" d="M220 56 Q220 68 208 68 Q220 68 220 80 Q220 68 232 68 Q220 68 220 56 Z" />
+                <path class="bg-ornament" d="M432 84 C432 78, 424 77, 422 82 C420 77, 412 78, 412 84 C412 91, 422 98, 422 98 C422 98, 432 91, 432 84 Z" />
+
+                <path id="bgPenPath1" class="neon-pen-line"
+                    d="M 192 184
+                       C 182 156, 206 148, 232 138
+                       C 258 126, 272 46, 302 32
+                       C 320 24, 324 46, 314 78
+                       C 302 118, 280 160, 296 172
+                       C 312 184, 338 136, 354 88
+                       C 364 60, 366 48, 360 68
+                       C 350 104, 330 164, 346 174
+                       C 362 184, 392 150, 382 126
+                       C 372 104, 332 114, 302 116
+                       C 264 118, 224 98, 212 116
+                       C 202 130, 218 142, 232 132" />
+
+                <path id="bgPenPath2" class="neon-pen-line"
+                    d="M 338 76
+                       C 330 64, 350 34, 376 38
+                       C 400 42, 402 76, 374 96
+                       C 402 102, 414 128, 404 154
+                       C 396 170, 416 176, 426 184" />
+
+                <path id="bgPenCore1" class="neon-pen-core"
+                    d="M 192 184 C 182 156, 206 148, 232 138 C 258 126, 272 46, 302 32 C 320 24, 324 46, 314 78 C 302 118, 280 160, 296 172 C 312 184, 338 136, 354 88 C 364 60, 366 48, 360 68 C 350 104, 330 164, 346 174 C 362 184, 392 150, 382 126 C 372 104, 332 114, 302 116 C 264 118, 224 98, 212 116 C 202 130, 218 142, 232 132" />
+                <path id="bgPenCore2" class="neon-pen-core"
+                    d="M 338 76 C 330 64, 350 34, 376 38 C 400 42, 402 76, 374 96 C 402 102, 414 128, 404 154 C 396 170, 416 176, 426 184" />
+
+                <path id="bgPenStitch1" class="neon-pen-stitch"
+                    d="M 192 184 C 182 156, 206 148, 232 138 C 258 126, 272 46, 302 32 C 320 24, 324 46, 314 78 C 302 118, 280 160, 296 172 C 312 184, 338 136, 354 88 C 364 60, 366 48, 360 68 C 350 104, 330 164, 346 174 C 362 184, 392 150, 382 126 C 372 104, 332 114, 302 116 C 264 118, 224 98, 212 116 C 202 130, 218 142, 232 132" />
+                <path id="bgPenStitch2" class="neon-pen-stitch"
+                    d="M 338 76 C 330 64, 350 34, 376 38 C 400 42, 402 76, 374 96 C 402 102, 414 128, 404 154 C 396 170, 416 176, 426 184" />
+
+                <circle class="bg-pen-tip" data-ab-pen-tip cx="192" cy="184" r="6" />
+            </g>
+        </svg>
+    </div>
+
     <?php if ($footerAboutTeaser !== ''): ?>
     <div class="footer-teaser">
         <div class="container">
@@ -128,7 +198,18 @@ $enamadFooterConfig = getStorefrontEnamadConfig('footer');
 
 <?php site_component('bottom_dock'); ?>
 
+<?php
+$currentPath = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
+$isAuthPage = in_array($currentPath, ['/login', '/signup'], true);
+if (!isCustomerLoggedIn() && !$isAuthPage) {
+    site_component('auth_modal');
+}
+?>
+
 <script src="<?= e(asset('/assets/js/ab-client.js')) ?>" defer></script>
+<?php if (!isCustomerLoggedIn()): ?>
+<script src="<?= e(asset('/assets/js/client/auth.js')) ?>" defer></script>
+<?php endif; ?>
 <?php if (!empty($pageScripts)): ?>
     <?php foreach ((array)$pageScripts as $script): ?>
         <script src="<?= e(asset($script)) ?>" defer></script>

@@ -631,6 +631,8 @@
       const distance = currentIndex >= 0 ? (targetIndex - currentIndex) : 0;
 
       if (animateElastic && !prefersReducedMotion && distance !== 0) {
+        drop.classList.remove('is-instant');
+        drop.classList.add('is-ready');
         const stretchFactor = Math.min(1 + Math.abs(distance) * 0.22, 1.6);
         const squeezeY = 1 / Math.sqrt(stretchFactor);
         drop.style.transform = 'translate3d(' + offsetLeft + 'px, 0, 0) scaleX(' + stretchFactor + ') scaleY(' + squeezeY + ')';
@@ -638,7 +640,12 @@
           drop.style.transform = 'translate3d(' + offsetLeft + 'px, 0, 0) scale(1, 1)';
         }, 160);
       } else {
+        drop.classList.add('is-instant');
         drop.style.transform = 'translate3d(' + offsetLeft + 'px, 0, 0) scale(1, 1)';
+        drop.style.width = targetWidth + 'px';
+        void drop.offsetWidth;
+        drop.classList.remove('is-instant');
+        drop.classList.add('is-ready');
       }
 
       drop.style.width = targetWidth + 'px';
@@ -652,6 +659,7 @@
       if (activeItem) moveTo(activeItem, Boolean(animateElastic));
     };
 
+    syncActive(false);
     window.setTimeout(function () { syncActive(false); }, 50);
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(function () { syncActive(false); });
@@ -699,6 +707,7 @@
       if (item.tagName === 'BUTTON') return true;
       if (item.hasAttribute('data-ab-dock-search') && window.location.pathname === '/search') return true;
       if (item.hasAttribute('data-ab-desktop-search-link')) return true;
+      if (item.hasAttribute('data-ab-auth-trigger')) return true;
       const wrapper = item.closest('[data-ab-hub-dropdown]');
       if (wrapper && wrapper.getAttribute('data-ab-hub-dropdown') === 'hover-pin') return true;
       if (item.tagName === 'A' && item.href) {
@@ -1148,28 +1157,41 @@
 
     const resolveHubFromPath = function (pathname, includeDesktopMore) {
       const path = pathname || '/';
-      if (path.indexOf('/categories') === 0 || path.indexOf('/category') === 0) return 'categories';
-      if (path.indexOf('/cart') === 0 || path.indexOf('/checkout') === 0) return 'cart';
-      if (path.indexOf('/search') === 0) return 'search';
-      if (
+      let matched = null;
+
+      if (path === '/' || path === '/index.php') {
+        matched = 'home';
+      } else if (path.indexOf('/categories') === 0 || path.indexOf('/category') === 0) {
+        matched = 'categories';
+      } else if (path.indexOf('/cart') === 0 || path.indexOf('/checkout') === 0) {
+        matched = 'cart';
+      } else if (path.indexOf('/search') === 0) {
+        matched = 'search';
+      } else if (
         path.indexOf('/account') === 0 ||
         path.indexOf('/login') === 0 ||
         path.indexOf('/signup') === 0 ||
         path.indexOf('/verify') === 0
       ) {
-        return 'account';
-      }
-      if (
-        includeDesktopMore && (
-          path.indexOf('/about') === 0 ||
-          path.indexOf('/contact') === 0 ||
-          path.indexOf('/terms') === 0 ||
-          path.indexOf('/privacy') === 0
-        )
+        matched = 'account';
+      } else if (
+        path.indexOf('/about') === 0 ||
+        path.indexOf('/contact') === 0 ||
+        path.indexOf('/terms') === 0 ||
+        path.indexOf('/privacy') === 0
       ) {
-        return 'more';
+        matched = 'more';
       }
-      return 'home';
+
+      let hub = matched;
+      if (hub) {
+        try { window.sessionStorage.setItem('ab_active_hub', hub); } catch (err) {}
+      } else {
+        try { hub = window.sessionStorage.getItem('ab_active_hub') || 'home'; } catch (err) { hub = 'home'; }
+      }
+
+      if (!includeDesktopMore && hub === 'more') return 'home';
+      return hub;
     };
 
     const getCurrentCartQty = function () {
@@ -1701,6 +1723,8 @@
       if (initialized) return;
       initialized = true;
 
+      resolveHubFromPath(window.location.pathname, true);
+
       const curMain = document.querySelector('main[data-ab-pjax-main], main');
       if (curMain) {
         initialRawHtmlMap.set(curMain, curMain.innerHTML.trim());
@@ -1750,6 +1774,7 @@
         if (
           link.hasAttribute('data-no-pjax') ||
           link.hasAttribute('data-ab-desktop-search-link') ||
+          link.hasAttribute('data-ab-auth-trigger') ||
           link.hasAttribute('download') ||
           (link.getAttribute('target') && link.getAttribute('target') !== '_self')
         ) {
@@ -1830,6 +1855,227 @@
       }
     };
   })();
+
+  // Behavior: Storefront Footer Animated Background (Coordinate Grid + Neon Signature)
+  ABClient.behavior.register('footer-bg', '[data-ab-footer-bg]', function (footerEl) {
+    const nodesGroup = footerEl.querySelector('[data-ab-coord-nodes]');
+    const bgStage = footerEl.querySelector('[data-ab-neon-bg]');
+    const tip = footerEl.querySelector('[data-ab-pen-tip]');
+    const p1 = footerEl.querySelector('#bgPenPath1');
+    const p2 = footerEl.querySelector('#bgPenPath2');
+    const c1 = footerEl.querySelector('#bgPenCore1');
+    const c2 = footerEl.querySelector('#bgPenCore2');
+    const s1 = footerEl.querySelector('#bgPenStitch1');
+    const s2 = footerEl.querySelector('#bgPenStitch2');
+
+    if (!nodesGroup || !bgStage || !tip || !p1 || !p2 || !c1 || !c2 || !s1 || !s2) {
+      return;
+    }
+
+    const parsedStep = parseInt(footerEl.getAttribute('data-ab-grid-step') || '128', 10);
+    const STEP = Number.isFinite(parsedStep) ? Math.max(48, Math.min(256, parsedStep)) : 128;
+    const parsedScale = parseFloat(footerEl.getAttribute('data-ab-node-scale') || '1');
+    const nodeScale = Number.isFinite(parsedScale) ? Math.max(0.5, Math.min(2.5, parsedScale)) : 1;
+    const parsedFade = parseFloat(footerEl.getAttribute('data-ab-fade-base') || '6.5');
+    const fadeBase = Number.isFinite(parsedFade) ? Math.max(1.5, Math.min(20, parsedFade)) : 6.5;
+    const fadeSpread = fadeBase * (5.5 / 6.5);
+
+    let lastCols = 0;
+    let lastRows = 0;
+
+    function buildCoordinateNodes() {
+      const rect = footerEl.getBoundingClientRect();
+      const cols = Math.ceil(rect.width / STEP) + 1;
+      const rows = Math.ceil(rect.height / STEP) + 1;
+      if (cols === lastCols && rows === lastRows) return;
+      lastCols = cols;
+      lastRows = rows;
+
+      const frag = document.createDocumentFragment();
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const s = nodeScale;
+      const rStar = +(5.5 * s).toFixed(2);
+      const hx = +(4.5 * s).toFixed(2);
+      const hxInner = +(0.9 * s).toFixed(2);
+      const hy1 = +(1.3 * s).toFixed(2);
+      const hy2 = +(4.1 * s).toFixed(2);
+      const hy3 = +(4.5 * s).toFixed(2);
+      const hy4 = +(2.0 * s).toFixed(2);
+      const hy5 = +(5.0 * s).toFixed(2);
+
+      for (let r = 1; r < rows; r++) {
+        for (let c = 1; c < cols; c++) {
+          const cx = c * STEP;
+          const cy = r * STEP;
+          const path = document.createElementNS(svgNS, 'path');
+
+          if ((r + c) % 2 === 0) {
+            path.setAttribute(
+              'd',
+              `M ${cx} ${cy - rStar} Q ${cx} ${cy} ${cx - rStar} ${cy} Q ${cx} ${cy} ${cx} ${cy + rStar} Q ${cx} ${cy} ${cx + rStar} ${cy} Q ${cx} ${cy} ${cx} ${cy - rStar} Z`
+            );
+          } else {
+            path.setAttribute(
+              'd',
+              `M ${cx + hx} ${cy - hy1} C ${cx + hx} ${cy - hy2}, ${cx + hxInner} ${cy - hy3}, ${cx} ${cy - hy4} C ${cx - hxInner} ${cy - hy3}, ${cx - hx} ${cy - hy2}, ${cx - hx} ${cy - hy1} C ${cx - hx} ${cy + hy4}, ${cx} ${cy + hy5}, ${cx} ${cy + hy5} C ${cx} ${cy + hy5}, ${cx + hx} ${cy + hy4}, ${cx + hx} ${cy - hy1} Z`
+            );
+          }
+
+          const randDur = (fadeBase + Math.random() * fadeSpread).toFixed(2);
+          const randDelay = (Math.random() * 6.0).toFixed(2);
+          path.style.setProperty('--dur', `${randDur}s`);
+          path.style.setProperty('--delay', `${randDelay}s`);
+          path.classList.add('coord-node');
+          frag.appendChild(path);
+        }
+      }
+
+      nodesGroup.replaceChildren(frag);
+    }
+
+    buildCoordinateNodes();
+    let resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(buildCoordinateNodes, 240);
+    });
+
+    const len1 = p1.getTotalLength();
+    const len2 = p2.getTotalLength();
+    const totalLen = len1 + len2;
+
+    let rafId = null;
+    let cycleTimer = null;
+    let isVisible = false;
+
+    const easeCalm = function (t) {
+      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    };
+
+    function resetBgPen() {
+      [p1, c1, s1].forEach(function (el) {
+        el.style.strokeDasharray = `${len1}`;
+        el.style.strokeDashoffset = `${len1}`;
+      });
+      [p2, c2, s2].forEach(function (el) {
+        el.style.strokeDasharray = `${len2}`;
+        el.style.strokeDashoffset = `${len2}`;
+      });
+      bgStage.classList.remove('drawn', 'drawing', 'neon-flicker', 'fading-out');
+    }
+
+    function triggerFadeOut() {
+      if (bgStage.classList.contains('neon-flicker')) {
+        bgStage.classList.remove('neon-flicker');
+        void bgStage.offsetWidth;
+      }
+      bgStage.classList.remove('drawing');
+      bgStage.classList.add('fading-out');
+    }
+
+    function runInfiniteSignatureLoop(drawDuration) {
+      const duration = drawDuration || 4600;
+      if (!isVisible) return;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      clearTimeout(cycleTimer);
+
+      resetBgPen();
+
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        [p1, c1, s1, p2, c2, s2].forEach(function (el) {
+          el.style.strokeDashoffset = '0';
+        });
+        bgStage.classList.add('drawn');
+        return;
+      }
+
+      bgStage.classList.add('drawing');
+      const start = performance.now();
+
+      function frame(now) {
+        if (!isVisible) return;
+        const progress = Math.min((now - start) / duration, 1);
+        const dist = easeCalm(progress) * totalLen;
+
+        if (dist <= len1) {
+          const off1 = len1 - dist;
+          [p1, c1, s1].forEach(function (el) {
+            el.style.strokeDashoffset = off1;
+          });
+          const pt = p1.getPointAtLength(dist);
+          tip.setAttribute('cx', pt.x.toFixed(1));
+          tip.setAttribute('cy', pt.y.toFixed(1));
+        } else {
+          [p1, c1, s1].forEach(function (el) {
+            el.style.strokeDashoffset = '0';
+          });
+          const d2 = Math.min(dist - len1, len2);
+          const off2 = len2 - d2;
+          [p2, c2, s2].forEach(function (el) {
+            el.style.strokeDashoffset = off2;
+          });
+          const pt = p2.getPointAtLength(d2);
+          tip.setAttribute('cx', pt.x.toFixed(1));
+          tip.setAttribute('cy', pt.y.toFixed(1));
+        }
+
+        if (progress < 1) {
+          rafId = requestAnimationFrame(frame);
+        } else {
+          bgStage.classList.remove('drawing');
+          bgStage.classList.add('drawn', 'neon-flicker');
+          rafId = null;
+
+          cycleTimer = setTimeout(function () {
+            if (!isVisible) return;
+            triggerFadeOut();
+
+            cycleTimer = setTimeout(function () {
+              if (isVisible) runInfiniteSignatureLoop(duration);
+            }, 2800);
+          }, 3900);
+        }
+      }
+
+      rafId = requestAnimationFrame(frame);
+    }
+
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              footerEl.classList.add('is-in-view');
+              if (!isVisible) {
+                isVisible = true;
+                runInfiniteSignatureLoop();
+              }
+            } else {
+              footerEl.classList.remove('is-in-view');
+              isVisible = false;
+              if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+              }
+              clearTimeout(cycleTimer);
+              if (bgStage.classList.contains('drawing') || bgStage.classList.contains('drawn')) {
+                triggerFadeOut();
+              }
+            }
+          });
+        },
+        { threshold: 0.15 }
+      );
+      observer.observe(footerEl);
+    } else {
+      footerEl.classList.add('is-in-view');
+      isVisible = true;
+      runInfiniteSignatureLoop();
+    }
+  });
 
   window.ABClient = ABClient;
 

@@ -4,7 +4,7 @@
  */
 if (!isCustomerLoggedIn()) {
     setFlash('info', 'برای نهایی کردن سفارش ابتدا وارد حساب شوید.');
-    redirect('/signup?next=' . urlencode('/checkout'));
+    redirect('/login?next=' . urlencode('/checkout'));
 }
 
 $pageTitle = 'تسویه حساب';

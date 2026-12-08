@@ -118,21 +118,38 @@ function cartClear(): void
         db()->prepare("DELETE FROM cart_items WHERE customer_id = ?")->execute([(int) $_SESSION['customer_id']]);
     }
     $_SESSION['cart'] = [];
+    unset($_SESSION['post_order_selection']);
 }
 
 function cartCount(): int
 {
+    $baseCount = 0;
     if (isCustomerLoggedIn()) {
         $stmt = db()->prepare("SELECT COALESCE(SUM(quantity),0) FROM cart_items WHERE customer_id = ?");
         $stmt->execute([(int) $_SESSION['customer_id']]);
-        return (int) $stmt->fetchColumn();
+        $baseCount = (int) $stmt->fetchColumn();
+    } else {
+        foreach ($_SESSION['cart'] ?? [] as $item) {
+            $baseCount += (int) ($item['qty'] ?? 0);
+        }
     }
 
-    $count = 0;
-    foreach ($_SESSION['cart'] ?? [] as $item) {
-        $count += $item['qty'];
+    if ($baseCount <= 0) {
+        unset($_SESSION['post_order_selection']);
+        return 0;
     }
-    return $count;
+
+    $postOrderCount = 0;
+    if (!empty($_SESSION['post_order_selection']) && is_array($_SESSION['post_order_selection'])) {
+        foreach ($_SESSION['post_order_selection'] as $qty) {
+            $q = (int) $qty;
+            if ($q > 0) {
+                $postOrderCount += $q;
+            }
+        }
+    }
+
+    return $baseCount + $postOrderCount;
 }
 
 /**

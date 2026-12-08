@@ -148,6 +148,436 @@
     transition: opacity var(--dur-fast) var(--ease);
   }
 
+  /* ---------- Modern Cart Page Header ---------- */
+  .c-cart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+    flex-wrap: wrap;
+  }
+
+  .c-cart-header__title-wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .c-cart-header__title {
+    margin: 0;
+    font-size: var(--text-2xl);
+    color: var(--color-primary-dark);
+  }
+
+  .c-cart-count-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--c-primary-soft);
+    color: var(--color-primary);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+
+  .c-cart-header__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-muted);
+    transition: color var(--dur-fast) var(--ease);
+  }
+
+  .c-cart-header__back:hover {
+    color: var(--color-primary);
+  }
+
+  /* ---------- Price Guarantee & Min-Order Progress ---------- */
+  .c-cart-guarantee {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    margin-bottom: var(--space-4);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    border: 1px solid var(--color-border);
+  }
+
+  .c-cart-guarantee--active {
+    background: var(--c-info-soft);
+    color: var(--color-info);
+    border-color: color-mix(in srgb, var(--color-info) 25%, var(--color-border));
+  }
+
+  .c-cart-guarantee--expired {
+    background: var(--c-warning-soft);
+    color: var(--color-warning);
+    border-color: color-mix(in srgb, var(--color-warning) 28%, var(--color-border));
+  }
+
+  .c-cart-progress {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .c-cart-progress__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-2);
+    color: var(--color-text);
+  }
+
+  .c-cart-progress__head strong {
+    color: var(--color-primary-dark);
+    white-space: nowrap;
+  }
+
+  .c-cart-progress__bar {
+    display: block;
+    width: 100%;
+    height: 8px;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--color-primary-light);
+    overflow: hidden;
+    appearance: none;
+  }
+
+  .c-cart-progress__bar::-webkit-progress-bar {
+    background: var(--color-primary-light);
+    border-radius: var(--radius-pill);
+  }
+
+  .c-cart-progress__bar::-webkit-progress-value {
+    background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+    border-radius: var(--radius-pill);
+    transition: width var(--dur-med) var(--ease);
+  }
+
+  .c-cart-progress__bar::-moz-progress-bar {
+    background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+    border-radius: var(--radius-pill);
+  }
+
+  /* ---------- Editorial Tactile Cart Cards ---------- */
+  .c-cart-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .c-cart-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-4);
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  }
+
+  .c-cart-card:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+    box-shadow: var(--shadow-md);
+  }
+
+  .c-cart-card--addon {
+    background: color-mix(in srgb, var(--color-surface) 75%, var(--color-white));
+  }
+
+  .c-cart-card__top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .c-cart-card__product {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .c-cart-card__img {
+    width: 84px;
+    height: 84px;
+    aspect-ratio: 1;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+    background: var(--color-primary-light);
+    border: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+
+  .c-cart-card__info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .c-cart-card__name {
+    font-weight: 700;
+    font-size: var(--text-md);
+    color: var(--color-primary-dark);
+    line-height: 1.45;
+  }
+
+  .c-cart-card__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .c-cart-card__meta-pill,
+  .c-cart-card__lock-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .c-cart-card__meta-pill {
+    background: var(--color-bg);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+  }
+
+  .c-cart-card__lock-pill {
+    background: var(--c-success-soft);
+    color: var(--color-success);
+  }
+
+  .c-cart-card__unit-mobile {
+    display: none;
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+
+  .c-cart-card__controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-shrink: 0;
+  }
+
+  .c-cart-card__unit,
+  .c-cart-card__total-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    min-width: 100px;
+  }
+
+  .c-cart-card__label {
+    display: none;
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+  }
+
+  .c-cart-card__price {
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+
+  .c-cart-card__total {
+    font-size: var(--text-md);
+    font-weight: 800;
+    color: var(--color-primary-dark);
+    white-space: nowrap;
+  }
+
+  .c-cart-card__static-qty {
+    font-size: var(--text-sm);
+    color: var(--color-text);
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    white-space: nowrap;
+  }
+
+  .c-cart-card .c-qty__input {
+    min-height: 44px;
+  }
+
+  .c-cart-card__remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+  }
+
+  .c-cart-card__remove:hover {
+    color: var(--color-danger);
+    background: var(--c-danger-soft);
+  }
+
+  /* ---------- Sticky Summary, Coupon Accordion & Trust Strip ---------- */
+  .c-cart-summary {
+    position: sticky;
+    top: calc(var(--header-h) + var(--space-4));
+    box-shadow: var(--shadow-md);
+  }
+
+  .c-cart-coupon__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    border: 1px dashed var(--color-border);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .c-cart-coupon__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .c-cart-coupon__summary svg {
+    transition: transform var(--dur-fast) var(--ease);
+  }
+
+  .c-cart-coupon[open] .c-cart-coupon__summary svg {
+    transform: rotate(180deg);
+  }
+
+  .c-cart-coupon__applied {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--c-success-soft);
+    color: var(--color-success);
+    font-size: var(--text-xs);
+  }
+
+  .c-cart-trust {
+    list-style: none;
+    margin: var(--space-4) 0 0;
+    padding: var(--space-3) 0 0;
+    border-top: 1px solid var(--color-border);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-2);
+  }
+
+  .c-cart-trust__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+  }
+
+  .c-cart-trust__item svg {
+    color: var(--color-primary);
+  }
+
+  /* ---------- Post-Cart Upsell Shelf / Mobile Rail ---------- */
+  .c-cart-section-title {
+    font-size: var(--text-lg);
+    font-weight: 700;
+    color: var(--color-primary-dark);
+    margin: 0 0 var(--space-3);
+  }
+
+  .c-cart-upsell-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .c-cart-upsell-rail {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: var(--space-3);
+  }
+
+  /* ---------- Rich Cart Empty State ---------- */
+  .c-cart-empty {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-8) var(--space-4);
+    text-align: center;
+    max-width: 580px;
+    margin: var(--space-5) auto;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .c-cart-empty__art {
+    margin-bottom: var(--space-4);
+    display: flex;
+    justify-content: center;
+  }
+
+  .c-cart-empty__title {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-xl);
+    color: var(--color-primary-dark);
+  }
+
+  .c-cart-empty__desc {
+    margin: 0 auto var(--space-5);
+    max-width: 38ch;
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+
+  .c-cart-empty__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  /* ---------- Mobile Liquid-Glass Sticky Checkout Bar ---------- */
+  .c-cart-mobile-bar {
+    display: none;
+  }
+
   .c-cart-table {
     width: 100%;
     border-collapse: collapse;
@@ -1455,6 +1885,62 @@
       grid-template-columns: 1fr;
     }
 
+    .c-cart-workspace {
+      padding-bottom: var(--space-4);
+    }
+
+    body:has(.c-cart-mobile-bar) {
+      padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .c-cart-summary {
+      position: static;
+    }
+
+    .c-cart-mobile-bar {
+      position: fixed;
+      bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+      left: var(--space-3);
+      right: var(--space-3);
+      z-index: calc(var(--z-dock) - 1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: 10px 14px;
+      border-radius: var(--radius-lg);
+      background: var(--dock-bg);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      contain: layout paint style;
+      border: 1px solid var(--dock-border);
+      box-shadow: var(--shadow-lg), var(--shadow-sm);
+    }
+
+    .c-cart-mobile-bar__total {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .c-cart-mobile-bar__label {
+      font-size: var(--text-xs);
+      color: var(--color-muted);
+    }
+
+    .c-cart-mobile-bar__value {
+      font-size: var(--text-md);
+      font-weight: 800;
+      color: var(--color-primary-dark);
+      white-space: nowrap;
+    }
+
+    .c-cart-mobile-bar__cta {
+      flex-shrink: 0;
+      min-height: 44px;
+      padding-inline: var(--space-5);
+    }
+
     .hero-promo-banner {
       padding: 30px 18px;
       margin: 14px 0 10px;
@@ -1524,39 +2010,71 @@
   }
 
   @media (max-width: 680px) {
-    .c-cart-table,
-    .c-cart-table tbody,
-    .c-cart-table tr,
-    .c-cart-table td,
-    .cart-table,
-    .cart-table tbody,
-    .cart-table tr,
-    .cart-table td {
-      display: block;
-      width: 100%;
+    .c-cart-header__title {
+      font-size: var(--text-xl);
     }
 
-    .c-cart-table thead,
-    .cart-table thead {
+    .c-cart-card {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-3);
+      padding: var(--space-3);
+    }
+
+    .c-cart-card__top {
+      align-items: flex-start;
+    }
+
+    .c-cart-card__img {
+      width: 68px;
+      height: 68px;
+    }
+
+    .c-cart-card__unit {
       display: none;
     }
 
-    .cart-item-row {
-      position: relative;
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      padding: 14px;
-      margin-bottom: 12px;
+    .c-cart-card__unit-mobile {
+      display: block;
     }
 
-    .cart-item-row td {
-      padding: 6px 0;
-      border: none;
+    .c-cart-card__controls {
+      justify-content: space-between;
+      padding-top: var(--space-2);
+      border-top: 1px dashed var(--color-border);
     }
 
-    .cart-item-row td:first-child {
-      padding-bottom: 10px;
+    .c-cart-card__total-wrap {
+      min-width: 0;
+      align-items: flex-end;
+    }
+
+    .c-cart-card__label {
+      display: block;
+    }
+
+    .c-cart-upsell-rail {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      gap: var(--space-3);
+      padding-bottom: var(--space-2);
+    }
+
+    .c-cart-upsell-rail > * {
+      flex: 0 0 68%;
+      scroll-snap-align: start;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .c-cart-card,
+    .c-cart-progress__bar::-webkit-progress-value,
+    .c-cart-coupon__summary svg,
+    .c-cart-header__back,
+    .c-cart-card__remove {
+      transition: none;
     }
   }
 

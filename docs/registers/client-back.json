@@ -166,6 +166,18 @@
           "params": [],
           "returns": "void",
           "description": "خروج مشتری از حساب کاربری و پاکسازی داده‌های حساس سشن"
+        },
+        {
+          "name": "findCustomerByIdentifier",
+          "params": ["string $identifier"],
+          "returns": "array{ok: bool, channel: ?string, target: string, customer: ?array, error: ?string}",
+          "description": "تشخیص و یافتن مشتری از روی شماره موبایل یا ایمیل تاییدشده"
+        },
+        {
+          "name": "attemptCustomerLoginByIdentifier",
+          "params": ["string $identifier", "string $secret"],
+          "returns": "array{ok: bool, error: ?string, needs_verification: bool, customer_id: ?int, phone: ?string}",
+          "description": "ورود یکپارچه مشتری با موبایل یا ایمیل و پذیرش همزمان رمز ثابت یا کد OTP ۶ رقمی"
         }
       ]
     },
@@ -327,6 +339,38 @@
       "csrf": true,
       "params": ["file $receipt", "?string $action"],
       "response": "json{ok: bool, message?: string, error?: string, discarded?: bool}"
+    },
+    {
+      "name": "authSendOtp",
+      "path": "ajax/auth_send_otp.php",
+      "method": "POST",
+      "csrf": true,
+      "params": ["string $identifier"],
+      "response": "json{ok: bool, channel?: string, masked_target?: string, wait_seconds?: int, message: string}"
+    },
+    {
+      "name": "authLogin",
+      "path": "ajax/auth_login.php",
+      "method": "POST",
+      "csrf": true,
+      "params": ["string $identifier", "string $secret", "?string $next"],
+      "response": "json{ok: bool, redirect?: string, needs_verification?: bool, masked_phone?: string, wait_seconds?: int, message?: string}"
+    },
+    {
+      "name": "authSignup",
+      "path": "ajax/auth_signup.php",
+      "method": "POST",
+      "csrf": true,
+      "params": ["string $phone", "string $password", "?string $full_name", "?string $next"],
+      "response": "json{ok: bool, step?: string, masked_phone?: string, wait_seconds?: int, message?: string}"
+    },
+    {
+      "name": "authVerifyOtp",
+      "path": "ajax/auth_verify_otp.php",
+      "method": "POST",
+      "csrf": true,
+      "params": ["?string $code", "?string $action"],
+      "response": "json{ok: bool, redirect?: string, wait_seconds?: int, message?: string}"
     }
   ]
 }

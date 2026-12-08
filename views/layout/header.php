@@ -121,6 +121,9 @@ if ($themeCss !== '' && preg_match('/--color-primary:\s*([^;}\s]+)/', $themeCss,
 <link rel="stylesheet" href="<?= e(asset('/assets/css/client-components.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('/assets/css/client-patterns.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('/assets/css/client-utilities.css')) ?>">
+<?php if (!$headerLoggedIn): ?>
+<link rel="stylesheet" href="<?= e(asset('/assets/css/client-auth.css')) ?>">
+<?php endif; ?>
 <?php if (!empty($pageStylesheets)): ?>
     <?php foreach ((array)$pageStylesheets as $cssFile): ?>
         <link rel="stylesheet" href="<?= e(asset($cssFile)) ?>">
@@ -128,6 +131,10 @@ if ($themeCss !== '' && preg_match('/--color-primary:\s*([^;}\s]+)/', $themeCss,
 <?php endif; ?>
 <?php if ($themeCss !== ''): ?>
 <style id="active-theme-vars"><?= $themeCss ?></style>
+<?php endif; ?>
+<?php $footerBgCss = activeFooterBgCssVars(); ?>
+<?php if ($footerBgCss !== ''): ?>
+<style id="footer-bg-vars"><?= $footerBgCss ?></style>
 <?php endif; ?>
 
 <?php
@@ -231,7 +238,7 @@ if (!empty($jsonLd)) {
             </div>
 
             <a href="<?= $headerLoggedIn ? '/account' : '/login' ?>" class="desktop-dock-item<?= $desktopActiveHub === 'account' ? ' active' : '' ?>"
-               data-index="4" draggable="false"<?= $desktopActiveHub === 'account' ? ' aria-current="page"' : '' ?>>
+               data-index="4" draggable="false"<?= !$headerLoggedIn ? ' data-ab-auth-trigger data-ab-auth-next="/account" data-ab-auth-tab="login"' : '' ?><?= $desktopActiveHub === 'account' ? ' aria-current="page"' : '' ?>>
                 <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
                 </svg>
@@ -298,7 +305,7 @@ if (!empty($jsonLd)) {
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             </a>
         <?php else: ?>
-            <a href="/login" class="account-link" title="ورود / ثبت‌نام">
+            <a href="/login" class="account-link" title="ورود / ثبت‌نام" data-ab-auth-trigger data-ab-auth-next="/account" data-ab-auth-tab="login">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
             </a>
         <?php endif; ?>
