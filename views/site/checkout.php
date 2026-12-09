@@ -156,6 +156,11 @@ $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
                 <?php endif; ?>
             </section>
 
+            <label class="c-checkout-terms">
+                <input type="checkbox" name="accept_terms" value="1" <?= !empty($acceptTerms) ? 'checked' : '' ?> required>
+                <span><a href="/terms" target="_blank" rel="noopener">قوانین و مقررات</a> و <a href="/privacy" target="_blank" rel="noopener">حریم خصوصی</a> فروشگاه را مطالعه کرده و می‌پذیرم.</span>
+            </label>
+
             <button type="submit" class="c-btn c-btn--primary c-btn--block c-checkout-submit-desktop" <?= !$paymentMethodsAvailable ? 'disabled' : '' ?>>ادامه و پرداخت سفارش</button>
         </form>
 

@@ -642,6 +642,36 @@
     min-height: 46px;
   }
 
+  .c-checkout-terms {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--co-card-border);
+    background: var(--color-surface);
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .c-checkout-terms input[type="checkbox"] {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-top: 3px;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+  }
+
+  .c-checkout-terms a {
+    color: var(--color-primary-dark);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .c-receipt-icon svg path {
       animation: none;

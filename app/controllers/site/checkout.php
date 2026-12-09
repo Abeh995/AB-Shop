@@ -27,12 +27,15 @@ $formData = [
     'email' => $prefillCustomer['email'] ?? '',
     'province' => '', 'city' => '', 'address' => '', 'postal_code' => '', 'notes' => '',
 ];
+$acceptTerms = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrf();
     foreach ($formData as $k => $v) $formData[$k] = trim($_POST[$k] ?? '');
     $paymentMethod = $_POST['payment_method'] ?? '';
+    $acceptTerms = ($_POST['accept_terms'] ?? '') === '1';
     $errors = OrderService::validateCheckoutData($formData);
+    if (!$acceptTerms) $errors[] = 'لطفاً برای ثبت سفارش، قوانین و مقررات فروشگاه را مطالعه و تایید کنید.';
 
     if (!$paymentMethodsAvailable) $errors[] = 'هیچ روش پرداخت فعالی تنظیم نشده است.';
     elseif ($paymentMethod === 'zarinpal' && !$zarinpalEnabled) $errors[] = 'پرداخت زرین‌پال غیرفعال است.';
@@ -72,4 +75,4 @@ if ($appliedCoupon) {
     }
 }
 
-renderView('site/checkout', compact('pageTitle', 'errors', 'cart', 'appliedCoupon', 'discount', 'formData', 'postOrderResult', 'shippingPreview', 'zarinpalEnabled', 'cardToCardConfigured', 'paymentMethodsAvailable'));
+renderView('site/checkout', compact('pageTitle', 'errors', 'cart', 'appliedCoupon', 'discount', 'formData', 'acceptTerms', 'postOrderResult', 'shippingPreview', 'zarinpalEnabled', 'cardToCardConfigured', 'paymentMethodsAvailable'));

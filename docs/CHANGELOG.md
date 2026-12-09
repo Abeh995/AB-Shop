@@ -7,6 +7,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.47.2 — 2026-12-10
+
+### Checkout Legal Consent & Policy Compliance
+
+- **Mandatory Terms & Privacy Acceptance (`views/site/checkout.php`, `app/controllers/site/checkout.php`, `assets/css/client-checkout.css`)**:
+  - Added a required terms and privacy policy acceptance checkbox (`accept_terms`) to the checkout form with links to `/terms` and `/privacy` opening in a new tab.
+  - Added server-side validation in the checkout controller enforcing `accept_terms === '1'` before initiating Zarinpal or Card-to-Card payment flows, preserving checkbox state on validation errors.
+  - Styled `.c-checkout-terms` using existing checkout design tokens.
+
+---
+
 ## 1.47.1 — 2026-12-09
 
 ### Storefront Spacing Regression & Product FAQ Fact Grounding
