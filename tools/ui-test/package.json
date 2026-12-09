@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Dev-only Playwright visual and responsive audit harness for AB-Socks admin panel",
   "scripts": {
-    "ui:audit": "node audit.mjs"
+    "ui:audit": "node audit.mjs",
+    "test:storefront-gutters": "node test-storefront-gutters.mjs"
   },
   "dependencies": {
     "playwright": "^1.49.0"

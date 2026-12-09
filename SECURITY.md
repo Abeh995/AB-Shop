@@ -53,23 +53,24 @@ Everything below is implemented today, not aspirational:
 
 ## Hardening roadmap
 
-Prioritized by impact. None of this is implemented yet — treat this as the
-next security work to pick up, not a description of the current state.
+Prioritized by impact. This section tracks remaining work; verify the live
+response headers separately because server/proxy configuration can differ
+from the checked-in `.htaccess`.
 
 ### High priority
 
-1. **HTTP security headers.** Nothing currently sets
-   `Content-Security-Policy`, `X-Content-Type-Options: nosniff`,
-   `X-Frame-Options: DENY` (or `frame-ancestors 'none'`),
-   `Referrer-Policy: strict-origin-when-cross-origin`, or
-   `Strict-Transport-Security` (once HTTPS is confirmed to always be
-   available — check before adding HSTS, since it's difficult to safely
-   undo). Add these in `.htaccess`, since there's no central place in the
-   PHP that runs on every request. A CSP is the most involved of these:
-   start in **report-only** mode, since this project loads a Google Fonts
-   stylesheet (Vazirmatn) and will load whatever the design system in
-   `docs/DESIGN.md` ends up needing (SVG filters are same-origin and fine;
-   an external 3D/model library, if ever added, is not).
+1. **Complete the HTTP security-header policy.** The checked-in `.htaccess`
+   currently sets `X-Content-Type-Options: nosniff`,
+   `X-Frame-Options: SAMEORIGIN`, and
+   `Referrer-Policy: strict-origin-when-cross-origin` under `mod_headers`.
+   The remaining work is to verify those headers on production responses,
+   decide whether same-origin framing is required, and add a tested
+   `Content-Security-Policy` (begin in report-only mode) and
+   `Strict-Transport-Security` only after HTTPS is confirmed to be reliable
+   across the production domain and subdomains. Keep deployment constraints
+   in `AGENTS.md` in mind. The storefront font is self-hosted; inventory
+   actual script, image, payment, and external resources before finalizing
+   CSP directives.
 2. **Real rate limiting on authentication.** The current `usleep()` delay
    does not stop a distributed or patient attacker. At minimum, track failed
    attempts per phone number/username and per IP (a small table or the

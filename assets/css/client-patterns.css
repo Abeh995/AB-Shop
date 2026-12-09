@@ -6,7 +6,7 @@
 
 @layer patterns {
   .c-section {
-    padding: var(--space-8) 0;
+    padding-block: var(--space-8);
   }
 
   .c-section__header {
@@ -646,7 +646,7 @@
 
   /* ---------- Storefront Section Compatibility ---------- */
   .section {
-    padding: 40px 0;
+    padding-block: 40px;
   }
 
   .section-title {
@@ -1384,7 +1384,9 @@
   .account-logout-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
+    min-height: 44px;
     padding: 8px 14px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
@@ -1423,6 +1425,7 @@
     border-bottom: 1px solid var(--color-border);
   }
 
+  .customer-card-header h2,
   .customer-card-header h3 {
     font-size: 1.1rem;
     font-weight: 700;
@@ -1518,6 +1521,10 @@
   }
 
   .customer-order-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
     font-size: 0.84rem;
     padding: 6px 14px;
   }

@@ -23,7 +23,7 @@ All schemas are generated centrally in `app/services/SeoService.php`:
 - **`BreadcrumbList`**: Emitted on product and category pages with matching visual breadcrumb trails.
 - **`ClothingStore` & `WebSite`**: Emitted on the homepage with `SearchAction` (Sitelinks Searchbox enablement).
 - **`CollectionPage` & `ItemList`**: Emitted on category listings.
-- **`FAQPage`**: Dynamic accordion FAQ schema on category pages.
+- **`FAQPage`**: Category FAQs are rendered as a matching accordion. Product FAQs are emitted only from explicitly stored fiber/care values and actual variant sizes; generic claims about shrinkage, pilling, fit, or construction are never inferred.
 - **Entity Grounding (`additionalProperty`)**: Structured material specs (cotton percentage, sock height, fabric thickness, season) mapped for AI comprehension.
 
 ### 5. On-Page Semantic HTML & Open Graph

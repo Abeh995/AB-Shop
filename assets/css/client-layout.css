@@ -1692,7 +1692,7 @@
   /* Narrow phones: preserve five equal dock hubs and a one-line header ------- */
   @media (max-width: 640px) {
     .container {
-      padding-inline: 14px;
+      padding-inline: 16px;
     }
 
     .header-inner {

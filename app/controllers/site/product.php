@@ -59,7 +59,7 @@ $breadcrumbs = [
     ['name' => $product['category_name'], 'url' => '/category/' . $product['category_slug']],
     ['name' => $product['name'], 'url' => '/product/' . $product['slug']],
 ];
-$productFaq = seoBuildProductFaqJsonLd($product, $materialSpecs);
+$productFaq = seoBuildProductFaqJsonLd($materialSpecs, $variants);
 $jsonLd = [
     seoBuildProductJsonLd($product, $variants, $finalPrice, $totalStock),
     seoBuildBreadcrumbsJsonLd($breadcrumbs),

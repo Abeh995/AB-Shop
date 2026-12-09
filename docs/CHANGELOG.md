@@ -7,6 +7,25 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.47.1 — 2026-12-09
+
+### Storefront Spacing Regression & Product FAQ Fact Grounding
+
+- **Section Gutter Regression (`client-patterns.css`, `client-layout.css`)**:
+  - Changed `.section` and `.c-section` to set block padding only, preserving the horizontal padding owned by `.container` across account, cart, checkout, order, search, and category hub pages.
+  - Standardized narrow-phone container gutters at 16px.
+  - Added a Playwright regression test for cart/account gutter, responsive account columns, touch-target sizing, and overflow behavior at 390px, 768px, and 1280px.
+- **Muted Text Contrast (`client-tokens.css`, `functions.php`, `schema.sql`, `033_v1.47.1_storefront_muted_text_contrast.sql`)**:
+  - Darkened muted text tokens in the four seeded palettes to meet 4.5:1 against their page and card surfaces.
+  - Added a guarded migration that updates only unchanged seed values; merchant-customized theme colors are preserved and require a separate contrast audit.
+- **Product FAQ Factuality (`SeoService.php`, `product.php`, `docs/SEO.md`)**:
+  - Removed template-generated claims about elastic construction, circulation, shrinkage, pilling resistance, and assumed shoe-size fit.
+  - Product FAQ content now uses only explicitly stored fiber/care specifications and actual variant sizes; no FAQ schema is emitted when those facts are absent.
+- **Security Documentation Accuracy (`SECURITY.md`)**:
+  - Corrected the HTTP header roadmap to reflect the three protections already configured in `.htaccess`; CSP, HSTS, and live-header verification remain open.
+
+---
+
 ## 1.47.0 — 2026-12-09
 
 ### Storefront Product, Category, Checkout Stepper & PJAX-Safe Client-Kit

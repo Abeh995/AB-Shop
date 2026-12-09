@@ -674,16 +674,16 @@ INSERT INTO themes (id, name, is_active) VALUES
 
 INSERT INTO theme_tokens (theme_id, token_group, token_key, token_value) VALUES
 (1, 'color', 'bg', '#F9E9DA'), (1, 'color', 'surface', '#F5E5D6'), (1, 'color', 'text', '#7D5141'),
-(1, 'color', 'muted', '#9C7C6C'), (1, 'color', 'border', '#E7D2BF'), (1, 'color', 'primary', '#582B1C'),
+(1, 'color', 'muted', '#875F4F'), (1, 'color', 'border', '#E7D2BF'), (1, 'color', 'primary', '#582B1C'),
 (1, 'color', 'primary-dark', '#3E1D12'), (1, 'color', 'primary-light', '#EAD6C7'), (1, 'color', 'accent', '#B89180'),
 (2, 'color', 'bg', '#F3E4D6'), (2, 'color', 'surface', '#FFFFFF'), (2, 'color', 'text', '#6B4130'),
-(2, 'color', 'muted', '#9A7A68'), (2, 'color', 'border', '#E6D3C2'), (2, 'color', 'primary', '#4A2A1D'),
+(2, 'color', 'muted', '#845F4E'), (2, 'color', 'border', '#E6D3C2'), (2, 'color', 'primary', '#4A2A1D'),
 (2, 'color', 'primary-dark', '#331C12'), (2, 'color', 'primary-light', '#EFDDD0'), (2, 'color', 'accent', '#A97C68'),
 (3, 'color', 'bg', '#FBF1EC'), (3, 'color', 'surface', '#FFFFFF'), (3, 'color', 'text', '#6B4A47'),
-(3, 'color', 'muted', '#9C807C'), (3, 'color', 'border', '#EDDAD3'), (3, 'color', 'primary', '#4A302E'),
+(3, 'color', 'muted', '#866865'), (3, 'color', 'border', '#EDDAD3'), (3, 'color', 'primary', '#4A302E'),
 (3, 'color', 'primary-dark', '#331F1D'), (3, 'color', 'primary-light', '#F1DFDA'), (3, 'color', 'accent', '#C9A29A'),
 (4, 'color', 'bg', '#F7EAE0'), (4, 'color', 'surface', '#FFFFFF'), (4, 'color', 'text', '#5C3A2E'),
-(4, 'color', 'muted', '#8A6B5C'), (4, 'color', 'border', '#E2CFC0'), (4, 'color', 'primary', '#331C12'),
+(4, 'color', 'muted', '#846456'), (4, 'color', 'border', '#E2CFC0'), (4, 'color', 'primary', '#331C12'),
 (4, 'color', 'primary-dark', '#1F110B'), (4, 'color', 'primary-light', '#E8D5C7'), (4, 'color', 'accent', '#8B5E4A');
 
 -- ------------------------------------------------------------

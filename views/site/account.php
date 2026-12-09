@@ -40,7 +40,7 @@ require APP_ROOT . '/views/layout/header.php';
             <!-- 1. Orders Section -->
             <div class="customer-card">
                 <div class="customer-card-header">
-                    <h3>سفارش‌های من</h3>
+                    <h2>سفارش‌های من</h2>
                     <span class="customer-card-badge"><?= toPersianDigits((string)count($orders)) ?> سفارش</span>
                 </div>
 
@@ -88,7 +88,7 @@ require APP_ROOT . '/views/layout/header.php';
             <!-- 2. Profile Edit Card -->
             <div class="customer-card c-mt-6">
                 <div class="customer-card-header">
-                    <h3>اطلاعات حساب کاربری</h3>
+                    <h2>اطلاعات حساب کاربری</h2>
                 </div>
                 <form method="post" action="/account">
                     <?= csrfField() ?>
@@ -124,7 +124,7 @@ require APP_ROOT . '/views/layout/header.php';
         <aside class="account-side-col">
             <div class="customer-card">
                 <div class="customer-card-header">
-                    <h3>سبد خرید فعلی</h3>
+                    <h2>سبد خرید فعلی</h2>
                 </div>
                 <?php if (empty($cart['items'])): ?>
                     <p class="c-text-muted c-text-sm c-mb-0">سبد خرید شما در حال حاضر خالی است.</p>

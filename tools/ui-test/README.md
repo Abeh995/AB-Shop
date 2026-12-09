@@ -118,7 +118,17 @@ node audit.mjs --pages orders --viewports iphone --headed
 
 ---
 
-## 6. Audit Output
+## 6. Storefront Gutter Regression Test
+
+The shared storefront `container` gutter can be checked without a PHP server or database:
+
+```bash
+npm run test:storefront-gutters
+```
+
+This test checks the four seeded palette muted-text contrast ratios against page/card surfaces, then loads the real storefront token, base, component, layout, and pattern CSS into Chromium to verify cart/account gutters, vertical spacing, account column collapse, 44px account actions, and horizontal overflow at 390px, 768px, and 1280px.
+
+## 7. Audit Output
 
 Reports and screenshots are saved to:
 `tools/ui-test/output/<timestamp>/`

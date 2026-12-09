@@ -459,7 +459,7 @@ function defaultThemeColorTokens(): array
         'bg'            => ['label' => 'پس‌زمینه صفحه', 'default' => '#F9E9DA'],
         'surface'       => ['label' => 'کارت‌ها و بخش‌ها', 'default' => '#F5E5D6'],
         'text'          => ['label' => 'متن اصلی', 'default' => '#7D5141'],
-        'muted'         => ['label' => 'متن کم‌رنگ', 'default' => '#9C7C6C'],
+        'muted'         => ['label' => 'متن کم‌رنگ', 'default' => '#875F4F'],
         'border'        => ['label' => 'خط دور کادرها', 'default' => '#E7D2BF'],
         'primary'       => ['label' => 'دکمه‌ها / CTA', 'default' => '#582B1C'],
         'primary-dark'  => ['label' => 'هاور دکمه / جزئیات تیره', 'default' => '#3E1D12'],

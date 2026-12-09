@@ -369,45 +369,45 @@ function seoBuildFaqJsonLd(array $faqItems): ?array
 }
 
 /**
- * Build factual, product-grounded FAQPage Schema for product detail page.
- * Covers washing instructions, elastic durability, fabric shrinkage/pilling, and shoe size fit.
+ * Build product FAQ structured data only from facts explicitly stored for the product.
+ * Never infer fiber performance, shrinkage, fit, or care instructions from a generic template.
+ *
+ * @param array<string, string> $materialSpecs
+ * @param array<int, array<string, mixed>> $variants
  */
-function seoBuildProductFaqJsonLd(array $product, array $materialSpecs = []): ?array
+function seoBuildProductFaqJsonLd(array $materialSpecs, array $variants = []): ?array
 {
-    $name = trim((string)($product['name'] ?? 'این محصول'));
-    $cuffHeight = $product['cuff_height'] ?? 'crew';
+    $faqItems = [];
 
-    $cuffMap = [
-        'crew'       => 'ساق‌دار',
-        'ankle'      => 'مچی',
-        'no-show'    => 'کالج (بدون ساق)',
-        'knee-high'  => 'بالای زانو',
-        'quarter'    => 'نیم‌ساق',
-        'tights'     => 'جوراب شلواری',
-    ];
-    $cuffFa = $cuffMap[$cuffHeight] ?? 'ساق';
+    $fiberSpec = trim((string) ($materialSpecs['درصد پنبه'] ?? ''));
+    if ($fiberSpec !== '') {
+        $faqItems[] = [
+            'q' => 'ترکیب الیاف ثبت‌شده برای این محصول چیست؟',
+            'a' => $fiberSpec,
+        ];
+    }
 
-    $washCare = $materialSpecs['دستور شستشو'] ?? 'شستشو با آب سرد یا ولرم (حداکثر ۳۰ درجه سانتی‌گراد) با شوینده ملایم، بدون استفاده از مایع سفیدکننده و خشک‌کن حرارتی.';
-    $fiberDesc = $materialSpecs['درصد پنبه'] ?? 'نخ‌پنبه طبیعی سوپر شانه‌شده با بالاترین لطافت و تنفس‌پذیری';
+    $washSpec = trim((string) ($materialSpecs['دستور شستشو'] ?? ''));
+    if ($washSpec !== '') {
+        $faqItems[] = [
+            'q' => 'روش شستشوی ثبت‌شده برای این محصول چیست؟',
+            'a' => $washSpec,
+        ];
+    }
 
-    $faqItems = [
-        [
-            'q' => 'دستور شستشو و دمای مناسب شستشوی ' . $name . ' چیست؟',
-            'a' => 'جهت حفظ حداکثر لطافت و عمر مفید کش جوراب، ' . $washCare . ' توصیه می‌شود جوراب‌ها را پشت و رو کرده و در مجاورت هوای آزاد خشک نمایید.',
-        ],
-        [
-            'q' => 'کشسانی و دوام کش قسمت ' . $cuffFa . ' جوراب چگونه است؟',
-            'a' => 'در بافت کش و لبه‌های جوراب از کش اسپندکس/لایکرا استاندارد با تراکم دوبل استفاده شده است که مانع از سر خوردن جوراب روی پا شده و در عین حال هیچ‌گونه فشار نامتعارفی به گردش خون ساق پا وارد نمی‌کند.',
-        ],
-        [
-            'q' => 'آیا الیاف این جوراب پس از شستشو دچار آبرفت یا پرزدهی می‌شود؟',
-            'a' => 'خیر؛ به دلیل استفاده از ' . $fiberDesc . ' و عملیات تکمیلی تثبیت حرارتی، آبرفت در محدوده استاندارد بافندگی (زیر ۳٪) کنترل شده و در برابر سایش و پرزدهی (Pilling) مقاومت بسیار بالایی دارد.',
-        ],
-        [
-            'q' => 'این جوراب مناسب چه سایز پای کفش است؟',
-            'a' => 'این مدل دارای سایزبندی استاندارد فری‌سایز کشسان بوده و برای سایز پای ۳۶ تا ۴۲ کاملاً جذب و منطبق بر قالب ارگونومیک پا است.',
-        ],
-    ];
+    $sizes = [];
+    foreach ($variants as $variant) {
+        $size = trim((string) ($variant['size'] ?? ''));
+        if ($size !== '') {
+            $sizes[$size] = $size;
+        }
+    }
+    if ($sizes !== []) {
+        $faqItems[] = [
+            'q' => 'چه سایزهایی برای این محصول ثبت شده است؟',
+            'a' => 'سایزهای ثبت‌شده: ' . implode('، ', array_values($sizes)),
+        ];
+    }
 
     return seoBuildFaqJsonLd($faqItems);
 }
