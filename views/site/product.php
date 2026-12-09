@@ -1,45 +1,37 @@
 <?php
+$pageStylesheets = ['/assets/css/client-product.css'];
 $pageScripts = ['/assets/js/client/product.js'];
 require APP_ROOT . '/views/layout/header.php';
+
+$galleryItems = !empty($gallery) ? $gallery : [$product['image'] ?? null];
+$galleryCount = count($galleryItems);
+$basePrice = (float) ($product['price'] ?? 0);
+$hasInitialDiscount = ($basePrice > 0 && $initialPrice < $basePrice);
+$initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialPrice) / $basePrice) * 100) : 0;
 ?>
 
-<div class="container">
+<div class="container pdp-page">
     <?php site_component('breadcrumb', ['items' => $breadcrumbs ?? []]); ?>
 
-    <div class="product-detail">
-
-        <?php $mainImgAttrs = seoBuildImageAttributes($product, 1, true); ?>
-        <div class="product-gallery" data-ab-gallery>
-            <img id="mainProductImage"
-                 src="<?= e($mainImageMedia['src'] ?? $mainImage) ?>"
-                 <?= !empty($mainImageMedia['srcset']) ? 'srcset="' . e($mainImageMedia['srcset']) . '" sizes="' . e($mainImageMedia['sizes']) . '"' : '' ?>
-                 width="<?= (int) ($mainImageMedia['width'] ?? 600) ?>"
-                 height="<?= (int) ($mainImageMedia['height'] ?? 600) ?>"
-                 fetchpriority="high"
-                 decoding="sync"
-                 alt="<?= e($mainImgAttrs['alt']) ?>"
-                 title="<?= e($mainImgAttrs['title']) ?>">
-            <?php if (count($gallery) > 1): ?>
-            <div class="gallery-thumbs">
-                <?php foreach ($gallery as $i => $img):
+    <section class="pdp-hero" aria-label="مشخصات و خرید محصول">
+        <!-- Media Gallery -->
+        <div class="pdp-gallery<?= $galleryCount <= 1 ? ' pdp-gallery--single' : '' ?>" data-ab-gallery>
+            <?php if ($galleryCount > 1): ?>
+            <div class="pdp-thumbs" role="tablist" aria-label="تصاویر محصول">
+                <?php foreach ($galleryItems as $i => $img):
                     $thumbAttrs = seoBuildImageAttributes($product, $i + 1, false);
                     $thumbMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $img, [
-                        'widths' => MEDIA_PRODUCT_WIDTHS, 'sizes' => '64px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 64,
-                    ]);
-                    $fullMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $img, [
-                        'widths' => MEDIA_PRODUCT_WIDTHS, 'sizes' => $mainImageSizes ?? '(max-width: 860px) calc(100vw - 32px), 550px', 'preferredWidth' => 640, 'maxSrcsetWidth' => 1280,
+                        'widths' => MEDIA_PRODUCT_WIDTHS, 'sizes' => '76px', 'preferredWidth' => 320, 'maxSrcsetWidth' => 640, 'targetWidth' => 76,
                     ]);
                 ?>
                     <button type="button"
-                            class="gallery-thumb<?= $i === 0 ? ' active' : '' ?>"
-                            data-full="<?= e($fullMedia['src']) ?>"
-                            data-srcset="<?= e($fullMedia['srcset']) ?>"
-                            data-sizes="<?= e($fullMedia['sizes']) ?>"
-                            aria-label="نمایش تصویر <?= toPersianDigits((string)($i + 1)) ?>">
+                            class="pdp-thumb<?= $i === 0 ? ' active' : '' ?>"
+                            data-slide-index="<?= (int) $i ?>"
+                            aria-label="نمایش تصویر <?= toPersianDigits((string) ($i + 1)) ?>">
                         <img src="<?= e($thumbMedia['src']) ?>"
-                             <?= $thumbMedia['srcset'] !== '' ? 'srcset="' . e($thumbMedia['srcset']) . '" sizes="64px"' : '' ?>
-                             width="<?= (int) ($thumbMedia['width'] ?: 64) ?>"
-                             height="<?= (int) ($thumbMedia['height'] ?: 64) ?>"
+                             <?= $thumbMedia['srcset'] !== '' ? 'srcset="' . e($thumbMedia['srcset']) . '" sizes="76px"' : '' ?>
+                             width="<?= (int) ($thumbMedia['width'] ?: 76) ?>"
+                             height="<?= (int) ($thumbMedia['height'] ?: 76) ?>"
                              loading="lazy"
                              decoding="async"
                              alt="<?= e($thumbAttrs['alt']) ?>"
@@ -48,63 +40,134 @@ require APP_ROOT . '/views/layout/header.php';
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
+
+            <div class="pdp-stage-wrap">
+                <div class="pdp-stage">
+                    <span class="pdp-discount-badge" id="productStageDiscount"<?= $hasInitialDiscount ? '' : ' hidden' ?>>
+                        <?= $hasInitialDiscount ? toPersianDigits((string) $initialDiscountPct) . '% تخفیف' : '' ?>
+                    </span>
+
+                    <div class="pdp-track" data-ab-gallery-track>
+                        <?php foreach ($galleryItems as $i => $img):
+                            $isPrimary = ($i === 0);
+                            $slideAttrs = seoBuildImageAttributes($product, $i + 1, $isPrimary);
+                            $slideMedia = $isPrimary
+                                ? $mainImageMedia
+                                : mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $img, [
+                                    'widths' => MEDIA_PRODUCT_WIDTHS,
+                                    'sizes' => $mainImageSizes ?? '(max-width: 860px) calc(100vw - 32px), 520px',
+                                    'preferredWidth' => 640,
+                                    'maxSrcsetWidth' => 1280,
+                                    'targetWidth' => 600,
+                                ]);
+                            $lightboxSrc = !empty($img) ? (UPLOAD_URL . $img) : $mainImage;
+                        ?>
+                        <div class="pdp-slide<?= $isPrimary ? ' is-active' : '' ?>" data-slide-index="<?= (int) $i ?>">
+                            <img <?= $isPrimary ? 'id="mainProductImage" ' : '' ?>src="<?= e($slideMedia['src'] ?? $mainImage) ?>"
+                                 <?= !empty($slideMedia['srcset']) ? 'srcset="' . e($slideMedia['srcset']) . '" sizes="' . e($slideMedia['sizes']) . '"' : '' ?>
+                                 data-lightbox-src="<?= e($lightboxSrc) ?>"
+                                 width="<?= (int) ($slideMedia['width'] ?: 600) ?>"
+                                 height="<?= (int) ($slideMedia['height'] ?: 600) ?>"
+                                 fetchpriority="<?= $isPrimary ? 'high' : 'auto' ?>"
+                                 loading="<?= $isPrimary ? 'eager' : 'lazy' ?>"
+                                 decoding="<?= $isPrimary ? 'sync' : 'async' ?>"
+                                 alt="<?= e($slideAttrs['alt']) ?>"
+                                 title="<?= e($slideAttrs['title']) ?>">
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <div class="pdp-stage-overlay">
+                        <?php if ($galleryCount > 1): ?>
+                        <span class="pdp-glass-pill" data-ab-gallery-counter>
+                            <?= toPersianDigits('1') ?> / <?= toPersianDigits((string) $galleryCount) ?>
+                        </span>
+                        <?php else: ?>
+                        <span></span>
+                        <?php endif; ?>
+
+                        <button type="button"
+                                class="pdp-glass-pill pdp-zoom-btn"
+                                data-ab-lightbox-open
+                                aria-label="بزرگ‌نمایی تصویر محصول">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                <line x1="11" y1="8" x2="11" y2="14"></line>
+                                <line x1="8" y1="11" x2="14" y2="11"></line>
+                            </svg>
+                            <span>بزرگ‌نمایی</span>
+                        </button>
+                    </div>
+                </div>
+
+                <?php if ($galleryCount > 1): ?>
+                <div class="pdp-dots" aria-label="نشانگر اسلایدهای تصویر">
+                    <?php for ($d = 0; $d < $galleryCount; $d++): ?>
+                        <button type="button"
+                                class="pdp-dot<?= $d === 0 ? ' is-active' : '' ?>"
+                                data-slide-index="<?= (int) $d ?>"
+                                aria-label="اسلاید <?= toPersianDigits((string) ($d + 1)) ?>"></button>
+                    <?php endfor; ?>
+                </div>
+                <?php endif; ?>
+            </div>
         </div>
 
-        <div class="product-info">
-            <div class="cat-label"><a href="/category/<?= e($product['category_slug']) ?>"><?= e($product['category_name']) ?></a></div>
-            <h1><?= e($product['name']) ?></h1>
+        <!-- Elevated Buy Box -->
+        <div class="pdp-buybox">
+            <a href="/category/<?= e($product['category_slug']) ?>" class="pdp-cat-link">
+                <?= e($product['category_name']) ?>
+            </a>
 
-            <?php
-            $basePrice = (float) ($product['price'] ?? 0);
-            $hasInitialDiscount = ($basePrice > 0 && $initialPrice < $basePrice);
-            $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialPrice) / $basePrice) * 100) : 0;
-            ?>
-            <div class="price-box" id="productPriceBox">
-                <span class="price-current" id="productPriceCurrent"><?= formatPrice($initialPrice) ?></span>
-                <span class="price-old" id="productPriceOld"<?= $hasInitialDiscount ? '' : ' hidden' ?>><?= $hasInitialDiscount ? formatPrice($basePrice) : '' ?></span>
-                <span class="badge-discount" id="productBadgeDiscount"<?= $hasInitialDiscount ? '' : ' hidden' ?>><?= $hasInitialDiscount ? toPersianDigits((string) $initialDiscountPct) . '%-' : '' ?></span>
+            <h1 class="pdp-title"><?= e($product['name']) ?></h1>
+
+            <div class="pdp-price-row" id="productPriceBox">
+                <span class="pdp-price-current" id="productPriceCurrent"><?= formatPrice($initialPrice) ?></span>
+                <span class="pdp-price-old" id="productPriceOld"<?= $hasInitialDiscount ? '' : ' hidden' ?>><?= $hasInitialDiscount ? formatPrice($basePrice) : '' ?></span>
+                <span class="pdp-discount-inline" id="productBadgeDiscount"<?= $hasInitialDiscount ? '' : ' hidden' ?>><?= $hasInitialDiscount ? toPersianDigits((string) $initialDiscountPct) . '%-' : '' ?></span>
             </div>
 
-            <div class="stock-info" id="productStockInfo">
+            <div class="pdp-stock-row" id="productStockInfo">
                 <?php if ($initialVariantStock <= 0): ?>
-                    <span class="stock-out">ناموجود</span>
+                    <span class="pdp-stock-pill pdp-stock-pill--out">ناموجود</span>
                 <?php elseif ($initialVariantStock <= 5): ?>
-                    <span class="stock-low">فقط <?= toPersianDigits((string)$initialVariantStock) ?> عدد باقی مانده</span>
+                    <span class="pdp-stock-pill pdp-stock-pill--low">فقط <?= toPersianDigits((string) $initialVariantStock) ?> عدد باقی مانده</span>
                 <?php else: ?>
-                    <span class="stock-ok">موجود در انبار</span>
+                    <span class="pdp-stock-pill pdp-stock-pill--ok">موجود در انبار</span>
                 <?php endif; ?>
             </div>
 
             <?php if ($totalStock > 0): ?>
             <form id="addToCartForm" method="post" action="/ajax/cart_add.php" data-ab-async-form="cart-add">
                 <?= csrfField() ?>
-                <input type="hidden" name="product_id" value="<?= (int)$product['id'] ?>">
+                <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
 
                 <?php if ($hasVariants): ?>
-                <div class="variant-group">
-                    <label class="group-label">
-                        سایز / رنگ:
-                        <span id="selectedVariantLabel" class="selected-variant-label"><?= e($selectedVariantLabel) ?></span>
-                    </label>
+                <div class="pdp-variant-group">
+                    <div class="pdp-group-label">
+                        <span>سایز / رنگ:</span>
+                        <span id="selectedVariantLabel" class="pdp-selected-label"><?= e($selectedVariantLabel) ?></span>
+                    </div>
                     <div class="variant-options" id="variantOptions" data-ab-variant-group>
                         <?php foreach ($variants as $v):
                             $label = trim(($v['size'] ?? '') . ' ' . ($v['color'] ?? ''));
-                            $disabled = (int)$v['stock'] <= 0;
-                            $isSelected = ($selectedVariant && (int)$v['id'] === (int)$selectedVariant['id']);
-                            $vPrice = $v['price_override'] !== null ? (float)$v['price_override'] : (float)$finalPrice;
+                            $disabled = (int) $v['stock'] <= 0;
+                            $isSelected = ($selectedVariant && (int) $v['id'] === (int) $selectedVariant['id']);
+                            $vPrice = $v['price_override'] !== null ? (float) $v['price_override'] : (float) $finalPrice;
                             $vHasDiscount = ($basePrice > 0 && $vPrice < $basePrice);
                             $vOldFormatted = $vHasDiscount ? formatPrice($basePrice) : '';
                             $vDiscountPct = $vHasDiscount ? (int) round((($basePrice - $vPrice) / $basePrice) * 100) : 0;
                         ?>
                         <label class="variant-chip <?= $disabled ? 'disabled' : '' ?> <?= $isSelected ? 'selected' : '' ?>">
-                            <input type="radio" name="variant_id" value="<?= (int)$v['id'] ?>"
+                            <input type="radio" name="variant_id" value="<?= (int) $v['id'] ?>"
                                    <?= $disabled ? 'disabled' : '' ?>
                                    <?= $isSelected ? 'checked' : '' ?>
-                                   data-stock="<?= (int)$v['stock'] ?>"
-                                   data-price="<?= (float)$vPrice ?>"
+                                   data-stock="<?= (int) $v['stock'] ?>"
+                                   data-price="<?= (float) $vPrice ?>"
                                    data-price-formatted="<?= formatPrice($vPrice) ?>"
                                    data-old-price-formatted="<?= e($vOldFormatted) ?>"
-                                   data-discount-percent="<?= (int)$vDiscountPct ?>"
+                                   data-discount-percent="<?= (int) $vDiscountPct ?>"
                                    data-label="<?= e($label ?: 'استاندارد') ?>">
                             <span class="variant-chip-text"><?= e($label ?: 'استاندارد') ?></span>
                             <?php if ($disabled): ?>
@@ -116,52 +179,90 @@ require APP_ROOT . '/views/layout/header.php';
                 </div>
                 <?php endif; ?>
 
-                <div class="variant-group">
-                    <label class="group-label" for="productQtyInput">تعداد</label>
+                <div class="pdp-purchase-row">
                     <?php site_component('qty_stepper', [
                         'id' => 'productQtyInput',
                         'name' => 'qty',
                         'value' => 1,
                         'min' => 1,
                         'max' => $initialMaxQty,
+                        'ariaLabel' => 'تعداد سفارش محصول',
                     ]); ?>
-                </div>
 
-                <button type="submit" id="addToCartBtn" class="c-btn c-btn--primary c-btn--block" <?= ($selectedVariant && (int)$selectedVariant['stock'] <= 0) ? 'disabled' : '' ?>>
-                    <?= ($selectedVariant && (int)$selectedVariant['stock'] <= 0) ? 'این گزینه ناموجود است' : 'افزودن به سبد خرید' ?>
-                </button>
+                    <button type="submit" id="addToCartBtn" class="c-btn c-btn--primary pdp-cta-btn" <?= ($selectedVariant && (int) $selectedVariant['stock'] <= 0) ? 'disabled' : '' ?>>
+                        <?= ($selectedVariant && (int) $selectedVariant['stock'] <= 0) ? 'این گزینه ناموجود است' : 'افزودن به سبد خرید' ?>
+                    </button>
+                </div>
             </form>
             <?php else: ?>
-                <button type="button" class="c-btn c-btn--outline c-btn--block" disabled>ناموجود</button>
+                <button type="button" class="c-btn c-btn--outline c-btn--block" disabled>در حال حاضر ناموجود</button>
             <?php endif; ?>
 
-            <?php if ($product['description']): ?>
-            <div class="product-description">
-                <?= nl2br(e($product['description'])) ?>
+            <!-- Trust & Shipping Micro-Badges -->
+            <div class="pdp-trust-grid" aria-label="مزایای خرید از فروشگاه">
+                <div class="pdp-trust-item">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="1" y="3" width="15" height="13" rx="2"></rect>
+                        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                        <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                        <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                    </svg>
+                    <span>ارسال سریع سراسری</span>
+                </div>
+                <div class="pdp-trust-item">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        <path d="m9 12 2 2 4-4"></path>
+                    </svg>
+                    <span>تضمین کیفیت بافت</span>
+                </div>
+                <div class="pdp-trust-item">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                        <line x1="2" y1="10" x2="22" y2="10"></line>
+                    </svg>
+                    <span>پرداخت امن و کارت‌به‌کارت</span>
+                </div>
             </div>
-            <?php endif; ?>
+        </div>
+    </section>
 
-            <?php if (!empty($materialSpecs)): ?>
-            <div class="product-specs">
-                <h3 class="product-specs__title">مشخصات الیاف و بافت</h3>
-                <ul class="product-specs__list">
-                    <?php foreach ($materialSpecs as $specKey => $specVal): ?>
-                        <li><span class="c-text-muted"><?= e($specKey) ?>:</span> <strong><?= e($specVal) ?></strong></li>
+    <!-- Structured Details: Description, Material Specs & Tags -->
+    <?php if (!empty($product['description']) || !empty($materialSpecs) || !empty($tags)): ?>
+    <section class="pdp-details-section" aria-label="توضیحات و مشخصات فنی">
+        <?php if (!empty($product['description']) || !empty($tags)): ?>
+        <div class="pdp-detail-card">
+            <h2 class="pdp-section-title">توضیحات محصول</h2>
+            <?php if (!empty($product['description'])): ?>
+                <div class="pdp-description"><?= nl2br(e($product['description'])) ?></div>
+            <?php endif; ?>
+            <?php if (!empty($tags)): ?>
+                <div class="pdp-tags">
+                    <?php foreach ($tags as $tag): ?>
+                        <a href="/tag/<?= e($tag['slug']) ?>" class="tag-pill" rel="tag"><?= e($tag['name']) ?></a>
                     <?php endforeach; ?>
-                </ul>
-            </div>
-            <?php endif; ?>
-
-            <?php if ($tags): ?>
-            <div class="product-tags">
-                <?php foreach ($tags as $tag): ?>
-                    <a href="/tag/<?= e($tag['slug']) ?>" class="tag-pill" rel="tag"><?= e($tag['name']) ?></a>
-                <?php endforeach; ?>
-            </div>
+                </div>
             <?php endif; ?>
         </div>
-    </div>
+        <?php endif; ?>
 
+        <?php if (!empty($materialSpecs)): ?>
+        <div class="pdp-detail-card">
+            <h2 class="pdp-section-title">مشخصات الیاف و بافت</h2>
+            <ul class="pdp-specs-list">
+                <?php foreach ($materialSpecs as $specKey => $specVal): ?>
+                    <li>
+                        <span class="pdp-specs-key"><?= e($specKey) ?></span>
+                        <span class="pdp-specs-val"><?= e($specVal) ?></span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+        <?php endif; ?>
+    </section>
+    <?php endif; ?>
+
+    <!-- FAQ Accordion -->
     <?php if (!empty($productFaq['mainEntity'])): ?>
         <?php site_component('faq_accordion', [
             'title' => 'پرسش‌های متداول مشتریان درباره ' . ($product['name'] ?? ''),
@@ -169,6 +270,57 @@ require APP_ROOT . '/views/layout/header.php';
             'icon' => 'question',
         ]); ?>
     <?php endif; ?>
+
+    <!-- Related Products Grid / Mobile Rail -->
+    <?php if (!empty($relatedProducts)): ?>
+    <section class="pdp-related" aria-label="محصولات مرتبط">
+        <div class="pdp-related-header">
+            <h2 class="pdp-section-title">محصولات مرتبط در <?= e($product['category_name']) ?></h2>
+            <a href="/category/<?= e($product['category_slug']) ?>" class="pdp-related-link">مشاهده همه ←</a>
+        </div>
+        <div class="pdp-related-grid">
+            <?php foreach ($relatedProducts as $rel): ?>
+                <?php site_component('product_card', [
+                    'product' => $rel,
+                    'sizes' => '(max-width: 640px) 168px, 260px',
+                ]); ?>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <?php endif; ?>
 </div>
+
+<!-- Lightbox Modal -->
+<div class="pdp-lightbox" data-ab-lightbox aria-hidden="true" role="dialog" aria-label="بزرگ‌نمایی تصویر محصول">
+    <div class="pdp-lightbox-dialog">
+        <img src="<?= e($mainImage) ?>" alt="<?= e($product['name']) ?>" class="pdp-lightbox-img" data-ab-lightbox-img>
+        <div class="pdp-lightbox-controls">
+            <?php if ($galleryCount > 1): ?>
+            <button type="button" class="pdp-lightbox-btn" data-ab-lightbox-prev aria-label="تصویر قبلی">›</button>
+            <span class="pdp-lightbox-counter" data-ab-lightbox-counter>۱ / <?= toPersianDigits((string) $galleryCount) ?></span>
+            <button type="button" class="pdp-lightbox-btn" data-ab-lightbox-next aria-label="تصویر بعدی">‹</button>
+            <?php endif; ?>
+            <button type="button" class="pdp-lightbox-btn" data-ab-lightbox-close aria-label="بستن بزرگ‌نمایی">✕</button>
+        </div>
+    </div>
+</div>
+
+<!-- Sticky Mobile Buy Bar -->
+<?php if ($totalStock > 0): ?>
+<div class="pdp-mobile-bar" data-ab-pdp-mobile-bar>
+    <div class="pdp-mobile-bar-meta">
+        <span class="pdp-mobile-bar-price" id="mobileBarPrice"><?= formatPrice($initialPrice) ?></span>
+        <?php if ($hasVariants): ?>
+            <span class="pdp-mobile-bar-variant" id="mobileBarVariant"><?= e($selectedVariantLabel) ?></span>
+        <?php endif; ?>
+    </div>
+    <button type="button"
+            class="c-btn c-btn--primary pdp-mobile-bar-btn"
+            id="mobileBarCta"
+            <?= ($selectedVariant && (int) $selectedVariant['stock'] <= 0) ? 'disabled' : '' ?>>
+        <?= ($selectedVariant && (int) $selectedVariant['stock'] <= 0) ? 'ناموجود' : 'افزودن به سبد' ?>
+    </button>
+</div>
+<?php endif; ?>
 
 <?php require APP_ROOT . '/views/layout/footer.php'; ?>

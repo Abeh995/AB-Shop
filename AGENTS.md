@@ -158,7 +158,8 @@ them silently is worse than asking first.
     - **Universal Client Write-Gate (Stop & Emit RFC)**:
       - If a required frontend partial/component/token is missing or needs structural alteration: STOP IMMEDIATELY. Output a structured `Front RFC Ticket` (Component/Partial, Target File, PHP/HTML Contract, Visual States, Design Tokens, Acceptance Criteria). Do NOT write ad-hoc inline styles/scripts or duplicate partial markup on the fly.
       - If a required backend service/query/function is missing or needs alteration: STOP IMMEDIATELY. Output a structured `Back RFC Ticket` (Function Name, Target File, Signature, Return Types, Concurrency/Locking, Test Criteria). Do NOT write inline SQL or casual service logic inside controllers.
-    - **Pure PHP Storefront Architecture**: All customer storefront UI lives in `views/site/`, `views/site/partials/`, `views/layout/`, `assets/css/` (`style.css`, `storefront-hubs.css`), and `assets/js/` (`main.js`, `storefront-hubs.js`, `card-to-card.js`) with zero Node/React/Vite build steps.
+    - **Pure PHP Storefront Architecture**: All customer storefront UI lives in `views/site/`, `views/site/partials/`, `views/layout/`, `assets/css/` (`client-*.css`), and `assets/js/` (`ab-client.js`, `client/*.js`) with zero Node/React/Vite build steps.
+    - **PJAX-Safe Soft Navigation Contract**: All storefront modules under `assets/js/client/` MUST register via `ABClient.behavior.register(...)` (never raw `DOMContentLoaded`), `views/site/` MUST NOT contain inline `<script>` tags, and links/forms requiring full browser reloads (external payment gateways, downloads, `/admin`, `/logout`) MUST use `data-no-pjax` (or standard exclusions). Enforced by `.agents/skills/ab-socks-client-front/SKILL.md` and `php tools/verify.php`.
 
 
 ## Mandatory Commit & Release Workflow (WHEN USER SAYS "کامیت کن" OR "COMMIT")

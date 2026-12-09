@@ -1229,7 +1229,7 @@
   }
 
   .footer-teaser a::after {
-    content: "←";
+    content: "\2190";
     flex: 0 0 auto;
     width: 30px;
     height: 30px;
@@ -2043,8 +2043,12 @@
 
     .desktop-hub-menu--search {
       min-width: 440px;
-      max-width: min(500px, calc(100vw - 48px));
-      padding: 12px;
+      max-width: min(520px, calc(100vw - 48px));
+      padding: 14px;
+      background: var(--dock-bg);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      contain: layout paint style;
     }
 
     .desktop-search-form {
@@ -2058,23 +2062,51 @@
     }
 
     .desktop-search-form .c-form-control {
-      min-height: 44px;
-      padding-inline: 14px 60px;
+      min-height: 46px;
+      padding-inline: 14px 66px;
       border-radius: var(--radius-md);
+      background: var(--color-surface);
+    }
+
+    .search-kbd-hint {
+      position: absolute;
+      left: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background: var(--color-bg);
+      color: var(--color-muted);
+      font-family: inherit;
+      font-size: var(--text-xs);
+      font-weight: 700;
+      pointer-events: none;
+      transition: opacity var(--dur-fast) var(--ease);
+    }
+
+    .desktop-search-form .search-input-wrap:focus-within .search-kbd-hint,
+    .desktop-search-form .search-clear-btn:not([hidden]) ~ .search-kbd-hint {
+      opacity: 0;
     }
 
     .desktop-search-form .c-btn {
       width: 100%;
-      min-height: 40px;
+      min-height: 42px;
       border-radius: var(--radius-md);
     }
 
     .desktop-search-form .search-suggestions {
       position: static;
-      margin-top: 4px;
-      max-height: 48vh;
+      width: 100%;
+      margin-top: 2px;
+      max-height: 50vh;
       box-shadow: none;
       border: 1px solid var(--color-border);
+      background: color-mix(in srgb, var(--color-surface) 92%, var(--color-white));
     }
 
     .desktop-search-form .search-suggestions[hidden],
@@ -2240,6 +2272,17 @@
     animation: abPjaxEnter 200ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 210ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-group(ab-hero-product) {
+    animation-duration: 260ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   @keyframes abPjaxEnter {
     from {
       opacity: 0.35;
@@ -2287,6 +2330,12 @@
     }
 
     main[data-ab-pjax-main].is-pjax-entering {
+      animation: none;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root),
+    ::view-transition-group(ab-hero-product) {
       animation: none;
     }
 

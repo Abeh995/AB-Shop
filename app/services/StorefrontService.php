@@ -68,6 +68,33 @@ function getHomeNewestProducts(int $limit = 6): array
 }
 
 /**
+ * Active related products in the same category, prioritizing in-stock items.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function getRelatedProducts(int $productId, int $categoryId, int $limit = 6): array
+{
+    $limit = max(1, min(12, $limit));
+    $stockSql = effectiveStockSqlFragment('products');
+
+    $stmt = db()->prepare(
+        "SELECT *, $stockSql AS effective_stock
+           FROM products
+          WHERE is_active = 1
+            AND category_id = ?
+            AND id <> ?
+          ORDER BY ($stockSql > 0) DESC, is_featured DESC, created_at DESC
+          LIMIT ?"
+    );
+    $stmt->bindValue(1, $categoryId, PDO::PARAM_INT);
+    $stmt->bindValue(2, $productId, PDO::PARAM_INT);
+    $stmt->bindValue(3, $limit, PDO::PARAM_INT);
+    $stmt->execute();
+
+    return $stmt->fetchAll();
+}
+
+/**
  * Shared storefront cart workspace payload used by both SSR /cart and HTML-over-the-Wire AJAX endpoints.
  *
  * Re-validates the active coupon and post-order gift selection against live store state.
@@ -253,7 +280,7 @@ function getSearchHubDiscoveryData(): array
            LEFT JOIN products p ON p.category_id = c.id AND p.is_active = 1
           WHERE c.is_active = 1 AND c.parent_id IS NULL
           GROUP BY c.id, c.name, c.slug, c.image
-          ORDER BY c.sort_order ASC, c.name ASC'
+          ORDER BY (COUNT(p.id) > 0) DESC, c.sort_order ASC, c.name ASC'
     )->fetchAll();
 
     $tags = $pdo->query(
@@ -274,15 +301,19 @@ function getSearchHubDiscoveryData(): array
             AND p.discount_price IS NOT NULL
             AND p.discount_price > 0
             AND p.discount_price < p.price
-          ORDER BY p.is_featured DESC, p.created_at DESC
+          ORDER BY ($stockSql > 0) DESC, p.is_featured DESC, p.created_at DESC
           LIMIT 6"
     )->fetchAll();
 
     $featuredProducts = getHomeFeaturedProducts(6);
     $showcaseProducts = !empty($discountedProducts) ? $discountedProducts : $featuredProducts;
-    if (count($showcaseProducts) < 4 && !empty($featuredProducts)) {
+    $fillPools = [$featuredProducts, getHomeNewestProducts(6)];
+    foreach ($fillPools as $pool) {
+        if (count($showcaseProducts) >= 4 || empty($pool)) {
+            continue;
+        }
         $seenIds = array_column($showcaseProducts, 'id');
-        foreach ($featuredProducts as $fp) {
+        foreach ($pool as $fp) {
             if (!in_array($fp['id'], $seenIds, true)) {
                 $showcaseProducts[] = $fp;
                 $seenIds[] = $fp['id'];
@@ -467,10 +498,10 @@ function searchStorefrontCatalog(array $rawParams, int $perPage = 12): array
         }
 
         $orderSql = match ($sort) {
-            'price_asc' => "$effectivePriceSql ASC, p.created_at DESC",
-            'price_desc' => "$effectivePriceSql DESC, p.created_at DESC",
-            'newest' => 'p.created_at DESC',
-            default => $clauseData['relevanceOrderSql'],
+            'price_asc' => "$effectivePriceSql ASC, ($stockSql > 0) DESC, p.created_at DESC",
+            'price_desc' => "$effectivePriceSql DESC, ($stockSql > 0) DESC, p.created_at DESC",
+            'newest' => "($stockSql > 0) DESC, p.created_at DESC",
+            default => "($stockSql > 0) DESC, " . $clauseData['relevanceOrderSql'],
         };
         $selectParams = $sort === 'relevance'
             ? array_merge($params, $clauseData['relevanceParams'])
@@ -489,8 +520,18 @@ function searchStorefrontCatalog(array $rawParams, int $perPage = 12): array
 
         if ($total === 0) {
             $recoveryProducts = getHomeFeaturedProducts(4);
-            if (empty($recoveryProducts)) {
-                $recoveryProducts = getHomeNewestProducts(4);
+            if (count($recoveryProducts) < 4) {
+                $newestFallback = getHomeNewestProducts(4);
+                $seenRecoveryIds = array_column($recoveryProducts, 'id');
+                foreach ($newestFallback as $nf) {
+                    if (!in_array($nf['id'], $seenRecoveryIds, true)) {
+                        $recoveryProducts[] = $nf;
+                        $seenRecoveryIds[] = $nf['id'];
+                    }
+                    if (count($recoveryProducts) >= 4) {
+                        break;
+                    }
+                }
             }
         }
     }

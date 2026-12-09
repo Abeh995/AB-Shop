@@ -105,9 +105,11 @@
   const setTrayOpen = function (root, open) {
     const panel = root.querySelector('[data-ab-filter-panel]');
     const backdrop = root.querySelector('[data-ab-filter-tray-close].search-filter-backdrop');
+    const trigger = root.querySelector('[data-ab-filter-tray-open]');
     if (!panel) return;
     panel.classList.toggle('is-open', open);
     if (backdrop) backdrop.hidden = !open;
+    if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
     document.body.style.overflow = open ? 'hidden' : '';
   };
 
@@ -242,13 +244,13 @@
       submitViaAjax({ pushHistory: true, scrollToResults: true });
     });
 
-    formEl.querySelectorAll('[data-ab-filter-control]').forEach(function (ctrl) {
+    root.querySelectorAll('[data-ab-filter-control]').forEach(function (ctrl) {
       ctrl.addEventListener('change', function () {
         submitViaAjax({ pushHistory: true });
       });
     });
 
-    formEl.querySelectorAll('[data-ab-filter-price]').forEach(function (priceInput) {
+    root.querySelectorAll('[data-ab-filter-price]').forEach(function (priceInput) {
       priceInput.addEventListener('input', function () {
         window.clearTimeout(priceTimer);
         priceTimer = window.setTimeout(function () {
@@ -257,10 +259,33 @@
       });
     });
 
+    root.querySelectorAll('[data-ab-price-preset]').forEach(function (presetBtn) {
+      presetBtn.addEventListener('click', function () {
+        const minInput = root.querySelector('#searchMinPrice');
+        const maxInput = root.querySelector('#searchMaxPrice');
+        if (!minInput || !maxInput) return;
+        const isAlreadySelected = presetBtn.classList.contains('is-selected');
+        minInput.value = isAlreadySelected ? '' : (presetBtn.getAttribute('data-min') || '');
+        maxInput.value = isAlreadySelected ? '' : (presetBtn.getAttribute('data-max') || '');
+        submitViaAjax({ pushHistory: true });
+      });
+    });
+
+    const quickSortEl = root.querySelector('[data-ab-quick-sort]');
+    if (quickSortEl) {
+      quickSortEl.addEventListener('change', function () {
+        const mainSort = root.querySelector('#searchFilterSort');
+        if (mainSort) {
+          mainSort.value = quickSortEl.value;
+        }
+        submitViaAjax({ pushHistory: true });
+      });
+    }
+
     formEl.querySelectorAll('[data-ab-quick-toggle]').forEach(function (quickBox) {
       quickBox.addEventListener('change', function () {
         const targetName = quickBox.getAttribute('data-ab-quick-toggle');
-        const mainBox = formEl.querySelector('input[name="' + targetName + '"]');
+        const mainBox = root.querySelector('input[name="' + targetName + '"]');
         if (mainBox) {
           mainBox.checked = quickBox.checked;
         }

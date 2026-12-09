@@ -1,6 +1,7 @@
 <?php
-$pageStylesheets = ['/assets/css/client-c2c.css'];
+$pageStylesheets = ['/assets/css/client-checkout.css', '/assets/css/client-c2c.css'];
 $pageScripts = ['/assets/js/client/card-to-card.js'];
+$hideBottomDock = true;
 require APP_ROOT . '/views/layout/header.php';
 
 $rawCardDigits = preg_replace('/[^\d]/', '', (string)$cardNumber);
@@ -12,14 +13,8 @@ $cardFormatted = implode(' - ', array_map('toPersianDigits', $cardBlocks));
     <div class="c2c-wrapper">
         <div class="c2c-header">
             <a href="/checkout" class="c2c-back-link">&larr; بازگشت به تسویه حساب</a>
-            
-            <div class="c2c-stepper">
-                <span class="c2c-step-done">۱. ثبت سفارش و آدرس &#10003;</span>
-                <span class="c2c-step-arrow">&larr;</span>
-                <span class="c2c-step-active">۲. واریز و ثبت رسید کارت‌به‌کارت</span>
-                <span class="c2c-step-arrow">&larr;</span>
-                <span>۳. تحویل بسته</span>
-            </div>
+
+            <?php site_component('checkout_stepper', ['activeStep' => 2]); ?>
 
             <h1 class="c2c-title">💳 پرداخت و ثبت رسید کارت‌به‌کارت</h1>
             <p class="c2c-subtitle">لطفاً مبلغ فاکتور را به شماره کارت زیر واریز کرده و تصویر فیش را برای تایید نهایی سفارش بارگذاری نمایید.</p>

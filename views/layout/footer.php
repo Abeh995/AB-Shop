@@ -196,7 +196,9 @@ $footerFadeBase = number_format((float) $footerBgCfg['footer_grid_fade_base'], 2
     </div>
 </footer>
 
-<?php site_component('bottom_dock'); ?>
+<?php if (empty($hideBottomDock)): ?>
+    <?php site_component('bottom_dock'); ?>
+<?php endif; ?>
 
 <?php
 $currentPath = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');

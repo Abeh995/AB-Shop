@@ -219,7 +219,7 @@ $minOrderRemaining = max(0, $minOrderAmount - $subtotal);
                         <h2 class="c-cart-section-title c-mb-0">می‌خواهید این‌ها رو هم اضافه کنید؟</h2>
                         <span class="c-text-xs c-text-muted">تکمیل سفارش با یک کلیک</span>
                     </div>
-                    <div class="c-cart-upsell-rail product-grid">
+                    <div class="c-cart-upsell-rail product-grid<?= count($availablePostOrderItems) === 1 ? ' c-cart-upsell-rail--single' : '' ?>">
                         <?php foreach ($availablePostOrderItems as $gi): ?>
                             <?php site_component('product_card', [
                                 'product' => $gi,

@@ -919,6 +919,34 @@ foreach ($viewFiles as $f) {
     }
 }
 
+// C.2 Storefront PJAX-Safe Guard (zero inline <script> in views/site, zero raw DOMContentLoaded in assets/js/client)
+$clientSiteViewRoot = $root . '/views/site';
+if (is_dir($clientSiteViewRoot)) {
+    $csIter = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($clientSiteViewRoot, RecursiveDirectoryIterator::SKIP_DOTS)
+    );
+    foreach ($csIter as $it) {
+        if (!$it->isFile() || $it->getExtension() !== 'php') continue;
+        $rel = normalizeRelPath($it->getRealPath(), $root);
+        $content = file_get_contents($it->getRealPath());
+        if (preg_match_all('/<script(?![^>]*\bsrc\s*=)(?![^>]*application\/ld\+json)[^>]*>/i', $content, $mScripts)) {
+            if (count($mScripts[0]) > 0) {
+                $currentMetrics["client_inline_script:{$rel}"] = count($mScripts[0]);
+            }
+        }
+    }
+}
+$clientJsModules = glob($root . '/assets/js/client/*.js') ?: [];
+foreach ($clientJsModules as $f) {
+    $rel = normalizeRelPath($f, $root);
+    $content = file_get_contents($f);
+    $hasRawDomReady = preg_match('/\bDOMContentLoaded\b/', $content) === 1;
+    $hasBehaviorReg = preg_match('/ABClient\.behavior\.register\s*\(/', $content) === 1;
+    if ($hasRawDomReady && !$hasBehaviorReg) {
+        $currentMetrics["client_js_raw_dom_ready:{$rel}"] = 1;
+    }
+}
+
 // D. Duplicate JS function declarations
 $allDeclaredFns = [];
 foreach ($jsFiles as $f) {

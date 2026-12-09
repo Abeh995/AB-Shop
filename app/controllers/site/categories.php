@@ -31,4 +31,9 @@ foreach ($allChildren as $child) {
     $childrenByParent[(int) $child['parent_id']][] = $child;
 }
 
-renderView('site/categories', compact('pageTitle', 'metaDescription', 'categories', 'childrenByParent'));
+$totalProducts = array_sum(array_map(static fn($c) => (int) ($c['product_count'] ?? 0), $categories));
+$pageStylesheets = ['/assets/css/client-category.css'];
+
+renderView('site/categories', compact(
+    'pageTitle', 'metaDescription', 'categories', 'childrenByParent', 'totalProducts', 'pageStylesheets'
+));

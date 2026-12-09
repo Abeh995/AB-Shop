@@ -47,9 +47,15 @@
             note.textContent = data.method_name
               ? (label + ': ' + (data.is_free ? 'رایگان' : data.cost_formatted))
               : 'هزینه ارسال بر اساس استانی که وارد می‌کنید محاسبه می‌شود.';
+            note.classList.toggle('is-free', Boolean(data.is_free));
           }
           if (grandTotalValue && data.grand_total_formatted) {
             grandTotalValue.textContent = data.grand_total_formatted;
+          }
+          if (data.grand_total_formatted) {
+            document.querySelectorAll('[data-ab-grand-total-mirror]').forEach(function (el) {
+              el.textContent = data.grand_total_formatted;
+            });
           }
         })
         .catch(function (err) {

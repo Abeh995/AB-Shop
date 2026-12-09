@@ -1,10 +1,16 @@
-<?php require APP_ROOT . '/views/layout/header.php'; ?>
+<?php
+$pageStylesheets = ['/assets/css/client-checkout.css'];
+require APP_ROOT . '/views/layout/header.php';
+$cartItemsCount = is_array($cart['items'] ?? null) ? count($cart['items']) : 0;
+?>
 
 <div class="container c-section section">
+    <?php if ($cartItemsCount > 0): ?>
+        <?php site_component('checkout_stepper', ['activeStep' => 1]); ?>
+    <?php endif; ?>
     <div class="c-cart-header">
         <div class="c-cart-header__title-wrap">
             <h1 class="c-cart-header__title">سبد خرید</h1>
-            <?php $cartItemsCount = is_array($cart['items'] ?? null) ? count($cart['items']) : 0; ?>
             <?php if ($cartItemsCount > 0): ?>
                 <span class="c-cart-count-pill"><?= toPersianDigits((string) $cartItemsCount) ?> کالا</span>
             <?php endif; ?>

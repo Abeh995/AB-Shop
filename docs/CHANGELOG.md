@@ -7,6 +7,19 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.47.0 — 2026-12-09
+
+### Storefront Product, Category, Checkout Stepper & PJAX-Safe Client-Kit
+
+- **Product & Category Pages (`product.php`, `category.php`, `categories.php`, `client-product.css`, `client-category.css`, `product.js`, `StorefrontService.php`, `SeoService.php`)**:
+  - Redesigned product detail, category, and categories views with dedicated stylesheets, interactive product behaviors, and updated SEO/storefront services.
+- **Checkout Stepper & Order Flows (`checkout.php`, `checkout_stepper.php`, `client-checkout.css`, `checkout.js`, `cart.php`, `cart_workspace.php`, `card_to_card.php`, `client-c2c.css`, `order_success.php`, `order_failed.php`)**:
+  - Added `checkout_stepper.php` component and `client-checkout.css` for multi-step checkout, plus refined cart, card-to-card, and order status pages.
+- **Search, Layout & Client-Kit Registers (`search.php`, `search_workspace.php`, `client-search.css`, `search.js`, `ab-client.js`, `header.php`, `footer.php`, `client-layout.css`, `client-patterns.css`, `client-front.json`, `client-back.json`, `AGENTS.md`, `tools/verify.php`)**:
+  - Updated PJAX-safe client-kit behaviors, search workspace, layout templates, quality gate checks, and client-front/client-back registers.
+
+---
+
 ## 1.46.3 — 2026-12-09
 
 ### Storefront Auth Modal, Cart & Checkout Polish

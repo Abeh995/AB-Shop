@@ -167,7 +167,8 @@
       "path": "views/layout/footer.php",
       "description": "فوتر مشترک فروشگاه با برندینگ، لینک‌های دسترسی سریع، شبکه‌های اجتماعی، اینماد و اسکریپت‌ها",
       "props": [
-        "$pageScripts"
+        "$pageScripts",
+        "$hideBottomDock"
       ]
     },
     {
@@ -238,6 +239,27 @@
       "type": "css_module",
       "path": "assets/css/client-search.css",
       "description": "استایل اختصاصی هاب جستجو، کشوی فیلتر موبایل و بخش‌های کشف محصول (@layer pages)",
+      "props": []
+    },
+    {
+      "name": "ClientCategoryCss",
+      "type": "css_module",
+      "path": "assets/css/client-category.css",
+      "description": "استایل اختصاصی هاب دسته‌بندی‌ها و آرشیو دسته‌ها با طراحی متمایز دسکتاپ و موبایل (@layer pages)",
+      "props": []
+    },
+    {
+      "name": "ClientCheckoutCss",
+      "type": "css_module",
+      "path": "assets/css/client-checkout.css",
+      "description": "استایل اختصاصی قیف تسویه حساب (سبد خرید، تسویه، کارت‌به‌کارت و رسید سفارش) با تفکیک دسکتاپ و موبایل (@layer pages)",
+      "props": []
+    },
+    {
+      "name": "ClientProductCss",
+      "type": "css_module",
+      "path": "assets/css/client-product.css",
+      "description": "استایل اختصاصی صفحه جزئیات محصول با گالری چسبان/اسلاید افقی، باکس خرید، لایت‌باکس و نوار خرید چسبان موبایل (@layer pages)",
       "props": []
     }
   ],
@@ -409,6 +431,17 @@
         "storePausedMessage",
         "minOrderAmount",
         "isLoggedIn"
+      ]
+    },
+    {
+      "name": "SiteCheckoutStepper",
+      "type": "php_component",
+      "path": "views/site/components/checkout_stepper.php",
+      "description": "گام‌شمار یکپارچه ۳ مرحله‌ای قیف خرید (سبد خرید، اطلاعات و پرداخت، تایید سفارش)",
+      "props": [
+        "activeStep",
+        "steps",
+        "class"
       ]
     },
     {
@@ -589,9 +622,21 @@
     },
     {
       "name": "product-gallery",
-      "selector": "[data-ab-gallery], .product-gallery",
+      "selector": "[data-ab-gallery]",
       "path": "assets/js/client/product.js",
-      "description": "تعویض تصویر اصلی محصول از طریق تصاویر بندانگشتی گالری"
+      "description": "گالری اسلاید افقی موبایل و ریل تامبنیل عمودی دسکتاپ با شمارنده"
+    },
+    {
+      "name": "product-lightbox",
+      "selector": "[data-ab-lightbox]",
+      "path": "assets/js/client/product.js",
+      "description": "لایت‌باکس شیشه‌ای بزرگ‌نمایی تصاویر محصول با پشتیبانی کیبورد"
+    },
+    {
+      "name": "pdp-mobile-bar",
+      "selector": "[data-ab-pdp-mobile-bar]",
+      "path": "assets/js/client/product.js",
+      "description": "نوار خرید چسبان موبایل هماهنگ با دکمه اصلی و رویداد variant:changed"
     },
     {
       "name": "shipping-estimate",

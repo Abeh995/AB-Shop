@@ -28,6 +28,12 @@
           "description": "دریافت جدیدترین محصولات فعال همراه با موجودی مؤثر برای کاروسل آخرین محصولات"
         },
         {
+          "name": "getRelatedProducts",
+          "params": ["int $productId", "int $categoryId", "int $limit = 6"],
+          "returns": "array<int, array<string, mixed>>",
+          "description": "دریافت محصولات فعال مرتبط از همان دسته‌بندی با اولویت موجودی برای صفحه جزئیات محصول"
+        },
+        {
           "name": "getStorefrontCartWorkspaceData",
           "params": [],
           "returns": "array<string, mixed>",

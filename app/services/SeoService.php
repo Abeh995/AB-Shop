@@ -33,6 +33,15 @@ function seoResolveRedirect(string $requestUri): ?array
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($row) {
+            // Prevent infinite self-redirect loops (including case-insensitive DB collation matches)
+            $normalizedTarget = '/' . trim((string) strtok((string) $row['target_url'], '?'), '/');
+            if ($normalizedTarget === '//') {
+                $normalizedTarget = '/';
+            }
+            if (mb_strtolower($normalizedTarget, 'UTF-8') === mb_strtolower($path, 'UTF-8')) {
+                return null;
+            }
+
             // Update hit metrics asynchronously / best effort
             try {
                 $up = db()->prepare("UPDATE url_redirects SET hits = hits + 1, last_hit_at = NOW() WHERE id = ?");

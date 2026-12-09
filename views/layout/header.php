@@ -227,10 +227,11 @@ if (!empty($jsonLd)) {
                                    data-ab-search-input
                                    role="combobox" aria-autocomplete="list" aria-expanded="false"
                                    aria-controls="desktopSearchSuggestions" aria-haspopup="listbox" autocomplete="off">
+                            <kbd class="search-kbd-hint" aria-hidden="true" title="میانبر جستجو: /">/</kbd>
                             <span class="search-spinner" data-ab-search-spinner aria-hidden="true" hidden></span>
                             <button type="button" class="search-clear-btn" data-ab-search-clear aria-label="پاک کردن متن"<?= $searchQuery === '' ? ' hidden' : '' ?>>✕</button>
-                            <div class="search-suggestions" id="desktopSearchSuggestions" data-ab-search-suggestions role="listbox" aria-label="پیشنهادات جستجو" hidden></div>
                         </div>
+                        <div class="search-suggestions" id="desktopSearchSuggestions" data-ab-search-suggestions role="listbox" aria-label="پیشنهادات جستجو" hidden></div>
                         <button type="submit" class="c-btn c-btn--primary c-btn--sm">جستجو</button>
                     </form>
                     <a href="/search" class="desktop-hub-menu-all">صفحه جستجو و فیلترهای پیشرفته ←</a>
@@ -345,6 +346,7 @@ if (!empty($jsonLd)) {
 </div>
 <?php endif; ?>
 
+<div id="abFlashContainer" data-ab-pjax-flash>
 <?php if ($flash): ?>
     <div class="container">
         <?php site_component('alert', [
@@ -353,5 +355,6 @@ if (!empty($jsonLd)) {
         ]); ?>
     </div>
 <?php endif; ?>
+</div>
 
 <main id="abMain" data-ab-pjax-main>

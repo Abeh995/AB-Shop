@@ -9,10 +9,10 @@ require APP_ROOT . '/views/layout/header.php';
     <?php site_component('breadcrumb', ['items' => $breadcrumbs ?? []]); ?>
 
     <section class="c-section section search-hub-section">
-        <div class="hub-header search-hub-header">
+        <header class="hub-header search-hub-header">
             <h1 class="hub-title"><?= $query !== '' ? 'نتایج جستجو برای «' . e($query) . '»' : 'جستجو و کشف محصولات' ?></h1>
             <p class="hub-subtitle">محصول مورد نظرتان را با نام، رنگ، دسته‌بندی یا برچسب پیدا و فیلتر کنید.</p>
-        </div>
+        </header>
 
         <div data-ab-search-root>
             <?php site_component('search_workspace', [

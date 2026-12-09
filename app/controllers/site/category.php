@@ -73,7 +73,10 @@ $jsonLd = array_filter([
     seoBuildFaqJsonLd($faqItems),
 ]);
 
+$pageStylesheets = ['/assets/css/client-category.css'];
+
 renderView('site/category', compact(
     'pageTitle', 'metaDescription', 'canonicalUrl', 'category', 'slug', 'sort', 'onlyAvailable',
-    'products', 'totalPages', 'page', 'subCategories', 'breadcrumbs', 'faqItems', 'jsonLd'
+    'products', 'total', 'totalPages', 'page', 'subCategories', 'breadcrumbs', 'faqItems', 'jsonLd',
+    'pageStylesheets'
 ));
