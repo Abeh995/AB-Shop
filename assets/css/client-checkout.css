@@ -438,7 +438,7 @@
       left: 12px;
       right: 12px;
       bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-      z-index: 95;
+      z-index: 899;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -479,6 +479,15 @@
 
     .c-checkout-page {
       padding-bottom: 84px;
+    }
+
+    /* Hide mobile bottom dock on /checkout even when reached via PJAX */
+    body:has(.c-checkout-mobile-bar) .dock-container {
+      display: none;
+    }
+
+    body:has(.c-checkout-mobile-bar) .site-footer {
+      padding-bottom: 92px;
     }
   }
 

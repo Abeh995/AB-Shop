@@ -2233,65 +2233,287 @@
   }
 
   /* -------------------------------------------------------------------------
-     PJAX Hub Navigation Progress & Main Transition
+     PJAX Spatial App Navigation, Persistent Chrome & Liquid Drop States
      ------------------------------------------------------------------------- */
+  .dock.is-subroute .liquid-drop,
+  .desktop-dock.is-subroute .liquid-drop {
+    opacity: 0.62;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 14%, transparent),
+                inset 0 1px 2px color-mix(in srgb, var(--color-white) 72%, transparent);
+    border-color: color-mix(in srgb, var(--color-primary) 22%, var(--dock-border));
+  }
+
+  .dock-item.is-pressing svg,
+  .desktop-dock-item.is-pressing svg {
+    transform: scale(0.9);
+  }
+
   .ab-pjax-progress {
     position: fixed;
     top: 0;
     inset-inline: 0;
-    height: 3px;
+    height: 2.5px;
     z-index: calc(var(--z-dock) + 20);
     pointer-events: none;
     opacity: 0;
     transform-origin: right center;
     transform: scaleX(0);
     background: linear-gradient(90deg, var(--color-primary-light, var(--color-primary)), var(--color-primary));
-    transition: opacity 160ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 150ms var(--ease-spatial), transform 260ms var(--ease-spatial);
   }
 
   .ab-pjax-progress.is-active {
     opacity: 1;
-    transform: scaleX(0.72);
+    transform: scaleX(0.76);
   }
 
   .ab-pjax-progress.is-done {
     opacity: 0;
     transform: scaleX(1);
-    transition: transform 140ms ease, opacity 200ms ease 80ms;
+    transition: transform 140ms var(--ease-spatial), opacity 180ms var(--ease-spatial) 60ms;
+  }
+
+  /* Scope view-transition-name to active PJAX transitions so <main> does NOT
+     create a permanent stacking context that traps fixed bars behind .site-footer. */
+  html[data-ab-nav] .site-header {
+    view-transition-name: ab-site-header;
+  }
+
+  @media (max-width: 860px) {
+    html[data-ab-nav] .dock-container {
+      view-transition-name: ab-mobile-dock;
+    }
+  }
+
+  html[data-ab-nav] main[data-ab-pjax-main] {
+    view-transition-name: ab-pjax-main;
   }
 
   main[data-ab-pjax-main] {
-    transition: opacity 140ms ease;
+    transition: opacity 150ms var(--ease-spatial);
   }
 
   main[data-ab-pjax-main].is-pjax-loading {
-    opacity: 0.68;
+    opacity: 0.86;
   }
 
-  main[data-ab-pjax-main].is-pjax-entering {
-    animation: abPjaxEnter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Keep persistent chrome locked above transitioning content */
+  ::view-transition-old(ab-site-header),
+  ::view-transition-new(ab-site-header),
+  ::view-transition-old(ab-mobile-dock),
+  ::view-transition-new(ab-mobile-dock) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-group(ab-site-header) {
+    z-index: 950;
+  }
+
+  ::view-transition-group(ab-mobile-dock) {
+    z-index: 960;
+  }
+
+  ::view-transition-group(ab-pjax-main) {
+    z-index: 10;
   }
 
   ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation-duration: 210ms;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    animation: none;
   }
 
   ::view-transition-group(ab-hero-product) {
-    animation-duration: 260ms;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 900;
+    animation-duration: 280ms;
+    animation-timing-function: var(--ease-spatial);
   }
 
-  @keyframes abPjaxEnter {
-    from {
-      opacity: 0.35;
-      transform: translateY(6px);
+  /* Desktop Spatial App transitions (subtle, crisp, pure translate3d + opacity) */
+  @media (min-width: 861px) {
+    ::view-transition-old(ab-pjax-main),
+    ::view-transition-new(ab-pjax-main) {
+      will-change: transform, opacity;
+      animation-duration: var(--dur-vt-desktop);
+      animation-timing-function: var(--ease-spatial);
+      animation-fill-mode: both;
     }
-    to {
-      opacity: 1;
-      transform: translateY(0);
+
+    html[data-ab-nav="hub-forward"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtOutEndDesktop;
     }
+    html[data-ab-nav="hub-forward"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtInStartDesktop;
+    }
+    html[data-ab-nav="hub-back"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtOutStartDesktop;
+    }
+    html[data-ab-nav="hub-back"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtInEndDesktop;
+    }
+    html[data-ab-nav="drill-in"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtDepthOutDesktop;
+    }
+    html[data-ab-nav="drill-in"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtDepthInDesktop;
+    }
+    html[data-ab-nav="drill-out"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtFadeOut;
+    }
+    html[data-ab-nav="drill-out"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtDepthInDesktop;
+    }
+    html[data-ab-nav="cross"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtFadeOut;
+    }
+    html[data-ab-nav="cross"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtCrossInDesktop;
+    }
+
+    main[data-ab-pjax-main].is-pjax-entering {
+      animation: abVtCrossInDesktop var(--dur-vt-desktop) var(--ease-spatial) both;
+    }
+    html[data-ab-nav="hub-forward"] main[data-ab-pjax-main].is-pjax-entering {
+      animation-name: abVtInStartDesktop;
+    }
+    html[data-ab-nav="hub-back"] main[data-ab-pjax-main].is-pjax-entering {
+      animation-name: abVtInEndDesktop;
+    }
+    html[data-ab-nav="drill-in"] main[data-ab-pjax-main].is-pjax-entering,
+    html[data-ab-nav="drill-out"] main[data-ab-pjax-main].is-pjax-entering {
+      animation-name: abVtDepthInDesktop;
+    }
+  }
+
+  /* Mobile Spatial App transitions (energetic RTL slide, pure translate3d + opacity) */
+  @media (max-width: 860px) {
+    ::view-transition-old(ab-pjax-main),
+    ::view-transition-new(ab-pjax-main) {
+      will-change: transform, opacity;
+      animation-duration: var(--dur-vt-mobile);
+      animation-timing-function: var(--ease-spatial);
+      animation-fill-mode: both;
+    }
+
+    html[data-ab-nav="hub-forward"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtOutEndMobile;
+    }
+    html[data-ab-nav="hub-forward"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtInStartMobile;
+    }
+    html[data-ab-nav="hub-back"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtOutStartMobile;
+    }
+    html[data-ab-nav="hub-back"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtInEndMobile;
+    }
+    html[data-ab-nav="drill-in"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtPushBackMobile;
+    }
+    html[data-ab-nav="drill-in"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtPushInMobile;
+    }
+    html[data-ab-nav="drill-out"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtPopOutMobile;
+    }
+    html[data-ab-nav="drill-out"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtPopInMobile;
+    }
+    html[data-ab-nav="cross"]::view-transition-old(ab-pjax-main) {
+      animation-name: abVtFadeOut;
+    }
+    html[data-ab-nav="cross"]::view-transition-new(ab-pjax-main) {
+      animation-name: abVtCrossInMobile;
+    }
+
+    main[data-ab-pjax-main].is-pjax-entering {
+      animation: abVtCrossInMobile var(--dur-vt-mobile) var(--ease-spatial) both;
+    }
+    html[data-ab-nav="hub-forward"] main[data-ab-pjax-main].is-pjax-entering {
+      animation-name: abVtInStartMobile;
+    }
+    html[data-ab-nav="hub-back"] main[data-ab-pjax-main].is-pjax-entering {
+      animation-name: abVtInEndMobile;
+    }
+    html[data-ab-nav="drill-in"] main[data-ab-pjax-main].is-pjax-entering {
+      animation-name: abVtPushInMobile;
+    }
+    html[data-ab-nav="drill-out"] main[data-ab-pjax-main].is-pjax-entering {
+      animation-name: abVtPopInMobile;
+    }
+  }
+
+  @keyframes abVtFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  /* Desktop keyframes */
+  @keyframes abVtInStartDesktop {
+    from { opacity: 0; transform: translate3d(calc(var(--vt-slide-desktop) * -1), 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes abVtOutEndDesktop {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0; transform: translate3d(var(--vt-slide-desktop), 0, 0); }
+  }
+  @keyframes abVtInEndDesktop {
+    from { opacity: 0; transform: translate3d(var(--vt-slide-desktop), 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes abVtOutStartDesktop {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0; transform: translate3d(calc(var(--vt-slide-desktop) * -1), 0, 0); }
+  }
+  @keyframes abVtDepthInDesktop {
+    from { opacity: 0; transform: translate3d(0, 8px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes abVtDepthOutDesktop {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0; transform: translate3d(0, -6px, 0); }
+  }
+  @keyframes abVtCrossInDesktop {
+    from { opacity: 0; transform: translate3d(0, 6px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  /* Mobile keyframes (RTL-aligned horizontal slides, compositor-only) */
+  @keyframes abVtInStartMobile {
+    from { opacity: 0; transform: translate3d(calc(var(--vt-slide-mobile) * -1), 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes abVtOutEndMobile {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0; transform: translate3d(var(--vt-slide-mobile), 0, 0); }
+  }
+  @keyframes abVtInEndMobile {
+    from { opacity: 0; transform: translate3d(var(--vt-slide-mobile), 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes abVtOutStartMobile {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0; transform: translate3d(calc(var(--vt-slide-mobile) * -1), 0, 0); }
+  }
+  @keyframes abVtPushInMobile {
+    from { opacity: 0; transform: translate3d(calc(var(--vt-slide-mobile) * -1.15), 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes abVtPushBackMobile {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0.72; transform: translate3d(12px, 0, 0); }
+  }
+  @keyframes abVtPopOutMobile {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0; transform: translate3d(calc(var(--vt-slide-mobile) * -1.15), 0, 0); }
+  }
+  @keyframes abVtPopInMobile {
+    from { opacity: 0.72; transform: translate3d(12px, 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes abVtCrossInMobile {
+    from { opacity: 0; transform: translate3d(0, 10px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
   }
 
   /* Keep the scroll-state effect quiet when motion reduction is requested. */
@@ -2335,6 +2557,8 @@
 
     ::view-transition-old(root),
     ::view-transition-new(root),
+    ::view-transition-old(ab-pjax-main),
+    ::view-transition-new(ab-pjax-main),
     ::view-transition-group(ab-hero-product) {
       animation: none;
     }

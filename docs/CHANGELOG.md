@@ -7,6 +7,28 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.47.3 — 2026-12-11
+
+### Spatial App PJAX Transitions, Liquid-Drop Physics & Checkout Bar Fixes
+
+- **Continuous Liquid-Drop Engine (`assets/js/ab-client.js`, `assets/css/client-layout.css`)**:
+  - Replaced `setTimeout`-based elastic snapping with Web Animations API (`drop.animate`) single-flight geometry interpolation, eliminating mid-flight `transitioncancel` and `.is-instant` snaps across both desktop and mobile docks.
+  - Added `.is-subroute` soft droplet state on child/detail routes (e.g., `/product/...`) so the droplet remains anchored to its parent hub with distinct visual feedback.
+  - Restored smooth desktop droplet glide when hovering/focusing the Login (`data-ab-auth-trigger`) item while preventing modal-only triggers from committing active hub state on click.
+  - Fixed desktop `Categories` hover dropdown staying open after PJAX click and cleared stale sibling `aria-expanded` attributes.
+- **Spatial App PJAX Transitions & Smoothness (`assets/js/ab-client.js`, `assets/css/client-layout.css`, `assets/css/client-tokens.css`)**:
+  - Added motion tokens (`--dur-vt-mobile`, `--dur-vt-desktop`, `--ease-spatial`, `--ease-liquid`, `--vt-slide-mobile`, `--vt-slide-desktop`) in `client-tokens.css`.
+  - Implemented distinct RTL-aware Desktop (`210ms`, `12px`) and Mobile (`280ms`, `24px`, push/pop) transition choreography with `html[data-ab-nav]` classification (`hub-forward`, `hub-back`, `drill-in`, `drill-out`, `cross`) and unified fallback animation for cached restores.
+  - Delayed the top hairline progress bar by `120ms` to prevent flashes on fast/cached navigations, and cleared stale touch focus states after PJAX swaps on `(hover: none)` devices.
+  - Deferred outgoing hub DOM detachment (`captureCurrentHub(true)`) into the `startViewTransition` callback to eliminate `main.scrollHeight` collapsing to `0` during fetch/capture, removing full-height `scale()` resampling from View Transition keyframes.
+- **Mobile Checkout Bar & Stacking-Context Fix (`assets/css/client-checkout.css`, `assets/css/client-layout.css`)**:
+  - Added `body:has(.c-checkout-mobile-bar) .dock-container { display: none; }` and bumped `.c-checkout-mobile-bar` to `z-index: 899` so PJAX navigation to `/checkout` hides the bottom dock cleanly.
+  - Scoped `view-transition-name` rules to `html[data-ab-nav]` so `<main>` no longer creates a permanent stacking context that trapped fixed bottom bars underneath `.site-footer`.
+- **Categories Hero Stats Pill RTL/Bidi (`views/site/categories.php`)**:
+  - Moved `.c-num` onto individual numeric spans inside `.hub-stats-pill` and `.category-hub-badge` so Persian RTL text order renders correctly.
+
+---
+
 ## 1.47.2 — 2026-12-10
 
 ### Checkout Legal Consent & Policy Compliance

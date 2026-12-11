@@ -639,7 +639,7 @@
     }
   });
 
-  // Shared helper for elastic liquid-drop positioning in mobile & desktop docks
+  // Shared helper for continuous liquid-drop positioning in mobile & desktop docks
   const createLiquidDropController = function (dockEl, dropSelector, itemSelector) {
     const drop = dockEl.querySelector(dropSelector);
     const items = Array.from(dockEl.querySelectorAll(itemSelector));
@@ -648,8 +648,27 @@
     const prefersReducedMotion = Boolean(
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
+    const canWaapi = typeof drop.animate === 'function';
     let currentIndex = -1;
+    let currentTargetItem = null;
+    let lastLeft = null;
+    let lastWidth = null;
+    let activeAnim = null;
     let resizeTimer = null;
+
+    const cancelActiveAnim = function () {
+      if (activeAnim) {
+        try { activeAnim.cancel(); } catch (err) {}
+        activeAnim = null;
+      }
+    };
+
+    const setGeometry = function (left, width) {
+      drop.style.transform = 'translate3d(' + left + 'px, 0, 0) scale(1, 1)';
+      drop.style.width = width + 'px';
+      lastLeft = left;
+      lastWidth = width;
+    };
 
     const moveTo = function (targetItem, animateElastic) {
       if (!targetItem) return;
@@ -660,28 +679,76 @@
       const offsetLeft = targetRect.left - dockRect.left;
       const targetWidth = targetRect.width;
       const targetIndex = parseInt(targetItem.getAttribute('data-index') || '0', 10);
-      const distance = currentIndex >= 0 ? (targetIndex - currentIndex) : 0;
 
-      if (animateElastic && !prefersReducedMotion && distance !== 0) {
+      // Avoid snapping/restarting an in-flight animation when re-syncing the same target
+      if (
+        currentTargetItem === targetItem &&
+        lastLeft !== null &&
+        lastWidth !== null &&
+        Math.abs(offsetLeft - lastLeft) < 1 &&
+        Math.abs(targetWidth - lastWidth) < 1
+      ) {
+        return;
+      }
+
+      const prevDistance = currentIndex >= 0 ? (targetIndex - currentIndex) : 0;
+      const shouldAnimate = Boolean(animateElastic && !prefersReducedMotion && lastLeft !== null);
+
+      if (shouldAnimate && canWaapi) {
+        // Sample the live visual geometry before canceling so mid-flight retargets stay continuous
+        const dropRect = drop.getBoundingClientRect();
+        const fromLeft = dropRect.width ? (dropRect.left - dockRect.left) : lastLeft;
+        const fromWidth = dropRect.width ? dropRect.width : lastWidth;
+
+        cancelActiveAnim();
         drop.classList.remove('is-instant');
         drop.classList.add('is-ready');
-        const stretchFactor = Math.min(1 + Math.abs(distance) * 0.22, 1.6);
-        const squeezeY = 1 / Math.sqrt(stretchFactor);
-        drop.style.transform = 'translate3d(' + offsetLeft + 'px, 0, 0) scaleX(' + stretchFactor + ') scaleY(' + squeezeY + ')';
-        window.setTimeout(function () {
-          drop.style.transform = 'translate3d(' + offsetLeft + 'px, 0, 0) scale(1, 1)';
-        }, 160);
+
+        const travel = Math.abs(offsetLeft - fromLeft);
+        const midStretch = travel > 4 ? Math.min(1 + Math.abs(prevDistance || 1) * 0.1 + travel * 0.0007, 1.24) : 1;
+        const midSqueezeY = 1 / Math.sqrt(midStretch);
+        const midLeft = fromLeft + (offsetLeft - fromLeft) * 0.56;
+        const midWidth = fromWidth + (targetWidth - fromWidth) * 0.62;
+        const duration = Math.min(440, Math.max(280, 260 + Math.round(travel * 0.35)));
+
+        // Persist end geometry immediately for layout queries / interrupted retargets
+        setGeometry(offsetLeft, targetWidth);
+        currentIndex = targetIndex;
+        currentTargetItem = targetItem;
+
+        try {
+          activeAnim = drop.animate([
+            { transform: 'translate3d(' + fromLeft + 'px, 0, 0) scale(1, 1)', width: fromWidth + 'px', offset: 0 },
+            { transform: 'translate3d(' + midLeft + 'px, 0, 0) scaleX(' + midStretch.toFixed(3) + ') scaleY(' + midSqueezeY.toFixed(3) + ')', width: midWidth + 'px', offset: 0.38 },
+            { transform: 'translate3d(' + offsetLeft + 'px, 0, 0) scale(1, 1)', width: targetWidth + 'px', offset: 1 }
+          ], {
+            duration: duration,
+            easing: 'cubic-bezier(0.32, 1.28, 0.48, 1)',
+            fill: 'none'
+          });
+          activeAnim.onfinish = function () { activeAnim = null; };
+          activeAnim.oncancel = function () { activeAnim = null; };
+        } catch (err) {
+          activeAnim = null;
+        }
+        return;
+      }
+
+      cancelActiveAnim();
+      if (shouldAnimate) {
+        drop.classList.remove('is-instant');
+        drop.classList.add('is-ready');
+        setGeometry(offsetLeft, targetWidth);
       } else {
         drop.classList.add('is-instant');
-        drop.style.transform = 'translate3d(' + offsetLeft + 'px, 0, 0) scale(1, 1)';
-        drop.style.width = targetWidth + 'px';
+        setGeometry(offsetLeft, targetWidth);
         void drop.offsetWidth;
         drop.classList.remove('is-instant');
         drop.classList.add('is-ready');
       }
 
-      drop.style.width = targetWidth + 'px';
       currentIndex = targetIndex;
+      currentTargetItem = targetItem;
     };
 
     const syncActive = function (animateElastic) {
@@ -698,7 +765,11 @@
     }
     window.addEventListener('resize', function () {
       window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(function () { syncActive(false); }, 100);
+      resizeTimer = window.setTimeout(function () {
+        lastLeft = null;
+        lastWidth = null;
+        syncActive(false);
+      }, 100);
     });
 
     return { items: items, moveTo: moveTo, syncActive: syncActive };
@@ -753,6 +824,16 @@
       return false;
     };
 
+    const isNonNavTrigger = function (item) {
+      if (!item) return false;
+      if (item.hasAttribute('data-ab-auth-trigger')) return true;
+      if (item.tagName === 'BUTTON') return true;
+      if (item.hasAttribute('data-ab-desktop-search-link')) return true;
+      const wrapper = item.closest('[data-ab-hub-dropdown]');
+      if (wrapper && wrapper.getAttribute('data-ab-hub-dropdown') === 'hover-pin') return true;
+      return false;
+    };
+
     const resetDragState = function () {
       dragState.pointerId = null;
       dragState.startItem = null;
@@ -791,6 +872,12 @@
       });
       item.addEventListener('pointerdown', function (e) {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        // Keep the active droplet anchored when tapping modal/dropdown-only triggers
+        if (isNonNavTrigger(item)) {
+          item.classList.add('is-pressing');
+          window.setTimeout(function () { item.classList.remove('is-pressing'); }, 180);
+          return;
+        }
         dragState.pointerId = e.pointerId;
         dragState.startItem = item;
         dragState.currentItem = item;
@@ -884,20 +971,35 @@
     const mode = wrapper.getAttribute('data-ab-hub-dropdown') || 'hover';
     if (!trigger) return;
 
+    const clearSiblingExpanded = function () {
+      document.querySelectorAll('[data-ab-hub-dropdown]').forEach(function (other) {
+        if (other === wrapper) return;
+        other.classList.remove('is-open');
+        const otherTrigger = other.querySelector('.desktop-dock-item');
+        if (otherTrigger) otherTrigger.setAttribute('aria-expanded', 'false');
+      });
+    };
+
     const setOpen = function (open) {
       wrapper.classList.remove('is-dismissed');
       if (open) {
-        document.querySelectorAll('[data-ab-hub-dropdown].is-open').forEach(function (other) {
-          if (other !== wrapper) {
-            other.classList.remove('is-open');
-            const otherTrigger = other.querySelector('.desktop-dock-item');
-            if (otherTrigger) otherTrigger.setAttribute('aria-expanded', 'false');
-          }
-        });
+        clearSiblingExpanded();
       }
       wrapper.classList.toggle('is-open', open);
       trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
       ABClient.events.emit('dock:sync');
+    };
+
+    let dismissLockUntil = 0;
+
+    const dismissDropdown = function (blurFocus) {
+      wrapper.classList.remove('is-open');
+      wrapper.classList.add('is-dismissed');
+      dismissLockUntil = Date.now() + 450;
+      trigger.setAttribute('aria-expanded', 'false');
+      if (blurFocus && wrapper.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
     };
 
     if (mode === 'click' || trigger.tagName === 'BUTTON') {
@@ -910,14 +1012,26 @@
         e.preventDefault();
         setOpen(true);
       });
+    } else if (mode === 'hover') {
+      trigger.addEventListener('click', function () {
+        dismissDropdown(true);
+      });
     }
 
+    wrapper.querySelectorAll('.desktop-hub-menu a[href]').forEach(function (menuLink) {
+      menuLink.addEventListener('click', function () {
+        dismissDropdown(true);
+      });
+    });
+
     wrapper.addEventListener('mouseenter', function () {
-      wrapper.classList.remove('is-dismissed');
+      if (Date.now() < dismissLockUntil || wrapper.classList.contains('is-dismissed')) return;
+      clearSiblingExpanded();
       trigger.setAttribute('aria-expanded', 'true');
     });
 
     wrapper.addEventListener('mouseleave', function () {
+      if (Date.now() < dismissLockUntil) return;
       wrapper.classList.remove('is-dismissed');
       if (!wrapper.classList.contains('is-open') && !wrapper.matches(':focus-within')) {
         trigger.setAttribute('aria-expanded', 'false');
@@ -1159,6 +1273,7 @@
     let lastPjaxPath = window.location.pathname;
     let progressEl = null;
     let progressTimer = null;
+    let progressDelayTimer = null;
     let initialized = false;
 
     const getProgressBar = function () {
@@ -1171,28 +1286,39 @@
       return progressEl;
     };
 
+    // Delay progress bar & subtle dim by 120ms so fast/cached navigations never flash
     const startProgress = function () {
       window.clearTimeout(progressTimer);
-      const bar = getProgressBar();
-      bar.classList.remove('is-done');
-      void bar.offsetWidth;
-      bar.classList.add('is-active');
-      const mainEl = document.querySelector('main[data-ab-pjax-main], main');
-      if (mainEl) mainEl.classList.add('is-pjax-loading');
+      window.clearTimeout(progressDelayTimer);
+      progressDelayTimer = window.setTimeout(function () {
+        progressDelayTimer = null;
+        const bar = getProgressBar();
+        bar.classList.remove('is-done');
+        void bar.offsetWidth;
+        bar.classList.add('is-active');
+        const mainEl = document.querySelector('main[data-ab-pjax-main], main');
+        if (mainEl) mainEl.classList.add('is-pjax-loading');
+      }, 120);
     };
 
     const finishProgress = function () {
-      const bar = getProgressBar();
-      bar.classList.remove('is-active');
-      bar.classList.add('is-done');
-      progressTimer = window.setTimeout(function () {
-        bar.classList.remove('is-done');
-      }, 320);
+      if (progressDelayTimer !== null) {
+        window.clearTimeout(progressDelayTimer);
+        progressDelayTimer = null;
+      }
+      const bar = progressEl;
+      if (bar && bar.classList.contains('is-active')) {
+        bar.classList.remove('is-active');
+        bar.classList.add('is-done');
+        progressTimer = window.setTimeout(function () {
+          bar.classList.remove('is-done');
+        }, 280);
+      }
       const mainEl = document.querySelector('main[data-ab-pjax-main], main');
       if (mainEl) mainEl.classList.remove('is-pjax-loading');
     };
 
-    const resolveHubFromPath = function (pathname, includeDesktopMore) {
+    const resolveHubMetaFromPath = function (pathname, includeDesktopMore) {
       const path = pathname || '/';
       let matched = null;
 
@@ -1221,14 +1347,46 @@
       }
 
       let hub = matched;
+      const isSubRoute = matched === null;
       if (hub) {
         try { window.sessionStorage.setItem('ab_active_hub', hub); } catch (err) {}
       } else {
         try { hub = window.sessionStorage.getItem('ab_active_hub') || 'home'; } catch (err) { hub = 'home'; }
       }
 
-      if (!includeDesktopMore && hub === 'more') return 'home';
-      return hub;
+      if (!includeDesktopMore && hub === 'more') return { hub: 'home', isSubRoute: isSubRoute };
+      return { hub: hub, isSubRoute: isSubRoute };
+    };
+
+    const resolveHubFromPath = function (pathname, includeDesktopMore) {
+      return resolveHubMetaFromPath(pathname, includeDesktopMore).hub;
+    };
+
+    const isDetailPath = function (pathname) {
+      const path = pathname || '/';
+      return (
+        path.indexOf('/product/') === 0 ||
+        path.indexOf('/account/order') === 0 ||
+        path.indexOf('/checkout') === 0
+      );
+    };
+
+    const resolveTransitionKind = function (fromPath, toPath, isPopstate) {
+      const fromDetail = isDetailPath(fromPath);
+      const toDetail = isDetailPath(toPath);
+      if (!fromDetail && toDetail) return 'drill-in';
+      if (fromDetail && !toDetail) return 'drill-out';
+
+      const indexMap = { home: 0, categories: 1, cart: 2, search: 3, account: 4, more: 5 };
+      const fromHub = resolveHubMetaFromPath(fromPath, true).hub;
+      const toHub = resolveHubMetaFromPath(toPath, true).hub;
+      if (fromHub !== toHub) {
+        const fromIdx = Object.prototype.hasOwnProperty.call(indexMap, fromHub) ? indexMap[fromHub] : 0;
+        const toIdx = Object.prototype.hasOwnProperty.call(indexMap, toHub) ? indexMap[toHub] : 0;
+        return toIdx > fromIdx ? 'hub-forward' : 'hub-back';
+      }
+      if (isPopstate) return 'drill-out';
+      return 'cross';
     };
 
     const getCurrentCartQty = function () {
@@ -1246,37 +1404,44 @@
     };
 
     const closeDesktopDropdowns = function () {
-      document.querySelectorAll('[data-ab-hub-dropdown].is-open').forEach(function (wrapper) {
+      document.querySelectorAll('[data-ab-hub-dropdown]').forEach(function (wrapper) {
+        const wasOpen = wrapper.classList.contains('is-open');
+        const isHovered = wrapper.matches(':hover');
         wrapper.classList.remove('is-open');
+        if (wasOpen || isHovered) {
+          wrapper.classList.add('is-dismissed');
+        }
         const trigger = wrapper.querySelector('.desktop-dock-item');
         if (trigger) trigger.setAttribute('aria-expanded', 'false');
       });
     };
 
     const applyOptimisticDockState = function (pathname) {
-      const mobileHub = resolveHubFromPath(pathname, false);
-      const desktopHub = resolveHubFromPath(pathname, true);
+      const mobileMeta = resolveHubMetaFromPath(pathname, false);
+      const desktopMeta = resolveHubMetaFromPath(pathname, true);
 
       const mobileDock = document.getElementById('liquidDock');
       if (mobileDock) {
+        mobileDock.classList.toggle('is-subroute', mobileMeta.isSubRoute);
         const indexMap = { home: '0', categories: '1', cart: '2', search: '3', account: '4' };
-        const targetIdx = indexMap[mobileHub] || '0';
+        const targetIdx = indexMap[mobileMeta.hub] || '0';
         mobileDock.querySelectorAll('.dock-item').forEach(function (item) {
           const isMatch = item.getAttribute('data-index') === targetIdx;
           item.classList.toggle('active', isMatch);
-          if (isMatch) item.setAttribute('aria-current', 'page');
+          if (isMatch && !mobileMeta.isSubRoute) item.setAttribute('aria-current', 'page');
           else item.removeAttribute('aria-current');
         });
       }
 
       const desktopDock = document.getElementById('desktopDock');
       if (desktopDock) {
+        desktopDock.classList.toggle('is-subroute', desktopMeta.isSubRoute);
         const indexMap = { home: '0', categories: '1', cart: '2', search: '3', account: '4', more: '5' };
-        const targetIdx = indexMap[desktopHub] || '0';
+        const targetIdx = indexMap[desktopMeta.hub] || '0';
         desktopDock.querySelectorAll('.desktop-dock-item').forEach(function (item) {
           const isMatch = item.getAttribute('data-index') === targetIdx;
           item.classList.toggle('active', isMatch);
-          if (isMatch) item.setAttribute('aria-current', 'page');
+          if (isMatch && !desktopMeta.isSubRoute) item.setAttribute('aria-current', 'page');
           else item.removeAttribute('aria-current');
         });
       }
@@ -1284,19 +1449,23 @@
       ABClient.events.emit('dock:sync');
     };
 
-    const syncDockFromDocument = function (nextDoc) {
-      const syncNav = function (selector, itemSelector) {
+    const syncDockFromDocument = function (nextDoc, targetPathname) {
+      const mobileMeta = resolveHubMetaFromPath(targetPathname || window.location.pathname, false);
+      const desktopMeta = resolveHubMetaFromPath(targetPathname || window.location.pathname, true);
+
+      const syncNav = function (selector, itemSelector, isSubRoute) {
         const currentNav = document.querySelector(selector);
         const nextNav = nextDoc.querySelector(selector);
         if (!currentNav || !nextNav) return;
 
+        currentNav.classList.toggle('is-subroute', isSubRoute);
         const currentItems = currentNav.querySelectorAll(itemSelector);
         const nextItems = nextNav.querySelectorAll(itemSelector);
         currentItems.forEach(function (curItem, idx) {
           const nxtItem = nextItems[idx];
           if (!nxtItem) return;
           curItem.classList.toggle('active', nxtItem.classList.contains('active'));
-          if (nxtItem.hasAttribute('aria-current')) {
+          if (nxtItem.hasAttribute('aria-current') && !isSubRoute) {
             curItem.setAttribute('aria-current', nxtItem.getAttribute('aria-current'));
           } else {
             curItem.removeAttribute('aria-current');
@@ -1311,8 +1480,8 @@
         });
       };
 
-      syncNav('#liquidDock', '.dock-item');
-      syncNav('#desktopDock', '.desktop-dock-item');
+      syncNav('#liquidDock', '.dock-item', mobileMeta.isSubRoute);
+      syncNav('#desktopDock', '.desktop-dock-item', desktopMeta.isSubRoute);
 
       const nextBadge = nextDoc.getElementById('dockCartBadge') || nextDoc.getElementById('desktopCartBadge');
       if (nextBadge) {
@@ -1553,10 +1722,38 @@
       return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     };
 
-    const runWithViewTransition = function (updateDomFn, sourceCardImg) {
+    const triggerFallbackEnter = function (curMain, navKind) {
+      if (!curMain || prefersReducedMotion()) return;
+      curMain.classList.remove('is-pjax-loading', 'is-pjax-entering');
+      if (navKind) {
+        document.documentElement.dataset.abNav = navKind;
+      }
+      void curMain.offsetWidth;
+      curMain.classList.add('is-pjax-entering');
+      window.setTimeout(function () {
+        curMain.classList.remove('is-pjax-entering');
+        if (document.documentElement.dataset.abNav === navKind) {
+          delete document.documentElement.dataset.abNav;
+        }
+      }, 310);
+    };
+
+    const clearTouchActiveFocus = function (curMain) {
+      if (!window.matchMedia || !window.matchMedia('(hover: none)').matches) return;
+      const active = document.activeElement;
+      if (active && curMain && curMain.contains(active) && typeof active.blur === 'function') {
+        active.blur();
+      }
+    };
+
+    const runWithViewTransition = function (updateDomFn, sourceCardImg, navKind) {
       if (typeof document.startViewTransition !== 'function' || prefersReducedMotion()) {
         updateDomFn(false);
         return Promise.resolve();
+      }
+
+      if (navKind) {
+        document.documentElement.dataset.abNav = navKind;
       }
 
       const hasSourceImg = Boolean(sourceCardImg && document.body.contains(sourceCardImg));
@@ -1580,6 +1777,9 @@
         });
       } catch (err) {
         if (hasSourceImg) sourceCardImg.style.viewTransitionName = '';
+        if (navKind && document.documentElement.dataset.abNav === navKind) {
+          delete document.documentElement.dataset.abNav;
+        }
         updateDomFn(false);
         return Promise.resolve();
       }
@@ -1588,15 +1788,20 @@
         vt.finished.finally(function () {
           const hero = document.getElementById('mainProductImage');
           if (hero) hero.style.viewTransitionName = '';
+          if (navKind && document.documentElement.dataset.abNav === navKind) {
+            delete document.documentElement.dataset.abNav;
+          }
         });
       }
 
       return vt && vt.updateCallbackDone ? vt.updateCallbackDone : Promise.resolve();
     };
 
-    const captureCurrentHub = function () {
+    // Snapshot metadata safely before fetch/VT; only detach live nodes inside the swap callback
+    // so main.scrollHeight never collapses to 0 before View Transition captures the old frame.
+    const captureCurrentHub = function (detachNodes) {
       const curMain = document.querySelector('main[data-ab-pjax-main], main');
-      if (!curMain) return;
+      if (!curMain) return null;
 
       const hubKey = resolveHubFromPath(window.location.pathname, true);
       const scrollY = window.scrollY || 0;
@@ -1605,15 +1810,18 @@
       });
 
       const rawHtml = initialRawHtmlMap.get(curMain) || curMain.innerHTML.trim();
-      const fragment = document.createDocumentFragment();
-      while (curMain.firstChild) {
-        fragment.appendChild(curMain.firstChild);
-      }
-
       const canonEl = document.querySelector('link[rel="canonical"]');
       const existing = hubCache.get(hubKey);
 
-      hubCache.set(hubKey, {
+      let fragment = existing ? existing.fragment : null;
+      if (detachNodes) {
+        fragment = document.createDocumentFragment();
+        while (curMain.firstChild) {
+          fragment.appendChild(curMain.firstChild);
+        }
+      }
+
+      const entry = {
         hubKey: hubKey,
         lastUrl: window.location.href,
         fragment: fragment,
@@ -1626,7 +1834,9 @@
         cachedAt: existing ? existing.cachedAt : Date.now(),
         dirty: existing ? existing.dirty : false,
         rawMainHtml: rawHtml
-      });
+      };
+      hubCache.set(hubKey, entry);
+      return entry;
     };
 
     const restoreScrollState = function (curMain, scrollY, carouselScrolls) {
@@ -1751,12 +1961,23 @@
         );
       }
 
-      runWithViewTransition(function () {
-        while (curMain.firstChild) {
-          curMain.removeChild(curMain.firstChild);
+      const navKind = resolveTransitionKind(lastPjaxPath, targetParsed.pathname, options.isPopstate);
+      const fromHubKey = resolveHubFromPath(window.location.pathname, true);
+
+      runWithViewTransition(function (usedViewTransition) {
+        // Detach outgoing hub nodes inside the VT callback so the old snapshot stays full-height
+        if (entry.hubKey !== fromHubKey) {
+          captureCurrentHub(true);
+        } else {
+          while (curMain.firstChild) {
+            curMain.removeChild(curMain.firstChild);
+          }
         }
         curMain.appendChild(entry.fragment);
         initialRawHtmlMap.set(curMain, entry.rawMainHtml);
+        if (!usedViewTransition) {
+          triggerFallbackEnter(curMain, navKind);
+        }
 
         const curFlash = document.getElementById('abFlashContainer');
         if (curFlash) curFlash.innerHTML = '';
@@ -1772,7 +1993,8 @@
           ? options.restoreScrollY
           : entry.scrollY;
         restoreScrollState(curMain, targetScrollY, entry.carouselScrolls);
-      }, options.sourceCardImg || null);
+        clearTouchActiveFocus(curMain);
+      }, options.sourceCardImg || null, navKind);
 
       ABClient.events.emit('pjax:complete', {
         url: targetParsed.href,
@@ -1824,22 +2046,24 @@
         }
 
         const rawMainHtml = nextMain.innerHTML.trim();
+        const navKind = resolveTransitionKind(lastPjaxPath, finalParsed.pathname, options.isPopstate);
+        const fromHubKey = resolveHubFromPath(window.location.pathname, true);
 
         return runWithViewTransition(function (usedViewTransition) {
+          if (finalHubKey !== fromHubKey) {
+            captureCurrentHub(true);
+          }
           curMain.innerHTML = rawMainHtml;
           initialRawHtmlMap.set(curMain, rawMainHtml);
-          curMain.classList.remove('is-pjax-loading', 'is-pjax-entering');
           if (!usedViewTransition) {
-            void curMain.offsetWidth;
-            curMain.classList.add('is-pjax-entering');
-            window.setTimeout(function () {
-              curMain.classList.remove('is-pjax-entering');
-            }, 240);
+            triggerFallbackEnter(curMain, navKind);
+          } else {
+            curMain.classList.remove('is-pjax-loading', 'is-pjax-entering');
           }
 
           syncHeadMeta(nextDoc);
           syncShellFromDocument(nextDoc);
-          syncDockFromDocument(nextDoc);
+          syncDockFromDocument(nextDoc, finalParsed.pathname);
           lastPjaxPath = finalParsed.pathname;
 
           if (options.isPopstate && typeof options.restoreScrollY === 'number') {
@@ -1851,7 +2075,8 @@
           } else {
             window.scrollTo(0, 0);
           }
-        }, options.sourceCardImg || null).then(function () {
+          clearTouchActiveFocus(curMain);
+        }, options.sourceCardImg || null, navKind).then(function () {
           const existing = hubCache.get(finalHubKey);
           if (existing) {
             existing.dirty = false;
@@ -1893,7 +2118,7 @@
       const currentHubKey = resolveHubFromPath(window.location.pathname, true);
 
       if (targetHubKey !== currentHubKey) {
-        captureCurrentHub();
+        captureCurrentHub(false);
       }
 
       const cachedEntry = hubCache.get(targetHubKey);
@@ -2013,7 +2238,12 @@
       if (initialized) return;
       initialized = true;
 
-      resolveHubFromPath(window.location.pathname, true);
+      const initialMobileMeta = resolveHubMetaFromPath(window.location.pathname, false);
+      const initialDesktopMeta = resolveHubMetaFromPath(window.location.pathname, true);
+      const initMobileDock = document.getElementById('liquidDock');
+      if (initMobileDock) initMobileDock.classList.toggle('is-subroute', initialMobileMeta.isSubRoute);
+      const initDesktopDock = document.getElementById('desktopDock');
+      if (initDesktopDock) initDesktopDock.classList.toggle('is-subroute', initialDesktopMeta.isSubRoute);
 
       const curMain = document.querySelector('main[data-ab-pjax-main], main');
       if (curMain) {

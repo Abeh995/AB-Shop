@@ -12,10 +12,10 @@ require APP_ROOT . '/views/layout/header.php';
             <p class="hub-subtitle">برای مشاهده محصولات، دسته‌بندی مورد نظر خود را انتخاب کنید.</p>
         </div>
         <?php if (!empty($categories)): ?>
-            <div class="hub-stats-pill c-num">
-                <span><?= toPersianDigits((string) count($categories)) ?> دسته‌بندی</span>
+            <div class="hub-stats-pill">
+                <span><span class="c-num"><?= toPersianDigits((string) count($categories)) ?></span> دسته‌بندی</span>
                 <span aria-hidden="true">·</span>
-                <span><?= toPersianDigits((string) ($totalProducts ?? 0)) ?> محصول فعال</span>
+                <span><span class="c-num"><?= toPersianDigits((string) ($totalProducts ?? 0)) ?></span> محصول فعال</span>
             </div>
         <?php endif; ?>
     </div>
@@ -53,7 +53,7 @@ require APP_ROOT . '/views/layout/header.php';
                         <div class="category-hub-title-row">
                             <h2><?= e($cat['name']) ?></h2>
                             <?php if ($productCount > 0): ?>
-                                <span class="category-hub-badge c-num"><?= toPersianDigits((string) $productCount) ?> محصول</span>
+                                <span class="category-hub-badge"><span class="c-num"><?= toPersianDigits((string) $productCount) ?></span> محصول</span>
                             <?php else: ?>
                                 <span class="category-hub-badge category-hub-badge--empty">در حال تکمیل</span>
                             <?php endif; ?>
