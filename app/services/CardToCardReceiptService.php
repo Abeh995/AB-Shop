@@ -21,8 +21,9 @@ class CardToCardReceiptService
      */
     public static function upload(array $file): array
     {
-        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            return ['ok' => false, 'error' => 'بارگذاری تصویر رسید انجام نشد.'];
+        $errCode = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($errCode !== UPLOAD_ERR_OK) {
+            return ['ok' => false, 'error' => self::uploadErrorMessage($errCode)];
         }
         if (($file['size'] ?? 0) < 1 || $file['size'] > self::MAX_SIZE) {
             return ['ok' => false, 'error' => 'حجم فایل انتخاب‌شده بیش از سقف مجاز (۳۰ مگابایت) است.'];
@@ -43,17 +44,19 @@ class CardToCardReceiptService
         }
 
         self::ensureDirectories();
-        self::discardPending();
 
         $token = bin2hex(random_bytes(24));
         $tmpFilename = $token . '.webp';
         $destination = CARD_TO_CARD_TMP_DIR . $tmpFilename;
 
         // Auto-compress to WebP (max 1200px, < 300KB) and scrub metadata
+        // Discard any previous pending receipt only AFTER the new file succeeds
         $optimized = self::optimizeToWebp($file['tmp_name'], $destination, 1200, 307200);
         if (!$optimized || !file_exists($destination)) {
             return ['ok' => false, 'error' => 'پردازش و فشرده‌سازی تصویر رسید با خطا مواجه شد.'];
         }
+
+        self::discardPending();
 
         $_SESSION['card_to_card_receipt'] = [
             'token' => $token,
@@ -126,8 +129,9 @@ class CardToCardReceiptService
      */
     public static function saveDirectForOrder(int $orderId, string $orderCode, array $file): array
     {
-        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            return ['ok' => false, 'error' => 'بارگذاری تصویر رسید انجام نشد.'];
+        $errCode = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($errCode !== UPLOAD_ERR_OK) {
+            return ['ok' => false, 'error' => self::uploadErrorMessage($errCode)];
         }
         if (($file['size'] ?? 0) < 1 || $file['size'] > self::MAX_SIZE) {
             return ['ok' => false, 'error' => 'حجم فایل انتخاب‌شده بیش از سقف مجاز (۳۰ مگابایت) است.'];
@@ -301,24 +305,24 @@ class CardToCardReceiptService
         imagecopyresampled($dstIm, $srcIm, 0, 0, 0, 0, $targetW, $targetH, $origW, $origH);
         imagedestroy($srcIm);
 
-        // Encode to WebP (quality 78)
+        // Encode to WebP (quality 78) and verify imagewebp() return value
         $quality = 78;
         $tmpOut = $destinationPath . '.tmp';
-        @imagewebp($dstIm, $tmpOut, $quality);
+        $encoded = @imagewebp($dstIm, $tmpOut, $quality);
 
         // If still > 300KB, iteratively lower quality
-        if (file_exists($tmpOut) && filesize($tmpOut) > $targetMaxBytes) {
+        if ($encoded && file_exists($tmpOut) && filesize($tmpOut) > $targetMaxBytes) {
             @unlink($tmpOut);
-            @imagewebp($dstIm, $tmpOut, 65);
+            $encoded = @imagewebp($dstIm, $tmpOut, 65);
         }
-        if (file_exists($tmpOut) && filesize($tmpOut) > $targetMaxBytes) {
+        if ($encoded && file_exists($tmpOut) && filesize($tmpOut) > $targetMaxBytes) {
             @unlink($tmpOut);
-            @imagewebp($dstIm, $tmpOut, 52);
+            $encoded = @imagewebp($dstIm, $tmpOut, 52);
         }
 
         imagedestroy($dstIm);
 
-        if (!file_exists($tmpOut) || filesize($tmpOut) === 0) {
+        if (!$encoded || !file_exists($tmpOut) || filesize($tmpOut) === 0) {
             @unlink($tmpOut);
             return false;
         }
@@ -334,6 +338,16 @@ class CardToCardReceiptService
         }
 
         return true;
+    }
+
+    private static function uploadErrorMessage(int $errorCode): string
+    {
+        return match ($errorCode) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'حجم تصویر رسید بیش از سقف مجاز سرور است. لطفاً تصویر کم‌حجم‌تری انتخاب کنید.',
+            UPLOAD_ERR_PARTIAL => 'بارگذاری تصویر رسید به‌طور کامل انجام نشد. لطفاً دوباره تلاش کنید.',
+            UPLOAD_ERR_NO_FILE => 'هیچ تصویری برای رسید انتخاب نشده است.',
+            default => 'بارگذاری تصویر رسید انجام نشد.',
+        };
     }
 
     private static function pendingPath(string $filename): string

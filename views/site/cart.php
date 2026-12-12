@@ -12,7 +12,9 @@ $cartItemsCount = is_array($cart['items'] ?? null) ? count($cart['items']) : 0;
         <div class="c-cart-header__title-wrap">
             <h1 class="c-cart-header__title">سبد خرید</h1>
             <?php if ($cartItemsCount > 0): ?>
-                <span class="c-cart-count-pill"><?= toPersianDigits((string) $cartItemsCount) ?> کالا</span>
+                <span class="c-cart-count-pill" data-ab-cart-count-pill><?= toPersianDigits((string) $cartItemsCount) ?> کالا</span>
+            <?php else: ?>
+                <span class="c-cart-count-pill" data-ab-cart-count-pill hidden></span>
             <?php endif; ?>
         </div>
         <a href="/" class="c-cart-header__back">

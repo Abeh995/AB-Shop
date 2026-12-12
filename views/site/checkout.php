@@ -136,13 +136,13 @@ $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
                     <div class="payment-method-options">
                         <?php if ($zarinpalEnabled): ?>
                         <label class="payment-method-option">
-                            <input type="radio" name="payment_method" value="zarinpal" <?= (!$cardToCardConfigured) ? 'checked' : '' ?>>
+                            <input type="radio" name="payment_method" value="zarinpal" checked>
                             <span class="payment-method-copy"><strong>زرین‌پال</strong><small>پرداخت آنلاین امن با کلیه کارت‌های عضو شتاب</small></span>
                         </label>
                         <?php endif; ?>
                         <?php if ($cardToCardConfigured): ?>
                         <label class="payment-method-option">
-                            <input type="radio" name="payment_method" value="card_to_card" <?= (!$zarinpalEnabled) ? 'checked' : '' ?>>
+                            <input type="radio" name="payment_method" value="card_to_card" <?= !$zarinpalEnabled ? 'checked' : '' ?>>
                             <span class="payment-method-copy"><strong>کارت به کارت</strong><small>واریز به شماره کارت فروشگاه و ارسال تصویر فیش</small></span>
                         </label>
                         <?php endif; ?>

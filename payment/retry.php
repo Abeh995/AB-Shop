@@ -7,16 +7,14 @@
 
 require_once __DIR__ . '/../app/bootstrap.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    verifyCsrf();
-    $code = $_POST['code'] ?? '';
-} else {
-    $code = $_GET['code'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect('/');
 }
 
-$stmt = db()->prepare("SELECT * FROM orders WHERE order_code = ? LIMIT 1");
-$stmt->execute([$code]);
-$order = $stmt->fetch();
+verifyCsrf();
+$code = $_POST['code'] ?? '';
+
+$order = OrderService::findByCodeForCurrentViewer(is_string($code) ? $code : '');
 
 if (!$order) {
     redirect('/');
@@ -34,15 +32,18 @@ if ($order['payment_status'] === 'paid') {
     redirect('/order/success/' . $order['order_code']);
 }
 
-if ($order['status'] === 'cancelled') {
-    redirect('/order/failed/' . $order['order_code'] . '?err=' . urlencode('این سفارش لغو شده و امکان پرداخت آن وجود ندارد.'));
+if (in_array($order['status'], ['cancelled', 'processing', 'shipped', 'delivered'], true)) {
+    $msg = $order['status'] === 'cancelled'
+        ? 'این سفارش لغو شده و امکان پرداخت آن وجود ندارد.'
+        : 'این سفارش در وضعیت فعلی امکان پرداخت مجدد ندارد.';
+    redirect('/order/failed/' . $order['order_code'] . '?err=' . urlencode($msg));
 }
 
 $callbackUrl = rtrim(SITE_URL, '/') . '/payment/zarinpal_callback.php';
 $payResult = ZarinpalService::request((int) $order['total'], 'پرداخت سفارش ' . $order['order_code'], $callbackUrl, $order['phone'], $order['email']);
 
 if ($payResult['ok']) {
-    db()->prepare("UPDATE orders SET payment_authority = ? WHERE id = ?")->execute([$payResult['authority'], $order['id']]);
+    OrderService::setPaymentAuthority((int) $order['id'], (string) $payResult['authority']);
     redirect($payResult['pay_url']);
 }
 

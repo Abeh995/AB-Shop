@@ -19,6 +19,12 @@
     var selectedOrders = new Set();
     var currentOpenOrderId = null;
 
+    function esc(str) {
+        return (window.AB && window.AB.fmt && typeof window.AB.fmt.esc === 'function')
+            ? window.AB.fmt.esc(str)
+            : String(str == null ? '' : str);
+    }
+
     function formatPrice(amount) {
         if (window.AB && window.AB.fmt && typeof window.AB.fmt.price === 'function') {
             return window.AB.fmt.price(amount);
@@ -81,6 +87,11 @@
                 if (rAmt) rAmt.textContent = formatPrice(o.total);
                 var rDate = document.getElementById('dReceiptDate');
                 if (rDate) rDate.textContent = 'ارسال شده: ' + (o.receipt_time || o.created_at_persian || o.created_at);
+                var c2cActions = document.getElementById('dC2cActions');
+                if (c2cActions) {
+                    var canReview = (o.payment_method === 'card_to_card' && o.payment_status !== 'paid' && o.status !== 'cancelled');
+                    c2cActions.style.display = canReview ? 'flex' : 'none';
+                }
             } else {
                 c2cSection.style.display = 'none';
             }
@@ -118,20 +129,28 @@
             var itemsHtml = '';
             (o.items || []).forEach(function (it) {
                 itemsHtml += '<tr>' +
-                    '<td><div style="font-weight:700;">' + it.name + (it.is_gift ? ' <span class="item-gift-badge">🎁 هدیه</span>' : '') + '</div>' +
-                    '<div style="font-size:0.68rem; color:var(--text-muted);">' + (it.variant || '') + '</div></td>' +
-                    '<td style="text-align:center; font-weight:700;">×' + it.qty + '</td>' +
-                    '<td style="text-align:left;">' + formatPrice(it.price) + '</td>' +
-                    '<td style="text-align:left; font-weight:700;">' + formatPrice(it.total) + '</td>' +
+                    '<td><div style="font-weight:700;">' + esc(it.name) + (it.is_gift ? ' <span class="item-gift-badge">🎁 هدیه</span>' : '') + '</div>' +
+                    '<div style="font-size:0.68rem; color:var(--text-muted);">' + esc(it.variant || '') + '</div></td>' +
+                    '<td style="text-align:center; font-weight:700;">×' + esc(it.qty) + '</td>' +
+                    '<td style="text-align:left;">' + esc(formatPrice(it.price)) + '</td>' +
+                    '<td style="text-align:left; font-weight:700;">' + esc(formatPrice(it.total)) + '</td>' +
                     '</tr>';
             });
             (o.gifts || []).forEach(function (g) {
-                itemsHtml += '<tr style="background:#F0FDF4;">' +
-                    '<td><div style="font-weight:700; color:#047857;">🎁 ' + g.name + ' <span class="item-gift-badge">اشانتیون</span></div>' +
-                    '<div style="font-size:0.68rem; color:#059669;">هدیه وفاداری / مناسبتی</div></td>' +
-                    '<td style="text-align:center; font-weight:700; color:#047857;">×' + g.qty + '</td>' +
-                    '<td style="text-align:left; color:#059669;">رایگان</td>' +
-                    '<td style="text-align:left; font-weight:700; color:#047857;">۰ تومان</td>' +
+                var isPostOrder = (g.role === 'post_order');
+                var rowBg = isPostOrder ? '#EFF6FF' : '#F0FDF4';
+                var colorMain = isPostOrder ? '#1D4ED8' : '#047857';
+                var colorSub = isPostOrder ? '#2563EB' : '#059669';
+                var badgeText = isPostOrder ? 'افزودنی بعد از سبد' : 'اشانتیون';
+                var subText = isPostOrder ? 'خرید تکمیلی بعد از ثبت سفارش' : 'هدیه وفاداری / مناسبتی';
+                var unitText = isPostOrder ? formatPrice(g.unit_price || 0) : 'رایگان';
+                var totalText = isPostOrder ? formatPrice(g.total || 0) : '۰ تومان';
+                itemsHtml += '<tr style="background:' + rowBg + ';">' +
+                    '<td><div style="font-weight:700; color:' + colorMain + ';">' + (isPostOrder ? '➕ ' : '🎁 ') + esc(g.name) + ' <span class="item-gift-badge">' + badgeText + '</span></div>' +
+                    '<div style="font-size:0.68rem; color:' + colorSub + ';">' + subText + '</div></td>' +
+                    '<td style="text-align:center; font-weight:700; color:' + colorMain + ';">×' + esc(g.qty) + '</td>' +
+                    '<td style="text-align:left; color:' + colorSub + ';">' + esc(unitText) + '</td>' +
+                    '<td style="text-align:left; font-weight:700; color:' + colorMain + ';">' + esc(totalText) + '</td>' +
                     '</tr>';
             });
             tbody.innerHTML = itemsHtml;
@@ -171,7 +190,7 @@
         var dProfit = document.getElementById('dGrossProfit');
         if (dProfit) dProfit.textContent = formatPrice(o.gross_profit || 0);
         var dCost = document.getElementById('dCostPrice');
-        if (dCost) dCost.textContent = formatPrice(o.cost_price || 0) + ' ت';
+        if (dCost) dCost.textContent = formatPrice(o.cost_price || 0);
         var margin = o.total > 0 ? Math.round(((o.gross_profit || 0) / o.total) * 100) : 0;
         var dMargin = document.getElementById('dMarginPct');
         if (dMargin) dMargin.textContent = margin + '٪';
@@ -199,10 +218,19 @@
             if (el) el.className = 'step-item';
         });
 
+        // Do not highlight payment as current on terminal cancelled or failed states
+        if (status === 'cancelled' || paymentStatus === 'failed') {
+            if (paymentStatus === 'paid') sPay.classList.add('completed');
+            return;
+        }
+
         if (paymentStatus === 'paid') sPay.classList.add('completed');
         else sPay.classList.add('current');
 
-        if (status === 'processing') {
+        if (status === 'confirmed') {
+            sPay.classList.add('completed');
+            if (sPack) sPack.classList.add('current');
+        } else if (status === 'processing') {
             sPay.classList.add('completed');
             if (sPack) sPack.classList.add('current');
         } else if (status === 'shipped') {
@@ -239,7 +267,10 @@
     window.openReceiptModal = function () {
         if (!currentOpenOrderId) return;
         var o = window.LIVE_ORDERS[currentOpenOrderId];
-        if (!o || !o.receipt_img) return;
+        if (!o || !o.receipt_img) {
+            notify('تصویر فیشی برای این سفارش ثبت نشده است.', 'warning');
+            return;
+        }
         var rImg = document.getElementById('receiptModalImg');
         if (rImg) rImg.src = o.receipt_img;
         var rMod = document.getElementById('receiptModal');

@@ -2325,6 +2325,17 @@ body.admin-page-orders {
     line-height: 1.5;
 }
 
+.od-gift-actions-col {
+    text-align: center;
+    white-space: nowrap;
+}
+.od-inline-form {
+    display: inline;
+}
+.od-muted-dash {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}
 .od-reject-field {
     margin-bottom: 12px;
 }

@@ -17,7 +17,7 @@ class CouponService
      * @param array $cartItems
      * @return array ['ok' => bool, 'coupon' => array|null, 'discount' => int, 'message' => string]
      */
-    public static function validate(string $code, float $subtotal, ?string $phone = null, ?int $shippingCost = null, array $cartItems = []): array
+    public static function validate(string $code, float $subtotal, ?string $phone = null, ?int $shippingCost = null, array $cartItems = [], ?int $customerId = null): array
     {
         $code = strtoupper(trim($code));
         if ($code === '') {
@@ -51,12 +51,23 @@ class CouponService
             ];
         }
 
-        // Check per-customer usage limit if phone is known
+        // Check per-customer usage limit by customer_id and/or phone (prevents phone-swap bypass)
         $cleanPhone = $phone ? trim($phone) : null;
+        $cleanCustomerId = ($customerId !== null && $customerId > 0)
+            ? $customerId
+            : (function_exists('isCustomerLoggedIn') && isCustomerLoggedIn() ? (int) ($_SESSION['customer_id'] ?? 0) : null);
         $maxPerCustomer = !empty($coupon['max_uses_per_customer']) ? (int)$coupon['max_uses_per_customer'] : 0;
-        if ($cleanPhone && $maxPerCustomer > 0) {
-            $userCheck = db()->prepare("SELECT COUNT(*) FROM orders WHERE coupon_id = ? AND phone = ? AND status != 'cancelled'");
-            $userCheck->execute([$coupon['id'], $cleanPhone]);
+        if ($maxPerCustomer > 0 && ($cleanPhone || $cleanCustomerId)) {
+            if ($cleanCustomerId && $cleanPhone) {
+                $userCheck = db()->prepare("SELECT COUNT(*) FROM orders WHERE coupon_id = ? AND (customer_id = ? OR phone = ?) AND status != 'cancelled'");
+                $userCheck->execute([$coupon['id'], $cleanCustomerId, $cleanPhone]);
+            } elseif ($cleanCustomerId) {
+                $userCheck = db()->prepare("SELECT COUNT(*) FROM orders WHERE coupon_id = ? AND customer_id = ? AND status != 'cancelled'");
+                $userCheck->execute([$coupon['id'], $cleanCustomerId]);
+            } else {
+                $userCheck = db()->prepare("SELECT COUNT(*) FROM orders WHERE coupon_id = ? AND phone = ? AND status != 'cancelled'");
+                $userCheck->execute([$coupon['id'], $cleanPhone]);
+            }
             $timesUsed = (int) $userCheck->fetchColumn();
             if ($timesUsed >= $maxPerCustomer) {
                 return [
@@ -68,15 +79,20 @@ class CouponService
             }
         }
 
-        // Check category restriction if category_id is set
-        if (!empty($coupon['category_id']) && !empty($cartItems)) {
+        // Check category restriction if category_id is set (never bypass when $cartItems is empty)
+        $eligibleSubtotal = $subtotal;
+        if (!empty($coupon['category_id'])) {
             $targetCatId = (int)$coupon['category_id'];
+            $matchingSubtotal = 0.0;
             $hasMatchingCategory = false;
             foreach ($cartItems as $item) {
                 $itemCatId = (int)($item['product']['category_id'] ?? 0);
                 if ($itemCatId === $targetCatId) {
                     $hasMatchingCategory = true;
-                    break;
+                    $lineTotal = isset($item['line_total'])
+                        ? (float) $item['line_total']
+                        : ((float) ($item['unit_price'] ?? 0) * (int) ($item['qty'] ?? 1));
+                    $matchingSubtotal += $lineTotal;
                 }
             }
             if (!$hasMatchingCategory) {
@@ -87,9 +103,10 @@ class CouponService
                     'message' => 'این کد تخفیف ویژه دسته‌بندی خاصی است که در سبد خرید شما وجود ندارد.'
                 ];
             }
+            $eligibleSubtotal = $matchingSubtotal;
         }
 
-        $discount = self::calculateDiscount($coupon, $subtotal, $shippingCost);
+        $discount = self::calculateDiscount($coupon, $eligibleSubtotal, $shippingCost);
 
         $msg = $coupon['type'] === 'free_shipping'
             ? 'کد تخفیف ارسال رایگان با موفقیت اعمال شد.'
@@ -124,11 +141,14 @@ class CouponService
     }
 
     /**
-     * Increment a coupon's usage counter (call this after an order is finalized).
+     * Atomically increment a coupon's usage counter respecting max_uses.
+     * Returns true if incremented, false if capacity was already exhausted.
      */
-    public static function markUsed(int $couponId): void
+    public static function markUsed(int $couponId): bool
     {
-        db()->prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?")->execute([$couponId]);
+        $stmt = db()->prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ? AND (max_uses IS NULL OR used_count < max_uses)");
+        $stmt->execute([$couponId]);
+        return $stmt->rowCount() > 0;
     }
 
     /**

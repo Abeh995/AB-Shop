@@ -9,15 +9,16 @@ require APP_ROOT . '/views/admin/layout/header.php';
 // Prepare lightweight JSON map for instant client-side dossier drawer & modal interactions
 $ordersJsonMap = [];
 foreach ($ordersData['orders'] as $ord) {
+    $receiptVer = urlencode((string) ($ord['card_to_card_receipt'] ?? $ord['card_to_card_submitted_at'] ?? '1'));
     $receiptUrl = !empty($ord['card_to_card_receipt'])
-        ? 'order_receipt.php?id=' . (int)$ord['id']
+        ? 'order_receipt.php?id=' . (int)$ord['id'] . '&v=' . $receiptVer
         : '';
 
     $cogs = 0;
     foreach ($ord['items'] ?? [] as $it) {
         $cogs += ((int)($it['unit_cost_price'] ?? $it['unit_price'])) * (int)$it['quantity'];
     }
-    $grossProfit = max(0, (int)$ord['total'] - $cogs - (int)$ord['shipping_cost']);
+    $grossProfit = (int)$ord['total'] - $cogs - (int)$ord['shipping_cost'];
 
     $ordersJsonMap[(int)$ord['id']] = [
         'id'                  => (int)$ord['id'],
@@ -57,11 +58,15 @@ foreach ($ordersData['orders'] as $ord) {
         }, $ord['items'] ?? []),
         'has_gift'            => !empty($ord['gifts']),
         'gifts'               => array_map(function($g) {
+            $sellingPrice = isset($g['unit_selling_price']) ? (int) $g['unit_selling_price'] : 0;
+            $qty = (int) $g['quantity'];
             return [
-                'name'    => $g['name'],
-                'qty'     => (int)$g['quantity'],
-                'role'    => $g['role'],
-                'is_gift' => true,
+                'name'       => $g['name'],
+                'qty'        => $qty,
+                'role'       => $g['role'],
+                'unit_price' => $sellingPrice,
+                'total'      => $sellingPrice * $qty,
+                'is_gift'    => ($g['role'] ?? '') !== 'post_order',
             ];
         }, $ord['gifts'] ?? []),
     ];
@@ -322,11 +327,19 @@ foreach ($ordersData['orders'] as $ord) {
                                 <?php if ($isC2c): ?>
                                     <?php if ($isPaid): ?>
                                         <span class="pay-pill-c2c-approved">✓ کارت‌به‌کارت تاییدشده</span>
+                                    <?php elseif ($o['payment_status'] === 'failed'): ?>
+                                        <span class="dash-status-pill rose" onclick="event.stopPropagation(); openOrderDrawer(<?= (int)$o['id'] ?>); openReceiptModal();">✕ فیش ردشده</span>
                                     <?php else: ?>
                                         <span class="pay-pill-c2c-pending" onclick="event.stopPropagation(); openOrderDrawer(<?= (int)$o['id'] ?>); openReceiptModal();" title="مشاهده و بررسی فیش">🧾 فیش نیازمند تایید</span>
                                     <?php endif; ?>
                                 <?php else: ?>
-                                    <span class="pay-pill-gateway">✓ درگاه آنلاین</span>
+                                    <?php if ($isPaid): ?>
+                                        <span class="pay-pill-gateway">✓ درگاه آنلاین (پرداخت‌شده)</span>
+                                    <?php elseif ($o['payment_status'] === 'failed'): ?>
+                                        <span class="dash-status-pill rose">✕ درگاه آنلاین (ناموفق)</span>
+                                    <?php else: ?>
+                                        <span class="dash-status-pill amber">⏳ درگاه آنلاین (در انتظار پرداخت)</span>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </td>
                             <td>
@@ -452,11 +465,19 @@ foreach ($ordersData['orders'] as $ord) {
                                 <?php if ($isC2c): ?>
                                     <?php if ($isPaid): ?>
                                         <span class="m-pay-pill pay-c2c-approved">✓ کارت‌به‌کارت تاییدشده</span>
+                                    <?php elseif ($o['payment_status'] === 'failed'): ?>
+                                        <span class="dash-status-pill rose" onclick="event.stopPropagation(); openOrderDrawer(<?= (int)$o['id'] ?>); openReceiptModal();">✕ فیش ردشده</span>
                                     <?php else: ?>
                                         <span class="m-pay-pill pay-c2c-pending" onclick="event.stopPropagation(); openOrderDrawer(<?= (int)$o['id'] ?>); openReceiptModal();">🧾 فیش نیازمند بررسی</span>
                                     <?php endif; ?>
                                 <?php else: ?>
-                                    <span class="m-pay-pill pay-gateway">✓ درگاه آنلاین</span>
+                                    <?php if ($isPaid): ?>
+                                        <span class="m-pay-pill pay-gateway">✓ درگاه آنلاین (پرداخت‌شده)</span>
+                                    <?php elseif ($o['payment_status'] === 'failed'): ?>
+                                        <span class="dash-status-pill rose">✕ درگاه آنلاین (ناموفق)</span>
+                                    <?php else: ?>
+                                        <span class="dash-status-pill amber">⏳ درگاه آنلاین (پرداخت‌نشده)</span>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -600,20 +621,29 @@ foreach ($ordersData['orders'] as $ord) {
                     <div class="receipt-info-meta">
                         <div style="font-weight:700; font-size:0.84rem;" id="dReceiptAmount">۰ تومان</div>
                         <div style="font-size:0.7rem; color:var(--text-muted);" id="dReceiptDate">—</div>
-                        <div style="display:flex; gap:8px; margin-top:6px;">
-                            <form method="post" action="orders.php" style="display:inline;">
+                        <div id="dC2cActions" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
+                            <form method="post" action="orders.php">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="verify_c2c">
                                 <input type="hidden" name="id" class="drawer-hidden-order-id" value="">
                                 <input type="hidden" name="decision" value="approved">
                                 <button type="submit" class="btn-verify-receipt">تایید پرداخت و فیش ✓</button>
                             </form>
-                            <form method="post" action="orders.php" style="display:inline;">
+                            <form method="post" action="orders.php">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="verify_c2c">
                                 <input type="hidden" name="id" class="drawer-hidden-order-id" value="">
                                 <input type="hidden" name="decision" value="rejected">
-                                <button type="submit" class="btn-reject-receipt" onclick="return confirm('آیا از رد فیش اطمینان دارید؟');">رد فیش ✕</button>
+                                <input type="hidden" name="reject_mode" value="await_resubmit">
+                                <button type="submit" class="ab-btn ab-btn--secondary ab-btn--sm" onclick="return confirm('فیش رد شود و سفارش در انتظار فیش اصلاح‌شده بماند (موجودی رزرو بماند)؟');">در انتظار فیش اصلاح‌شده</button>
+                            </form>
+                            <form method="post" action="orders.php">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="verify_c2c">
+                                <input type="hidden" name="id" class="drawer-hidden-order-id" value="">
+                                <input type="hidden" name="decision" value="rejected">
+                                <input type="hidden" name="reject_mode" value="cancel">
+                                <button type="submit" class="ab-btn ab-btn--danger ab-btn--sm" onclick="return confirm('آیا از لغو کامل سفارش و بازگشت موجودی به انبار اطمینان دارید؟');">لغو کامل + بازگشت موجودی</button>
                             </form>
                         </div>
                     </div>
@@ -725,7 +755,7 @@ foreach ($ordersData['orders'] as $ord) {
                     </div>
                     <div style="text-align:left; font-size:0.72rem;">
                         <div>حاشیه سود: <strong id="dMarginPct">۰٪</strong></div>
-                        <div style="opacity:0.75;">هزینه تمام‌شده کالا: <span id="dCostPrice">۰ ت</span></div>
+                        <div style="opacity:0.75;">هزینه تمام‌شده کالا: <span id="dCostPrice">۰ تومان</span></div>
                     </div>
                 </div>
             </div>

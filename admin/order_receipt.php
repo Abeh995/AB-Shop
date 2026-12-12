@@ -41,6 +41,6 @@ header('Content-Type: ' . $mime);
 header('Content-Length: ' . filesize($path));
 header('Content-Disposition: inline; filename="receipt.' . $ext . '"');
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: private, max-age=86400');
+header('Cache-Control: private, no-cache, must-revalidate');
 readfile($path);
 exit;

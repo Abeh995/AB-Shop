@@ -337,10 +337,12 @@ CREATE TABLE IF NOT EXISTS orders (
     payment_authority VARCHAR(64) DEFAULT NULL,
     payment_ref_id VARCHAR(64) DEFAULT NULL,
     tracking_code VARCHAR(100) DEFAULT NULL,
+    stock_restored_at DATETIME NULL DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
     INDEX idx_status (status),
+    INDEX idx_status_payment (status, payment_status),
     INDEX idx_customer (customer_id),
     INDEX idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

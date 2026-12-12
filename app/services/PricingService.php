@@ -76,7 +76,7 @@ function recordPriceChange(
     ?int $bulkOperationId = null,
     int $roundingStep = 0
 ): array {
-    $column = $field === 'cost_price' ? 'cost_price' : 'price';
+    $column = $field === 'cost_price' ? 'cost_price' : ($variantId ? 'price_override' : 'price');
     $pdo = db();
 
     $pdo->beginTransaction();
@@ -219,7 +219,10 @@ function applyBulkPriceChange(
                 $varStmt->execute([$productId]);
                 $variantIds = $varStmt->fetchAll(PDO::FETCH_COLUMN);
                 foreach ($variantIds as $vId) {
-                    recordPriceChange((int) $productId, (int) $vId, $field, $method, $inputValue, $adminId, $reason, $bulkId, $roundingStep);
+                    $vRes = recordPriceChange((int) $productId, (int) $vId, $field, $method, $inputValue, $adminId, $reason, $bulkId, $roundingStep);
+                    if (!$vRes['ok']) {
+                        $skipped[(int) $productId . ':v' . (int) $vId] = $vRes['error'] ?? 'خطا در به‌روزرسانی تنوع محصول.';
+                    }
                 }
             }
         } else {

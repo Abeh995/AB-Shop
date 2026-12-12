@@ -56,7 +56,7 @@ class ZarinpalService
         }
 
         $data = $result['data']['data'] ?? null;
-        if (!$data || empty($data['code']) || $data['code'] != 100) {
+        if (!$data || empty($data['code']) || $data['code'] != 100 || empty($data['authority'])) {
             $errMsg = $result['data']['errors']['message'] ?? 'خطا در ایجاد تراکنش پرداخت.';
             return ['ok' => false, 'authority' => null, 'pay_url' => null, 'error' => $errMsg];
         }

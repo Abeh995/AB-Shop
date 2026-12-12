@@ -6,6 +6,7 @@ if (!isCustomerLoggedIn()) {
     setFlash('info', 'برای نهایی کردن سفارش ابتدا وارد حساب شوید.');
     redirect('/login?next=' . urlencode('/checkout'));
 }
+requireVerifiedCustomerPhone('/checkout');
 
 $pageTitle = 'تسویه حساب';
 $errors = [];
@@ -43,12 +44,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!in_array($paymentMethod, ['zarinpal', 'card_to_card'], true)) $errors[] = 'روش پرداخت نامعتبر است.';
 
     if (!$errors && $paymentMethod === 'card_to_card') {
-        $_SESSION['pending_card_to_card_checkout'] = $formData;
-        CardToCardReceiptService::discardPending();
-        redirect('/payment/card-to-card');
+        $shipEst = calculateShippingCost($formData['province'], $cart['subtotal']);
+        $estDiscount = 0;
+        if (!empty($_SESSION['coupon'])) {
+            $estCheck = CouponService::validate($_SESSION['coupon']['code'], $cart['subtotal'], $formData['phone'] ?: ($prefillCustomer['phone'] ?? null), (int) $shipEst['cost'], $cart['items'] ?? []);
+            if ($estCheck['ok']) {
+                $estDiscount = (int) $estCheck['discount'];
+            }
+        }
+        $estTotal = (int) max(0, $cart['subtotal'] - $estDiscount + (int) $shipEst['cost'] + (int) $postOrderResult['total']);
+        if ($estTotal <= 0) {
+            $result = OrderService::createFromCheckout($formData, 'card_to_card');
+            if ($result['ok']) {
+                $done = OrderService::completeFreeOrder((int) $result['order_id']);
+                if ($done['ok']) redirect('/order/success/' . $result['order_code']);
+                redirect('/order/failed/' . $result['order_code'] . '?err=' . urlencode($done['error']));
+            }
+            $errors[] = $result['error'];
+        } else {
+            $_SESSION['pending_card_to_card_checkout'] = $formData;
+            CardToCardReceiptService::discardPending();
+            redirect('/payment/card-to-card');
+        }
     } elseif (!$errors && $paymentMethod === 'zarinpal') {
         $result = OrderService::createFromCheckout($formData, 'zarinpal');
         if ($result['ok']) {
+            if ((int) $result['total'] <= 0) {
+                $done = OrderService::completeFreeOrder((int) $result['order_id']);
+                if ($done['ok']) redirect('/order/success/' . $result['order_code']);
+                redirect('/order/failed/' . $result['order_code'] . '?err=' . urlencode($done['error']));
+            }
             $callbackUrl = rtrim(SITE_URL, '/') . '/payment/zarinpal_callback.php';
             $pay = ZarinpalService::request((int)$result['total'], 'پرداخت سفارش ' . $result['order_code'], $callbackUrl, $formData['phone'], $formData['email'] ?: null);
             if ($pay['ok']) {

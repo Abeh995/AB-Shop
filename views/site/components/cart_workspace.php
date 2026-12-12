@@ -133,7 +133,7 @@ $minOrderRemaining = max(0, $minOrderAmount - $subtotal);
                             <span class="c-cart-card__price"><?= formatPrice($item['unit_price']) ?></span>
                         </div>
 
-                        <form method="post" action="/ajax/cart_update.php" data-ab-async-form="cart-update" class="c-cart-card__qty-form">
+                        <form method="post" action="/ajax/cart_update.php" data-ab-async-form="cart-update" class="c-cart-card__qty-form" novalidate>
                             <?= csrfField() ?>
                             <input type="hidden" name="key" value="<?= e($item['key']) ?>">
                             <?php site_component('qty_stepper', [
@@ -260,7 +260,7 @@ $minOrderRemaining = max(0, $minOrderAmount - $subtotal);
                 </summary>
                 <form method="post" action="/ajax/coupon_apply.php" class="c-inline-form c-mt-2" data-ab-async-form="coupon-apply">
                     <?= csrfField() ?>
-                    <input class="c-form-control" type="text" name="coupon_code" placeholder="مثلاً: SOCKS10" aria-label="کد تخفیف">
+                    <input class="c-form-control" type="text" name="coupon_code" placeholder="مثلاً: SOCKS10" aria-label="کد تخفیف" autocomplete="off">
                     <button type="submit" class="c-btn c-btn--sm c-btn--outline">اعمال</button>
                 </form>
             </details>

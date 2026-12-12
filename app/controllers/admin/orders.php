@@ -45,8 +45,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'verify_c2c') {
         $id = (int) ($_POST['id'] ?? 0);
         $decision = ($_POST['decision'] ?? '') === 'approved';
-        $res = OrderService::verifyCardToCardReceipt($id, $decision);
-        setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? ($decision ? 'فیش کارت‌به‌کارت تأیید و وضعیت به در حال بسته‌بندی تغییر یافت.' : 'فیش کارت‌به‌کارت رد شد.') : $res['error']);
+        if ($decision) {
+            $res = OrderService::verifyCardToCardReceipt($id, true);
+            $okMsg = 'فیش کارت‌به‌کارت تأیید و وضعیت به تأییدشده تغییر یافت.';
+        } else {
+            $reason = trim((string) ($_POST['reason'] ?? ''));
+            $rejectMode = ($_POST['reject_mode'] ?? 'await_resubmit') === 'cancel' ? 'cancel' : 'await_resubmit';
+            $res = OrderService::rejectCardToCardReceiptWithReason($id, $reason, $rejectMode);
+            $okMsg = $rejectMode === 'cancel'
+                ? 'فیش کارت‌به‌کارت رد شد، سفارش لغو گردید و موجودی به انبار بازگردانده شد.'
+                : 'فیش کارت‌به‌کارت رد شد و سفارش در انتظار ارسال فیش اصلاح‌شده باقی ماند.';
+        }
+        setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? $okMsg : $res['error']);
         redirect('orders.php');
     }
 

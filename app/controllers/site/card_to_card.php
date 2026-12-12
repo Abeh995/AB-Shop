@@ -5,6 +5,7 @@
  */
 
 requireCustomer();
+requireVerifiedCustomerPhone('/payment/card-to-card');
 
 $pending = $_SESSION['pending_card_to_card_checkout'] ?? null;
 if (!is_array($pending)) {

@@ -424,6 +424,16 @@
     min-height: 44px;
   }
 
+  .c-cart-count-pill[hidden] {
+    display: none;
+  }
+
+  .c-cart-card__remove-form {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+  }
+
   .c-cart-card__remove {
     display: inline-flex;
     align-items: center;

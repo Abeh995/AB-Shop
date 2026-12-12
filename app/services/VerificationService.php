@@ -31,23 +31,24 @@ class VerificationService
      */
     public static function sendCode(int $customerId, string $type, string $target): array
     {
-        $stmt = db()->prepare("SELECT created_at FROM verification_codes WHERE customer_id = ? AND type = ? ORDER BY created_at DESC LIMIT 1");
+        // Use MySQL clock consistently to avoid PHP/MySQL timezone drift
+        $stmt = db()->prepare("SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS seconds_since FROM verification_codes WHERE customer_id = ? AND type = ? ORDER BY created_at DESC, id DESC LIMIT 1");
         $stmt->execute([$customerId, $type]);
-        $last = $stmt->fetchColumn();
+        $secondsSince = $stmt->fetchColumn();
 
-        if ($last) {
-            $secondsSince = time() - strtotime($last);
-            if ($secondsSince < self::RESEND_COOLDOWN_SECONDS) {
-                return ['ok' => false, 'error' => 'لطفاً کمی صبر کنید و دوباره تلاش کنید.', 'wait_seconds' => self::RESEND_COOLDOWN_SECONDS - $secondsSince];
+        if ($secondsSince !== false) {
+            $elapsed = (int) $secondsSince;
+            if ($elapsed < self::RESEND_COOLDOWN_SECONDS) {
+                return ['ok' => false, 'error' => 'لطفاً کمی صبر کنید و دوباره تلاش کنید.', 'wait_seconds' => max(1, self::RESEND_COOLDOWN_SECONDS - $elapsed), 'not_configured' => false];
             }
         }
 
         $code = self::generateCode();
         $codeHash = hash('sha256', $code);
-        $expiresAt = date('Y-m-d H:i:s', time() + self::EXPIRY_MINUTES * 60);
+        $expiryMinutes = (int) self::EXPIRY_MINUTES;
 
-        db()->prepare("INSERT INTO verification_codes (customer_id, type, code_hash, target, expires_at) VALUES (?,?,?,?,?)")
-            ->execute([$customerId, $type, $codeHash, $target, $expiresAt]);
+        db()->prepare("INSERT INTO verification_codes (customer_id, type, code_hash, target, expires_at) VALUES (?,?,?,?, DATE_ADD(NOW(), INTERVAL {$expiryMinutes} MINUTE))")
+            ->execute([$customerId, $type, $codeHash, $target]);
 
         if ($type === 'phone') {
             $result = FarazSmsService::sendOtp($target, $code);
@@ -58,10 +59,10 @@ class VerificationService
         // If the service isn't configured (error === null means a
         // development/not-configured state, not a real network error), the
         // code is still stored in the database and the customer can get it
-        // via support/the log; we let the controller show an appropriate
-        // message based on APP_DEBUG.
+        // via support/the log; callers MUST check not_configured so users
+        // are never falsely told an OTP was sent.
         if (!$result['ok'] && $result['error'] !== null) {
-            return ['ok' => false, 'error' => $result['error'], 'wait_seconds' => null];
+            return ['ok' => false, 'error' => $result['error'], 'wait_seconds' => null, 'not_configured' => false];
         }
 
         return ['ok' => true, 'error' => null, 'wait_seconds' => null, 'not_configured' => !$result['ok']];
@@ -73,9 +74,9 @@ class VerificationService
      */
     public static function verifyCode(int $customerId, string $type, string $inputCode): array
     {
-        $stmt = db()->prepare("SELECT * FROM verification_codes
+        $stmt = db()->prepare("SELECT *, (expires_at < NOW()) AS is_expired FROM verification_codes
                                 WHERE customer_id = ? AND type = ? AND consumed_at IS NULL
-                                ORDER BY created_at DESC LIMIT 1");
+                                ORDER BY created_at DESC, id DESC LIMIT 1");
         $stmt->execute([$customerId, $type]);
         $row = $stmt->fetch();
 
@@ -83,7 +84,7 @@ class VerificationService
             return ['ok' => false, 'error' => 'کدی برای بررسی یافت نشد. لطفاً درخواست کد جدید دهید.'];
         }
 
-        if (strtotime($row['expires_at']) < time()) {
+        if (!empty($row['is_expired'])) {
             return ['ok' => false, 'error' => 'مهلت این کد تمام شده است. لطفاً کد جدید درخواست دهید.'];
         }
 
@@ -99,7 +100,7 @@ class VerificationService
         db()->prepare("UPDATE verification_codes SET consumed_at = NOW() WHERE id = ?")->execute([$row['id']]);
 
         $column = $type === 'phone' ? 'phone_verified_at' : 'email_verified_at';
-        db()->prepare("UPDATE customers SET $column = NOW() WHERE id = ?")->execute([$customerId]);
+        db()->prepare("UPDATE customers SET $column = COALESCE($column, NOW()) WHERE id = ?")->execute([$customerId]);
 
         return ['ok' => true, 'error' => null];
     }

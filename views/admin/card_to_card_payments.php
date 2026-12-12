@@ -584,6 +584,14 @@ foreach ($orders as $o) {
                     </label>
                 </div>
 
+                <div class="c2c-reject-field">
+                    <label for="c2cRejectModeSelect" class="c2c-reject-label">نحوه برخورد با سفارش:</label>
+                    <select name="reject_mode" id="c2cRejectModeSelect" class="form-control c2c-reason-textarea">
+                        <option value="await_resubmit">در انتظار فیش اصلاح‌شده (موجودی رزرو می‌ماند)</option>
+                        <option value="cancel">لغو کامل سفارش و بازگشت موجودی به انبار</option>
+                    </select>
+                </div>
+
                 <div style="margin-top:12px;">
                     <label style="display:block; font-size:0.75rem; font-weight:700; color:var(--text-muted); margin-bottom:6px;">متن نهایی علت ارسال به مشتری:</label>
                     <textarea name="reason" id="rejectReasonInput" class="form-control c2c-reason-textarea" rows="2" required>مبلغ واریزی با مبلغ سفارش مغایرت دارد.</textarea>
@@ -1472,6 +1480,16 @@ foreach ($orders as $o) {
 .c2c-reason-item:hover {
     background: #FFFDF8;
     border-color: var(--border-strong);
+}
+.c2c-reject-field {
+    margin-top: 12px;
+}
+.c2c-reject-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 6px;
 }
 .c2c-reason-textarea {
     width: 100%;

@@ -324,6 +324,7 @@
     const headerCounter = document.getElementById('cartCount');
     if (headerCounter) {
       headerCounter.textContent = String(count);
+      headerCounter.hidden = count <= 0;
     }
 
     const dockBadge = document.getElementById('dockCartBadge');
@@ -338,6 +339,19 @@
       desktopBadge.textContent = ABClient.fmt.toFaDigits(count);
       desktopBadge.hidden = count <= 0;
       desktopBadge.classList.toggle('has-items', count > 0);
+    }
+
+    const cartCountPill = document.querySelector('[data-ab-cart-count-pill], .c-cart-count-pill');
+    if (cartCountPill) {
+      const lineCount = detail && typeof detail.cartLineCount !== 'undefined'
+        ? Number(detail.cartLineCount)
+        : count;
+      if (count <= 0 || isNaN(lineCount) || lineCount <= 0) {
+        cartCountPill.hidden = true;
+      } else {
+        cartCountPill.textContent = ABClient.fmt.toFaDigits(lineCount) + ' کالا';
+        cartCountPill.hidden = false;
+      }
     }
   });
 
@@ -470,7 +484,7 @@
             const stockBadge = prod.in_stock ? '' : '<span class="search-suggest-stockout">ناموجود</span>';
             const oldPrice = prod.old_price_formatted ? '<div class="search-suggest-oldprice">' + esc(prod.old_price_formatted) + '</div>' : '';
             html += '<a href="' + esc(prod.url) + '" class="search-suggest-item search-nav-item" role="option">';
-            html += '<img src="' + esc(prod.image) + '" alt="' + esc(prod.name) + '" class="search-suggest-thumb" loading="lazy">';
+            html += '<img src="' + esc(prod.image) + '" alt="' + esc(prod.name) + '" class="search-suggest-thumb" width="48" height="48" loading="lazy">';
             html += '<div class="search-suggest-info">';
             html += '<div class="search-suggest-title">' + highlight(prod.name, query) + '</div>';
             html += '<div class="search-suggest-meta"><span class="search-suggest-cat">' + esc(prod.category_name) + '</span>';
@@ -1114,6 +1128,14 @@
       return safe;
     };
 
+    const normalizeForServer = function () {
+      const min = parseInt(input.getAttribute('min') || '1', 10);
+      const raw = parseInt(input.value, 10);
+      const safe = Number.isNaN(raw) || raw <= 0 ? min : raw;
+      input.value = String(safe);
+      return safe;
+    };
+
     const updateQty = function (delta) {
       const min = parseInt(input.getAttribute('min') || '1', 10);
       const max = parseInt(input.getAttribute('max') || '99', 10);
@@ -1126,7 +1148,11 @@
     };
 
     input.addEventListener('change', function () {
-      clampValue();
+      if (autoSubmit) {
+        normalizeForServer();
+      } else {
+        clampValue();
+      }
       submitParentForm();
     });
 
@@ -1146,6 +1172,9 @@
   ABClient.behavior.register('async-form', '[data-ab-async-form]', function (formEl) {
     formEl.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (formEl.dataset.abSubmitting === '1') return;
+      formEl.dataset.abSubmitting = '1';
+
       const action = formEl.getAttribute('action') || window.location.href;
       const mode = formEl.getAttribute('data-ab-async-form') || 'default';
       const submitBtns = formEl.querySelectorAll('button[type="submit"], input[type="submit"]');
@@ -1177,15 +1206,29 @@
                 focusTarget.focus({ preventScroll: true });
               }
             }
+          } else if (mode === 'cart-update' && data && data.clamped) {
+            const qtyInput = formEl.querySelector('input[name="qty"]');
+            if (qtyInput) {
+              const serverQty = typeof data.qty === 'number'
+                ? data.qty
+                : (typeof data.available_stock === 'number' ? Math.max(0, data.available_stock) : null);
+              if (serverQty !== null) {
+                qtyInput.value = String(serverQty);
+              }
+            }
           }
 
           if (data && typeof data.cartCount !== 'undefined') {
-            ABClient.events.emit('cart:updated', { cartCount: data.cartCount, source: mode });
+            ABClient.events.emit('cart:updated', {
+              cartCount: data.cartCount,
+              cartLineCount: typeof data.cartLineCount !== 'undefined' ? data.cartLineCount : undefined,
+              source: mode
+            });
           }
 
           if (data && data.ok) {
             if (data.message) {
-              ABClient.toast.show(data.message, 'success');
+              ABClient.toast.show(data.message, data.clamped ? 'warning' : 'success');
             } else if (mode === 'cart-add') {
               ABClient.toast.show('محصول به سبد خرید اضافه شد.', 'success');
             }
@@ -1211,6 +1254,7 @@
           });
         })
         .finally(function () {
+          delete formEl.dataset.abSubmitting;
           submitBtns.forEach(function (b) { b.disabled = false; });
         });
     });
@@ -1240,6 +1284,8 @@
 
   // Behavior 8: Auto-submit Form Controls on Change
   ABClient.behavior.register('auto-submit', '[data-ab-auto-submit], .cart-qty-input', function (control) {
+    // Avoid double-submitting inputs already owned by qty-stepper autoSubmit
+    if (control.closest('[data-ab-qty][data-ab-qty-auto]')) return;
     control.addEventListener('change', function () {
       const form = control.form || control.closest('form');
       if (!form) return;
@@ -1268,13 +1314,19 @@
     const prefetchInflight = new Map();
     const initialRawHtmlMap = new WeakMap();
     let activeAbort = null;
+    let activeNavKey = null;
     let bgAbort = null;
+    let navSeq = 0;
     let hoverTimer = null;
     let lastPjaxPath = window.location.pathname;
     let progressEl = null;
     let progressTimer = null;
     let progressDelayTimer = null;
     let initialized = false;
+
+    const normalizeUrlKey = function (urlObj) {
+      return urlObj.origin + urlObj.pathname + urlObj.search;
+    };
 
     const getProgressBar = function () {
       if (progressEl && document.body.contains(progressEl)) return progressEl;
@@ -1662,9 +1714,13 @@
     };
 
     const consumePrefetch = function (href) {
-      const entry = prefetchCache.get(href);
+      let key = href;
+      try {
+        key = normalizeUrlKey(new URL(href, window.location.origin));
+      } catch (e) {}
+      const entry = prefetchCache.get(key);
       if (!entry) return null;
-      prefetchCache.delete(href);
+      prefetchCache.delete(key);
       if ((Date.now() - entry.fetchedAt) > PREFETCH_TTL_MS) return null;
       return { html: entry.html, finalUrl: entry.finalUrl };
     };
@@ -1678,9 +1734,15 @@
       }
       if (!isPrefetchEligible(parsed)) return;
 
-      const existing = prefetchCache.get(parsed.href);
+      const key = normalizeUrlKey(parsed);
+      if (activeNavKey === key) return;
+      try {
+        if (key === normalizeUrlKey(new URL(window.location.href))) return;
+      } catch (e) {}
+
+      const existing = prefetchCache.get(key);
       if (existing && (Date.now() - existing.fetchedAt) <= PREFETCH_TTL_MS) return;
-      if (prefetchInflight.has(parsed.href)) return;
+      if (prefetchInflight.has(key)) return;
 
       const p = fetch(parsed.href, {
         method: 'GET',
@@ -1699,23 +1761,26 @@
           });
         })
         .then(function (payload) {
-          if (!payload) return;
+          if (!payload) return null;
           if (prefetchCache.size >= MAX_PREFETCH) {
             const oldestKey = prefetchCache.keys().next().value;
             if (oldestKey) prefetchCache.delete(oldestKey);
           }
-          prefetchCache.set(parsed.href, {
+          prefetchCache.set(key, {
             html: payload.html,
             finalUrl: payload.finalUrl,
             fetchedAt: Date.now()
           });
+          return payload;
         })
-        .catch(function () {})
+        .catch(function () {
+          return null;
+        })
         .finally(function () {
-          prefetchInflight.delete(parsed.href);
+          prefetchInflight.delete(key);
         });
 
-      prefetchInflight.set(parsed.href, p);
+      prefetchInflight.set(key, p);
     };
 
     const prefersReducedMotion = function () {
@@ -2109,11 +2174,16 @@
         return Promise.resolve();
       }
 
+      window.clearTimeout(hoverTimer);
+      hoverTimer = null;
+
       if (activeAbort) activeAbort.abort();
       if (bgAbort) bgAbort.abort();
+      activeNavKey = null;
 
       closeDesktopDropdowns();
 
+      const targetKey = normalizeUrlKey(parsedTarget);
       const targetHubKey = resolveHubFromPath(parsedTarget.pathname, true);
       const currentHubKey = resolveHubFromPath(window.location.pathname, true);
 
@@ -2128,16 +2198,51 @@
         }
       }
 
-      const prefetched = !options.forceNetwork ? consumePrefetch(parsedTarget.href) : null;
+      const mySeq = ++navSeq;
+      const prefetched = !options.forceNetwork ? consumePrefetch(targetKey) : null;
       if (prefetched) {
+        activeNavKey = targetKey;
         applyOptimisticDockState(parsedTarget.pathname);
         return applyHtmlPayload(prefetched, parsedTarget, Object.assign({}, options, { fromPrefetch: true }))
           .catch(function () {
             window.location.assign(parsedTarget.href);
+          })
+          .finally(function () {
+            if (mySeq === navSeq) {
+              activeNavKey = null;
+            }
+          });
+      }
+
+      const inflightPrefetch = !options.forceNetwork ? prefetchInflight.get(targetKey) : null;
+      if (inflightPrefetch) {
+        activeNavKey = targetKey;
+        applyOptimisticDockState(parsedTarget.pathname);
+        startProgress();
+        return inflightPrefetch
+          .then(function (payload) {
+            if (mySeq !== navSeq) return null;
+            if (payload) {
+              prefetchCache.delete(targetKey);
+              return applyHtmlPayload(payload, parsedTarget, Object.assign({}, options, { fromPrefetch: true }));
+            }
+            return navigate(parsedTarget.href, Object.assign({}, options, { forceNetwork: true }));
+          })
+          .catch(function () {
+            if (mySeq === navSeq) {
+              window.location.assign(parsedTarget.href);
+            }
+          })
+          .finally(function () {
+            if (mySeq === navSeq) {
+              activeNavKey = null;
+              finishProgress();
+            }
           });
       }
 
       activeAbort = typeof AbortController === 'function' ? new AbortController() : null;
+      activeNavKey = targetKey;
       const currentSignal = activeAbort ? activeAbort.signal : undefined;
 
       applyOptimisticDockState(parsedTarget.pathname);
@@ -2170,7 +2275,10 @@
           window.location.assign(parsedTarget.href);
         })
         .finally(function () {
-          finishProgress();
+          if (mySeq === navSeq) {
+            activeNavKey = null;
+            finishProgress();
+          }
         });
     };
 

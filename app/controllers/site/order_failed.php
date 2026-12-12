@@ -6,10 +6,7 @@
 
 $code = $_GET['code'] ?? '';
 $errorMessage = $_GET['err'] ?? null;
-
-$stmt = db()->prepare("SELECT * FROM orders WHERE order_code = ? LIMIT 1");
-$stmt->execute([$code]);
-$order = $stmt->fetch();
+$order = OrderService::findByCodeForCurrentViewer($code);
 
 if (!$order) {
     http_response_code(404);
@@ -17,5 +14,6 @@ if (!$order) {
     return;
 }
 
+$canRetryPayment = OrderService::canRetryZarinpalPayment($order);
 $pageTitle = 'پرداخت ناموفق';
-renderView('site/order_failed', compact('pageTitle', 'order', 'errorMessage'));
+renderView('site/order_failed', compact('pageTitle', 'order', 'errorMessage', 'canRetryPayment'));

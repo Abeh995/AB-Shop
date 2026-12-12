@@ -24,12 +24,13 @@
  */
 function calculateShippingCost(string $province, int $subtotal): array
 {
-    $methods = db()->query("SELECT * FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order ASC")->fetchAll();
+    $methods = db()->query("SELECT * FROM shipping_methods WHERE is_active = 1 ORDER BY (match_type = 'province_contains') DESC, sort_order ASC, id ASC")->fetchAll();
 
     $matched = null;
     foreach ($methods as $method) {
         if ($method['match_type'] === 'province_contains') {
-            if ($method['match_value'] !== null && mb_strpos($province, $method['match_value']) !== false) {
+            $matchVal = trim((string) ($method['match_value'] ?? ''));
+            if ($matchVal !== '' && mb_strpos($province, $matchVal) !== false) {
                 $matched = $method;
                 break;
             }
@@ -95,11 +96,14 @@ function saveShippingMethodRecord(?int $id, array $data): array
     $estimatedDelivery = trim($data['estimated_delivery'] ?? '');
     $matchType = ($data['match_type'] ?? '') === 'province_contains' ? 'province_contains' : 'default';
     $matchValue = trim($data['match_value'] ?? '');
-    $cost = (int) preg_replace('/\D/', '', $data['cost'] ?? '0');
-    $actualCostRaw = trim($data['actual_cost'] ?? '');
-    $actualCost = $actualCostRaw === '' ? null : (int) preg_replace('/\D/', '', $actualCostRaw);
-    $freeAboveRaw = trim($data['free_above_amount'] ?? '');
-    $freeAbove = $freeAboveRaw === '' ? null : (int) preg_replace('/\D/', '', $freeAboveRaw);
+    $costDigits = preg_replace('/\D/', '', normalizeCustomerDigits((string) ($data['cost'] ?? '0')));
+    $cost = $costDigits === '' ? 0 : (int) $costDigits;
+    $actualCostRaw = trim(normalizeCustomerDigits((string) ($data['actual_cost'] ?? '')));
+    $actualCostDigits = preg_replace('/\D/', '', $actualCostRaw);
+    $actualCost = ($actualCostRaw === '' || $actualCostDigits === '') ? null : (int) $actualCostDigits;
+    $freeAboveRaw = trim(normalizeCustomerDigits((string) ($data['free_above_amount'] ?? '')));
+    $freeAboveDigits = preg_replace('/\D/', '', $freeAboveRaw);
+    $freeAbove = ($freeAboveRaw === '' || $freeAboveDigits === '') ? null : (int) $freeAboveDigits;
     $isActive = !empty($data['is_active']) ? 1 : 0;
 
     if ($name === '') {
@@ -179,15 +183,30 @@ function deleteShippingMethodRecord(int $id): array
 function toggleShippingMethodActive(int $id): array
 {
     $pdo = db();
-    $stmt = $pdo->prepare("SELECT is_active FROM shipping_methods WHERE id = ?");
+    $stmt = $pdo->prepare("SELECT is_active, match_type FROM shipping_methods WHERE id = ?");
     $stmt->execute([$id]);
-    $current = $stmt->fetchColumn();
+    $row = $stmt->fetch();
 
-    if ($current === false) {
+    if (!$row) {
         return ['ok' => false, 'error' => 'روش ارسال یافت نشد.', 'is_active' => null];
     }
 
-    $newStatus = ((int)$current === 1) ? 0 : 1;
+    $current = (int) $row['is_active'];
+    $newStatus = ($current === 1) ? 0 : 1;
+
+    // Guard against disabling the last active default fallback shipping method
+    if ($newStatus === 0 && ($row['match_type'] ?? '') === 'default') {
+        $countStmt = $pdo->prepare("SELECT COUNT(*) FROM shipping_methods WHERE match_type = 'default' AND is_active = 1 AND id != ?");
+        $countStmt->execute([$id]);
+        if ((int) $countStmt->fetchColumn() === 0) {
+            return [
+                'ok' => false,
+                'error' => 'امکان غیرفعال‌سازی آخرین روش ارسال پیش‌فرض وجود ندارد. ابتدا یک روش پیش‌فرض دیگر فعال کنید.',
+                'is_active' => $current,
+            ];
+        }
+    }
+
     $upd = $pdo->prepare("UPDATE shipping_methods SET is_active = ? WHERE id = ?");
     $upd->execute([$newStatus, $id]);
 

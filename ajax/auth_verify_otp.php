@@ -21,11 +21,19 @@ $action = $_POST['action'] ?? 'verify';
 if ($action === 'resend') {
     $res = VerificationService::sendCode($customerId, 'phone', (string) $customer['phone']);
     if (!$res['ok']) {
+        $status = !empty($res['wait_seconds']) ? 429 : 503;
         jsonResponse([
             'ok' => false,
             'message' => $res['error'] ?? 'امکان ارسال مجدد وجود ندارد.',
             'wait_seconds' => $res['wait_seconds'] ?? null,
-        ], 429);
+        ], $status);
+    }
+    if (!empty($res['not_configured'])) {
+        jsonResponse([
+            'ok' => false,
+            'not_configured' => true,
+            'message' => 'سرویس پیامک در حال حاضر پیکربندی نشده است؛ لطفاً با پشتیبانی تماس بگیرید.',
+        ], 503);
     }
     jsonResponse([
         'ok' => true,

@@ -35,11 +35,13 @@ require APP_ROOT . '/views/layout/header.php';
             </p>
 
             <div class="c-receipt-actions">
-                <form method="post" action="/payment/retry.php">
-                    <?= csrfField() ?>
-                    <input type="hidden" name="code" value="<?= e($order['order_code']) ?>">
-                    <button type="submit" class="c-btn c-btn--primary c-btn--block">تلاش مجدد برای پرداخت</button>
-                </form>
+                <?php if (!empty($canRetryPayment)): ?>
+                    <form method="post" action="/payment/retry.php" data-no-pjax="1">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="code" value="<?= e($order['order_code']) ?>">
+                        <button type="submit" class="c-btn c-btn--primary c-btn--block">تلاش مجدد برای پرداخت</button>
+                    </form>
+                <?php endif; ?>
                 <a href="/contact" class="c-btn c-btn--outline c-btn--block">تماس با پشتیبانی</a>
             </div>
         </div>

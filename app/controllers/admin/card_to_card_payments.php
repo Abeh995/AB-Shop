@@ -21,8 +21,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $res = OrderService::verifyCardToCardReceipt((int) ($_POST['order_id'] ?? 0), true);
         setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? 'فیش واریز با موفقیت تأیید شد.' : $res['error']);
     } elseif ($action === 'reject_c2c') {
-        $res = OrderService::rejectCardToCardReceiptWithReason((int) ($_POST['order_id'] ?? 0), trim((string) ($_POST['reason'] ?? '')));
-        setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? 'فیش واریز رد شد و پیامک برای مشتری ارسال گردید.' : $res['error']);
+        $rejectMode = ($_POST['reject_mode'] ?? 'await_resubmit') === 'cancel' ? 'cancel' : 'await_resubmit';
+        $res = OrderService::rejectCardToCardReceiptWithReason((int) ($_POST['order_id'] ?? 0), trim((string) ($_POST['reason'] ?? '')), $rejectMode);
+        $okMsg = $rejectMode === 'cancel'
+            ? 'فیش رد شد، سفارش لغو گردید و موجودی به انبار بازگردانده شد.'
+            : 'فیش واریز رد شد و پیامک برای مشتری ارسال گردید.';
+        setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? $okMsg : $res['error']);
     } elseif ($action === 'batch_verify') {
         $res = OrderService::batchVerifyCardToCardReceipts((array) ($_POST['selected_orders'] ?? []));
         setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? "تعداد {$res['count']} فیش واریز به‌صورت گروهی تأیید شدند." : $res['error']);
@@ -40,7 +44,7 @@ $stats = OrderService::getCardToCardStats();
 $storeCard = [
     'number' => (string) getSetting('card_to_card_number', ''),
     'holder' => (string) getSetting('card_to_card_holder', ''),
-    'bank'   => (string) getSetting('card_to_card_bank', ''),
+    'bank'   => (string) getSetting('store_bank_name', ''),
     'note'   => (string) getSetting('card_to_card_note', ''),
 ];
 $paymentLabels = ['unpaid' => 'در انتظار بررسی', 'paid' => 'تأیید شده', 'failed' => 'رد شده'];

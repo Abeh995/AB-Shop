@@ -31,13 +31,27 @@ if ($result['ok']) {
 
 if (!empty($result['needs_verification']) && !empty($result['customer_id']) && !empty($result['phone'])) {
     $_SESSION['pending_auth_next'] = $next;
-    VerificationService::sendCode((int) $result['customer_id'], 'phone', (string) $result['phone']);
+    $sendResult = VerificationService::sendCode((int) $result['customer_id'], 'phone', (string) $result['phone']);
+    if (!$sendResult['ok']) {
+        $status = !empty($sendResult['wait_seconds']) ? 429 : 503;
+        jsonResponse([
+            'ok' => false,
+            'needs_verification' => true,
+            'masked_phone' => maskCustomerTarget((string) $result['phone'], 'phone'),
+            'wait_seconds' => $sendResult['wait_seconds'] ?? null,
+            'message' => $sendResult['error'] ?? 'حساب شما هنوز تایید نشده است و ارسال پیامک با خطا مواجه شد.',
+        ], $status);
+    }
+    $msg = !empty($sendResult['not_configured'])
+        ? 'حساب شما هنوز تایید نشده است، اما سرویس پیامک در حال حاضر پیکربندی نشده است.'
+        : 'حساب شما هنوز تایید نشده است؛ کد ۶ رقمی به شماره موبایل شما پیامک شد.';
     jsonResponse([
         'ok' => false,
         'needs_verification' => true,
+        'not_configured' => !empty($sendResult['not_configured']),
         'masked_phone' => maskCustomerTarget((string) $result['phone'], 'phone'),
         'wait_seconds' => 60,
-        'message' => 'حساب شما هنوز تایید نشده است؛ کد ۶ رقمی به شماره موبایل شما پیامک شد.',
+        'message' => $msg,
     ]);
 }
 

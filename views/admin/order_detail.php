@@ -361,6 +361,7 @@ if (!empty($order['postal_code'])) {
                                 <th style="text-align:center;">تعداد</th>
                                 <th style="text-align:left;">قیمت فاکتور</th>
                                 <th>توضیحات و اهداکننده</th>
+                                <th class="no-print od-gift-actions-col">عملیات</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -384,6 +385,18 @@ if (!empty($order['postal_code'])) {
                                     <?= e($gi['note'] ?: '—') ?>
                                     <?php if (!empty($gi['admin_username'])): ?>
                                         <div style="color:var(--text-muted); font-size:0.7rem; margin-top:2px;">(توسط: <?= e($gi['admin_username']) ?>)</div>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="no-print od-gift-actions-col">
+                                    <?php if ($gi['role'] === 'gift'): ?>
+                                        <form method="post" class="od-inline-form" onsubmit="return confirm('این هدیه حذف شود و موجودی آن به انبار بازگردد؟');">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="remove_gift">
+                                            <input type="hidden" name="order_gift_item_id" value="<?= (int) $gi['id'] ?>">
+                                            <button type="submit" class="ab-btn ab-btn--danger ab-btn--sm" title="حذف هدیه و بازگشت موجودی">حذف</button>
+                                        </form>
+                                    <?php else: ?>
+                                        <span class="od-muted-dash">—</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -542,16 +555,18 @@ if (!empty($order['postal_code'])) {
                 <!-- C2C Receipt Preview & Verification Section -->
                 <?php if ($order['payment_method'] === 'card_to_card'): ?>
                     <?php if (!empty($order['card_to_card_receipt'])): ?>
-                        <?php if ($order['payment_status'] === 'unpaid'): ?>
+                        <?php $receiptCacheVer = urlencode((string) ($order['card_to_card_receipt'] ?: ($order['card_to_card_submitted_at'] ?? '1'))); ?>
+                        <?php $canReviewC2c = ($order['payment_status'] !== 'paid' && $order['status'] !== 'cancelled'); ?>
+                        <?php if ($canReviewC2c): ?>
                             <!-- Active Review Box (Awaiting Admin Review) -->
                             <div class="od-receipt-box">
                                 <div class="od-receipt-header">
                                     <span class="od-receipt-title">تصویر فیش واریز مشتری:</span>
-                                    <span class="dash-status-pill amber">در انتظار بررسی</span>
+                                    <span class="dash-status-pill amber"><?= $order['payment_status'] === 'failed' ? 'ردشده — قابل بررسی مجدد' : 'در انتظار بررسی' ?></span>
                                 </div>
                                 <div class="od-receipt-preview">
                                     <div class="od-receipt-thumb" onclick="openReceiptModal()" title="کلیک برای مشاهده بزرگنمایی">
-                                        <img id="receiptThumbImg" src="/admin/order_receipt.php?id=<?= (int)$order['id'] ?>" alt="رسید کارت‌به‌کارت">
+                                        <img id="receiptThumbImg" src="/admin/order_receipt.php?id=<?= (int)$order['id'] ?>&amp;v=<?= $receiptCacheVer ?>" alt="رسید کارت‌به‌کارت">
                                         <div class="od-receipt-overlay">🔍 بزرگنمایی</div>
                                     </div>
                                     <div class="od-receipt-details">
@@ -671,17 +686,18 @@ if (!empty($order['postal_code'])) {
 </div>
 
 <!-- Receipt Lightbox Modal -->
+<?php $modalReceiptVer = urlencode((string) ($order['card_to_card_receipt'] ?: ($order['card_to_card_submitted_at'] ?? '1'))); ?>
 <div class="receipt-modal-backdrop" id="receiptModal" onclick="closeReceiptModal()">
     <div class="receipt-modal-content" onclick="event.stopPropagation()">
         <div class="receipt-modal-body">
-            <img src="/admin/order_receipt.php?id=<?= (int)$order['id'] ?>" id="receiptModalImg" class="receipt-modal-img" alt="تصویر کامل فیش کارت‌به‌کارت">
+            <img src="/admin/order_receipt.php?id=<?= (int)$order['id'] ?>&amp;v=<?= $modalReceiptVer ?>" id="receiptModalImg" class="receipt-modal-img" alt="تصویر کامل فیش کارت‌به‌کارت">
         </div>
         <div class="receipt-modal-footer">
             <div class="receipt-modal-code">
                 فیش واریزی سفارش <span dir="ltr"><?= e($order['order_code']) ?></span>
             </div>
             <div class="receipt-modal-actions">
-                <?php if ($order['payment_method'] === 'card_to_card' && !empty($order['card_to_card_receipt']) && $order['payment_status'] === 'unpaid'): ?>
+                <?php if ($order['payment_method'] === 'card_to_card' && !empty($order['card_to_card_receipt']) && $order['payment_status'] !== 'paid' && $order['status'] !== 'cancelled'): ?>
                 <form method="post">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="verify_c2c">
@@ -690,7 +706,7 @@ if (!empty($order['postal_code'])) {
                 </form>
                 <button type="button" class="ab-btn ab-btn--danger ab-btn--sm" onclick="closeReceiptModal(); promptRejectReceipt();">رد فیش ✕</button>
                 <?php endif; ?>
-                <a href="/admin/order_receipt.php?id=<?= (int)$order['id'] ?>" target="_blank" rel="noopener" class="ab-btn ab-btn--secondary ab-btn--sm">
+                <a href="/admin/order_receipt.php?id=<?= (int)$order['id'] ?>&amp;v=<?= $modalReceiptVer ?>" target="_blank" rel="noopener" class="ab-btn ab-btn--secondary ab-btn--sm">
                     مشاهده در برگه جدید ↗
                 </a>
                 <button type="button" class="ab-btn ab-btn--ghost ab-btn--sm" onclick="closeReceiptModal()">
@@ -723,6 +739,13 @@ if (!empty($order['postal_code'])) {
                 <option value="تراکنش در صورتحساب بانکی یافت نشد">تراکنش در صورتحساب بانکی یافت نشد</option>
                 <option value="رسید نامعتبر یا جعلی است">رسید نامعتبر یا جعلی است</option>
                 <option value="other">سایر دلایل (ورود متن دلخواه)</option>
+            </select>
+        </div>
+        <div class="od-reject-field">
+            <label class="od-reject-label" for="rejectModeSelect">نحوه برخورد با سفارش:</label>
+            <select class="form-control od-reject-input" name="reject_mode" id="rejectModeSelect">
+                <option value="await_resubmit">در انتظار فیش اصلاح‌شده (موجودی رزرو می‌ماند)</option>
+                <option value="cancel">لغو کامل سفارش و بازگشت موجودی به انبار</option>
             </select>
         </div>
         <div class="od-reject-field">

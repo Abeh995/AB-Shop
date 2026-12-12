@@ -78,7 +78,7 @@ function cartAdd(int $productId, ?int $variantId, int $qty): void
 
 function cartUpdateQty(string $key, int $qty): void
 {
-    [$productId, $variantId] = array_map('intval', explode('-', $key));
+    [$productId, $variantId] = array_pad(array_map('intval', explode('-', $key)), 2, 0);
 
     if (isCustomerLoggedIn()) {
         $customerId = (int) $_SESSION['customer_id'];
@@ -195,6 +195,28 @@ function cartDetails(): array
     return cartDetailsForGuest();
 }
 
+function cartGetLiveStock(int $productId, ?int $variantId): ?int
+{
+    $stmt = db()->prepare("SELECT stock, is_active FROM products WHERE id = ?");
+    $stmt->execute([$productId]);
+    $product = $stmt->fetch();
+    if (!$product || !$product['is_active']) {
+        return null;
+    }
+
+    if ($variantId !== null && $variantId > 0) {
+        $vstmt = db()->prepare("SELECT stock FROM product_variants WHERE id = ? AND product_id = ?");
+        $vstmt->execute([$variantId, $productId]);
+        $variantStock = $vstmt->fetchColumn();
+        if ($variantStock === false) {
+            return null;
+        }
+        return max(0, (int) $variantStock);
+    }
+
+    return max(0, (int) $product['stock']);
+}
+
 function cartDetailsForGuest(): array
 {
     $items = [];
@@ -209,12 +231,16 @@ function cartDetailsForGuest(): array
         $variant = null;
         $availableStock = (int) $product['stock'];
         $unitPrice = effectivePrice($product);
+        $stockIssue = null;
 
         if (!empty($entry['variant_id'])) {
             $vstmt = db()->prepare("SELECT id, size, color, stock, price_override, cost_price FROM product_variants WHERE id = ? AND product_id = ?");
             $vstmt->execute([$entry['variant_id'], $product['id']]);
-            $variant = $vstmt->fetch();
-            if ($variant) {
+            $variant = $vstmt->fetch() ?: null;
+            if (!$variant) {
+                $availableStock = 0;
+                $stockIssue = 'unavailable_variant';
+            } else {
                 $availableStock = (int) $variant['stock'];
                 if ($variant['price_override'] !== null) {
                     $unitPrice = (float) $variant['price_override'];
@@ -222,16 +248,27 @@ function cartDetailsForGuest(): array
             }
         }
 
-        $qty = min($entry['qty'], max($availableStock, 0));
-        if ($qty < 1) continue;
+        $requestedQty = max(0, (int) ($entry['qty'] ?? 0));
+        if ($requestedQty < 1) continue;
 
+        if ($stockIssue === null) {
+            if ($availableStock <= 0) {
+                $stockIssue = 'out_of_stock';
+            } elseif ($requestedQty > $availableStock) {
+                $stockIssue = 'insufficient_stock';
+            }
+        }
+
+        $qty = $requestedQty;
         $lineTotal = $unitPrice * $qty;
         $subtotal += $lineTotal;
 
         $items[] = [
             'key' => $key, 'product' => $product, 'variant' => $variant,
-            'qty' => $qty, 'unit_price' => $unitPrice, 'line_total' => $lineTotal,
-            'stock' => $availableStock, 'price_locked' => false,
+            'qty' => $qty, 'requested_qty' => $requestedQty,
+            'unit_price' => $unitPrice, 'line_total' => $lineTotal,
+            'stock' => max(0, $availableStock), 'available_stock' => max(0, $availableStock),
+            'stock_issue' => $stockIssue, 'price_locked' => false,
         ];
     }
 
@@ -269,12 +306,16 @@ function cartDetailsForCustomer(int $customerId): array
         $variant = null;
         $availableStock = (int) $product['stock'];
         $liveUnitPrice = effectivePrice($product);
+        $stockIssue = null;
 
-        if ($row['variant_id'] > 0) {
+        if ((int) $row['variant_id'] > 0) {
             $vstmt = db()->prepare("SELECT id, size, color, stock, price_override, cost_price FROM product_variants WHERE id = ? AND product_id = ?");
             $vstmt->execute([$row['variant_id'], $product['id']]);
-            $variant = $vstmt->fetch();
-            if ($variant) {
+            $variant = $vstmt->fetch() ?: null;
+            if (!$variant) {
+                $availableStock = 0;
+                $stockIssue = 'unavailable_variant';
+            } else {
                 $availableStock = (int) $variant['stock'];
                 if ($variant['price_override'] !== null) {
                     $liveUnitPrice = (float) $variant['price_override'];
@@ -282,9 +323,18 @@ function cartDetailsForCustomer(int $customerId): array
             }
         }
 
-        $qty = min((int) $row['quantity'], max($availableStock, 0));
-        if ($qty < 1) continue;
+        $requestedQty = max(0, (int) $row['quantity']);
+        if ($requestedQty < 1) continue;
 
+        if ($stockIssue === null) {
+            if ($availableStock <= 0) {
+                $stockIssue = 'out_of_stock';
+            } elseif ($requestedQty > $availableStock) {
+                $stockIssue = 'insufficient_stock';
+            }
+        }
+
+        $qty = $requestedQty;
         $unitPrice = $withinGuarantee ? (float) $row['locked_unit_price'] : $liveUnitPrice;
         $lineTotal = $unitPrice * $qty;
         $subtotal += $lineTotal;
@@ -292,8 +342,10 @@ function cartDetailsForCustomer(int $customerId): array
         $items[] = [
             'key' => cartKey($row['product_id'], $row['variant_id'] ?: null),
             'product' => $product, 'variant' => $variant,
-            'qty' => $qty, 'unit_price' => $unitPrice, 'line_total' => $lineTotal,
-            'stock' => $availableStock,
+            'qty' => $qty, 'requested_qty' => $requestedQty,
+            'unit_price' => $unitPrice, 'line_total' => $lineTotal,
+            'stock' => max(0, $availableStock), 'available_stock' => max(0, $availableStock),
+            'stock_issue' => $stockIssue,
             'price_locked' => $withinGuarantee,
             'live_unit_price' => $liveUnitPrice,
         ];

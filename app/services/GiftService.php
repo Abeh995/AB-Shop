@@ -144,20 +144,27 @@ function attachPostOrderLines(PDO $pdo, int $orderId, array $lines): void
  *
  * @return array{ok:bool, error?:string}
  */
-function assignGiftToOrder(int $orderId, int $giftItemId, int $qty, int $adminId, ?string $note = null): array
+function assignGiftToOrder(int $orderId, int $giftItemId, int $qty, ?int $adminId, ?string $note = null): array
 {
     if ($qty < 1) {
         return ['ok' => false, 'error' => 'تعداد نامعتبر است.'];
     }
 
+    $normalizedAdminId = ($adminId !== null && $adminId > 0) ? $adminId : null;
+
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $orderCheck = $pdo->prepare("SELECT id FROM orders WHERE id = ?");
+        $orderCheck = $pdo->prepare("SELECT id, status FROM orders WHERE id = ? FOR UPDATE");
         $orderCheck->execute([$orderId]);
-        if (!$orderCheck->fetch()) {
+        $orderRow = $orderCheck->fetch();
+        if (!$orderRow) {
             $pdo->rollBack();
             return ['ok' => false, 'error' => 'سفارش مورد نظر پیدا نشد.'];
+        }
+        if (($orderRow['status'] ?? '') === 'cancelled') {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'امکان افزودن هدیه به سفارش لغوشده وجود ندارد.'];
         }
 
         $stmt = $pdo->prepare("SELECT * FROM gift_items WHERE id = ? AND is_active = 1 AND is_giftable = 1 FOR UPDATE");
@@ -180,12 +187,63 @@ function assignGiftToOrder(int $orderId, int $giftItemId, int $qty, int $adminId
                 (order_id, gift_item_id, name, image, quantity, unit_cost_price, unit_selling_price, role, note, assigned_by_admin_id)
             VALUES (?, ?, ?, ?, ?, ?, 0, 'gift', ?, ?)
         ");
-        $insert->execute([$orderId, $giftItemId, $item['name'], $item['image'], $qty, $item['cost_price'], $note, $adminId]);
+        $insert->execute([$orderId, $giftItemId, $item['name'], $item['image'], $qty, $item['cost_price'], $note, $normalizedAdminId]);
 
         $pdo->commit();
         return ['ok' => true];
     } catch (Throwable $e) {
         $pdo->rollBack();
+        return ['ok' => false, 'error' => 'خطای پایگاه‌داده: ' . $e->getMessage()];
+    }
+}
+
+/**
+ * Admin action: remove an assigned free gift row from an order and restore its stock.
+ * Transactionally locks the order_gift_items row before deleting and restoring inventory.
+ *
+ * @return array{ok:bool, error?:string}
+ */
+function removeGiftFromOrder(int $orderGiftItemId, int $orderId): array
+{
+    if ($orderGiftItemId < 1 || $orderId < 1) {
+        return ['ok' => false, 'error' => 'شناسه هدیه یا سفارش نامعتبر است.'];
+    }
+
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("
+            SELECT id, gift_item_id, quantity, role
+            FROM order_gift_items
+            WHERE id = ? AND order_id = ?
+            FOR UPDATE
+        ");
+        $stmt->execute([$orderGiftItemId, $orderId]);
+        $row = $stmt->fetch();
+
+        if (!$row) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'هدیه مورد نظر روی این سفارش یافت نشد.'];
+        }
+        if (($row['role'] ?? '') !== 'gift') {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'فقط هدایای رایگان مدیر قابل حذف و بازگشت به انبار هستند.'];
+        }
+
+        if (!empty($row['gift_item_id']) && (int) $row['quantity'] > 0) {
+            $restore = $pdo->prepare("UPDATE gift_items SET stock = stock + ? WHERE id = ?");
+            $restore->execute([(int) $row['quantity'], (int) $row['gift_item_id']]);
+        }
+
+        $del = $pdo->prepare("DELETE FROM order_gift_items WHERE id = ? AND order_id = ?");
+        $del->execute([$orderGiftItemId, $orderId]);
+
+        $pdo->commit();
+        return ['ok' => true];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         return ['ok' => false, 'error' => 'خطای پایگاه‌داده: ' . $e->getMessage()];
     }
 }
@@ -243,30 +301,35 @@ function getAdminGiftItemsMetrics(): array
         FROM gift_items
     ")->fetch() ?: [];
 
-    // 2. Order usage aggregations from order_gift_items
+    // 2. Order usage aggregations from order_gift_items (paid, non-cancelled orders only)
     $orderStats = $pdo->query("
         SELECT
-            COALESCE(SUM(CASE WHEN role = 'gift' THEN quantity ELSE 0 END), 0) AS lifetime_gifted_units,
-            COALESCE(SUM(CASE WHEN role = 'post_order' THEN quantity ELSE 0 END), 0) AS lifetime_sold_units,
-            COALESCE(SUM(CASE WHEN role = 'post_order' THEN quantity * unit_selling_price ELSE 0 END), 0) AS lifetime_post_order_revenue,
-            COALESCE(SUM(CASE WHEN role = 'post_order' THEN quantity * (unit_selling_price - unit_cost_price) ELSE 0 END), 0) AS lifetime_post_order_net_profit
-        FROM order_gift_items
+            COALESCE(SUM(CASE WHEN ogi.role = 'gift' THEN ogi.quantity ELSE 0 END), 0) AS lifetime_gifted_units,
+            COALESCE(SUM(CASE WHEN ogi.role = 'post_order' THEN ogi.quantity ELSE 0 END), 0) AS lifetime_sold_units,
+            COALESCE(SUM(CASE WHEN ogi.role = 'post_order' THEN ogi.quantity * ogi.unit_selling_price ELSE 0 END), 0) AS lifetime_post_order_revenue,
+            COALESCE(SUM(CASE WHEN ogi.role = 'post_order' THEN ogi.quantity * (ogi.unit_selling_price - ogi.unit_cost_price) ELSE 0 END), 0) AS lifetime_post_order_net_profit
+        FROM order_gift_items ogi
+        JOIN orders o ON o.id = ogi.order_id
+        WHERE o.payment_status = 'paid' AND o.status != 'cancelled'
     ")->fetch() ?: [];
 
-    // 3. Attach rate: % of paid/active orders that attached at least one post-order add-on
+    // 3. Attach rate: % of paid, non-cancelled orders that attached at least one post-order add-on
     $attachQuery = $pdo->query("
         SELECT
             COUNT(DISTINCT ogi.order_id) AS post_order_orders,
-            (SELECT COUNT(*) FROM orders WHERE payment_status = 'paid' OR status NOT IN ('cancelled', 'pending')) AS total_qualifying_orders
+            (SELECT COUNT(*) FROM orders WHERE payment_status = 'paid' AND status != 'cancelled') AS total_qualifying_orders
         FROM order_gift_items ogi
+        JOIN orders o ON o.id = ogi.order_id
         WHERE ogi.role = 'post_order'
+          AND o.payment_status = 'paid'
+          AND o.status != 'cancelled'
     ")->fetch() ?: [];
 
     $postOrdersCount = (int) ($attachQuery['post_order_orders'] ?? 0);
     $totalOrdersCount = (int) ($attachQuery['total_qualifying_orders'] ?? 0);
     $attachRate = ($totalOrdersCount > 0) ? round(($postOrdersCount / $totalOrdersCount) * 100, 1) : 0.0;
 
-    // 4. Top performer item among cart add-ons
+    // 4. Top performer item among cart add-ons (paid, non-cancelled orders only)
     $topPerformer = $pdo->query("
         SELECT g.id, g.name, g.image,
                SUM(ogi.quantity) AS sold_qty,
@@ -274,7 +337,10 @@ function getAdminGiftItemsMetrics(): array
                SUM(ogi.quantity * (ogi.unit_selling_price - ogi.unit_cost_price)) AS net_profit
         FROM order_gift_items ogi
         JOIN gift_items g ON g.id = ogi.gift_item_id
+        JOIN orders o ON o.id = ogi.order_id
         WHERE ogi.role = 'post_order'
+          AND o.payment_status = 'paid'
+          AND o.status != 'cancelled'
         GROUP BY g.id, g.name, g.image
         ORDER BY sold_qty DESC, gross_rev DESC
         LIMIT 1
@@ -349,11 +415,12 @@ function getAdminGiftItemsList(string $search = '', string $roleFilter = 'all'):
     $sql = "
         SELECT
             g.*,
-            COALESCE(SUM(CASE WHEN ogi.role = 'gift' THEN ogi.quantity ELSE 0 END), 0) AS gifted_units,
-            COALESCE(SUM(CASE WHEN ogi.role = 'post_order' THEN ogi.quantity ELSE 0 END), 0) AS sold_units,
-            COALESCE(SUM(CASE WHEN ogi.role = 'post_order' THEN ogi.quantity * ogi.unit_selling_price ELSE 0 END), 0) AS gross_revenue
+            COALESCE(SUM(CASE WHEN o.id IS NOT NULL AND ogi.role = 'gift' THEN ogi.quantity ELSE 0 END), 0) AS gifted_units,
+            COALESCE(SUM(CASE WHEN o.id IS NOT NULL AND ogi.role = 'post_order' THEN ogi.quantity ELSE 0 END), 0) AS sold_units,
+            COALESCE(SUM(CASE WHEN o.id IS NOT NULL AND ogi.role = 'post_order' THEN ogi.quantity * ogi.unit_selling_price ELSE 0 END), 0) AS gross_revenue
         FROM gift_items g
         LEFT JOIN order_gift_items ogi ON ogi.gift_item_id = g.id
+        LEFT JOIN orders o ON o.id = ogi.order_id AND o.payment_status = 'paid' AND o.status != 'cancelled'
         WHERE {$whereSql}
         GROUP BY g.id
         ORDER BY g.sort_order ASC, g.id DESC

@@ -35,12 +35,26 @@ if (preg_match('/^\+?98(9[0-9]{9})$/', $normalizedPhone, $m)) {
 $sendResult = VerificationService::sendCode((int) $result['customer_id'], 'phone', $normalizedPhone);
 $maskedPhone = maskCustomerTarget($normalizedPhone, 'phone');
 
+if (!$sendResult['ok']) {
+    $status = !empty($sendResult['wait_seconds']) ? 429 : 503;
+    jsonResponse([
+        'ok' => false,
+        'step' => 'verify_phone',
+        'masked_phone' => $maskedPhone,
+        'wait_seconds' => $sendResult['wait_seconds'] ?? null,
+        'message' => $sendResult['error'] ?? 'امکان ارسال کد تایید در حال حاضر وجود ندارد.',
+    ], $status);
+}
+
+$msg = !empty($sendResult['not_configured'])
+    ? 'سرویس پیامک در حال حاضر پیکربندی نشده است؛ لطفاً با پشتیبانی تماس بگیرید.'
+    : "کد تایید ۶ رقمی به شماره {$maskedPhone} پیامک شد.";
+
 jsonResponse([
     'ok' => true,
     'step' => 'verify_phone',
     'masked_phone' => $maskedPhone,
-    'wait_seconds' => $sendResult['wait_seconds'] ?? 60,
-    'message' => $sendResult['ok']
-        ? "کد تایید ۶ رقمی به شماره {$maskedPhone} پیامک شد."
-        : ($sendResult['error'] ?? 'کد تایید برای شما ارسال شد.'),
+    'not_configured' => !empty($sendResult['not_configured']),
+    'wait_seconds' => 60,
+    'message' => $msg,
 ]);

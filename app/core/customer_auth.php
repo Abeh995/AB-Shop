@@ -33,6 +33,24 @@ function requireCustomer(): void
     }
 }
 
+/**
+ * Ensure the logged-in customer has verified their mobile phone before entering
+ * checkout or card-to-card upload flows. Redirects to /verify-phone with a safe return path.
+ */
+function requireVerifiedCustomerPhone(string $nextPath = '/checkout'): void
+{
+    $customer = currentCustomer();
+    if (!$customer) {
+        redirect('/login?next=' . urlencode(sanitizeAuthNextPath($nextPath, '/checkout')));
+    }
+    if (empty($customer['phone_verified_at'])) {
+        $_SESSION['pending_customer_id'] = (int) $customer['id'];
+        $_SESSION['pending_auth_next'] = sanitizeAuthNextPath($nextPath, '/checkout');
+        setFlash('info', 'برای ادامه ثبت سفارش، ابتدا شماره موبایل خود را تایید کنید.');
+        redirect('/verify-phone');
+    }
+}
+
 function currentCustomer(): ?array
 {
     if (!isCustomerLoggedIn()) return null;

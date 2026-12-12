@@ -17,6 +17,26 @@ if (!$order) {
     return;
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verifyCsrf();
+    $action = trim((string) ($_POST['action'] ?? ''));
+
+    if ($action === 'upload_receipt') {
+        $file = $_FILES['receipt_file'] ?? null;
+        $res = is_array($file)
+            ? OrderService::resubmitCustomerCardToCardReceipt((int) $order['id'], (int) $customer['id'], $file)
+            : ['ok' => false, 'error' => 'هیچ فایلی انتخاب نشده است.'];
+        setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? 'رسید جدید با موفقیت ثبت شد و در انتظار بررسی قرار گرفت.' : $res['error']);
+        redirect('/account/order/' . $order['order_code']);
+    }
+
+    if ($action === 'cancel_order') {
+        $res = OrderService::cancelOrderByCustomer((int) $order['id'], (int) $customer['id']);
+        setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? 'سفارش شما لغو شد.' : $res['error']);
+        redirect('/account/order/' . $order['order_code']);
+    }
+}
+
 $itemsStmt = db()->prepare("SELECT * FROM order_items WHERE order_id = ?");
 $itemsStmt->execute([$order['id']]);
 $items = $itemsStmt->fetchAll();
@@ -25,6 +45,10 @@ $items = $itemsStmt->fetchAll();
 // intentionally excluded here — they're an internal/admin-facing record,
 // not something the customer needs itemized on their own order view).
 $orderGiftItems = array_filter(getOrderGiftItems($order['id']), fn($gi) => $gi['role'] === 'post_order');
+
+$canRetryPayment = OrderService::canRetryZarinpalPayment($order);
+$canUploadReceipt = OrderService::canResubmitCardToCardReceipt($order);
+$canCancelOrder = OrderService::canCustomerCancelOrder($order);
 
 $statusLabels = [
     'pending' => 'در انتظار بررسی', 'confirmed' => 'تأیید شده', 'processing' => 'در حال پردازش',
@@ -35,4 +59,7 @@ $paymentLabels = ['unpaid' => 'در انتظار پرداخت/بررسی', 'paid
 $paymentMethodLabels = ['zarinpal' => 'زرین‌پال', 'card_to_card' => 'کارت‌به‌کارت'];
 
 $pageTitle = 'سفارش ' . $order['order_code'];
-renderView('site/account_order', compact('pageTitle', 'order', 'items', 'statusLabels', 'orderGiftItems', 'paymentLabels', 'paymentMethodLabels'));
+renderView('site/account_order', compact(
+    'pageTitle', 'order', 'items', 'statusLabels', 'orderGiftItems',
+    'paymentLabels', 'paymentMethodLabels', 'canRetryPayment', 'canUploadReceipt', 'canCancelOrder'
+));

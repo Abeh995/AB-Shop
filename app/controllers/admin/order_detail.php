@@ -22,10 +22,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $giftItemId = (int) ($_POST['gift_item_id'] ?? 0);
         $qty = (int) ($_POST['quantity'] ?? 1);
         $note = trim($_POST['note'] ?? '') ?: null;
-        $adminId = (int) ($_SESSION['admin_id'] ?? 0);
+        $rawAdminId = (int) ($_SESSION['admin_id'] ?? 0);
+        $adminId = $rawAdminId > 0 ? $rawAdminId : null;
 
         $result = assignGiftToOrder($id, $giftItemId, $qty, $adminId, $note);
         setFlash($result['ok'] ? 'success' : 'error', $result['ok'] ? 'هدیه به سفارش اضافه شد.' : $result['error']);
+        redirect('order_detail.php?id=' . $id);
+    }
+
+    if ($action === 'remove_gift') {
+        $result = removeGiftFromOrder((int) ($_POST['order_gift_item_id'] ?? 0), $id);
+        setFlash($result['ok'] ? 'success' : 'error', $result['ok'] ? 'هدیه از سفارش حذف شد و موجودی آن به انبار بازگشت.' : $result['error']);
         redirect('order_detail.php?id=' . $id);
     }
 
@@ -52,16 +59,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'verify_c2c') {
         $decision = ($_POST['decision'] ?? '') === 'approved';
         $reason = trim((string) ($_POST['reason'] ?? ''));
-        if (!$decision && $reason !== '') {
-            $res = OrderService::rejectCardToCardReceiptWithReason($id, $reason);
+        $rejectMode = ($_POST['reject_mode'] ?? 'await_resubmit') === 'cancel' ? 'cancel' : 'await_resubmit';
+        if ($decision) {
+            $res = OrderService::verifyCardToCardReceipt($id, true);
+            $okMsg = 'فیش کارت‌به‌کارت تأیید شد.';
         } else {
-            $res = OrderService::verifyCardToCardReceipt($id, $decision);
+            $res = OrderService::rejectCardToCardReceiptWithReason($id, $reason, $rejectMode);
+            $okMsg = $rejectMode === 'cancel'
+                ? 'فیش کارت‌به‌کارت رد شد، سفارش لغو گردید و موجودی به انبار بازگردانده شد.'
+                : 'فیش کارت‌به‌کارت رد شد و سفارش در انتظار ارسال فیش اصلاح‌شده باقی ماند.';
         }
-        setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? ($decision ? 'فیش کارت‌به‌کارت تأیید شد.' : 'فیش کارت‌به‌کارت رد شد.') : $res['error']);
+        setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? $okMsg : $res['error']);
         redirect('order_detail.php?id=' . $id);
     }
 
-    if ($action === 'update_status' || isset($_POST['status'])) {
+    if ($action === 'update_status') {
         $newStatus = trim($_POST['status'] ?? '');
         if (isset($statusLabels[$newStatus])) {
             if ($newStatus !== $order['status']) {

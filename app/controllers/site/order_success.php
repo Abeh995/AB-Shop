@@ -4,15 +4,20 @@
  */
 
 $code = $_GET['code'] ?? '';
-
-$stmt = db()->prepare("SELECT * FROM orders WHERE order_code = ? LIMIT 1");
-$stmt->execute([$code]);
-$order = $stmt->fetch();
+$order = OrderService::findByCodeForCurrentViewer($code);
 
 if (!$order) {
     http_response_code(404);
     require __DIR__ . '/not_found.php';
     return;
+}
+
+if (
+    ($order['payment_method'] ?? '') === 'zarinpal'
+    && in_array((string) ($order['payment_status'] ?? ''), ['unpaid', 'failed'], true)
+    && (float) ($order['total'] ?? 0) > 0
+) {
+    redirect('/order/failed/' . $order['order_code']);
 }
 
 $pageTitle = 'ثبت سفارش موفق';

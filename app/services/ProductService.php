@@ -471,7 +471,7 @@ function saveProduct(array $data, array $files, int $adminId): array
             for ($i = 0; $i < count($sizes); $i++) {
                 $sz = trim($sizes[$i] ?? '');
                 $cl = trim($colors[$i] ?? '');
-                $st = (int) ($vstocks[$i] ?? 0);
+                $st = max(0, (int) ($vstocks[$i] ?? 0));
                 $vcpRaw = trim($vcostPrices[$i] ?? '');
                 $vcp = $vcpRaw === '' ? null : (int) preg_replace('/\D/', '', $vcpRaw);
                 $existingId = (int) ($variantIdsIn[$i] ?? 0);
@@ -505,10 +505,12 @@ function saveProduct(array $data, array $files, int $adminId): array
             }
         }
 
-        // Delete removed variants
-        $idsToDelete = array_diff(array_keys($oldVariantsById), $submittedVariantIds);
+        // Delete removed variants and clean up cart rows referencing them
+        $idsToDelete = array_values(array_diff(array_keys($oldVariantsById), $submittedVariantIds));
         if ($idsToDelete) {
             $placeholders = implode(',', array_fill(0, count($idsToDelete), '?'));
+            $pdo->prepare("DELETE FROM cart_items WHERE product_id = ? AND variant_id IN ($placeholders)")
+                ->execute([$productId, ...$idsToDelete]);
             $pdo->prepare("DELETE FROM product_variants WHERE id IN ($placeholders) AND product_id = ?")
                 ->execute([...$idsToDelete, $productId]);
         }

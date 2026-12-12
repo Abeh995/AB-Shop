@@ -190,7 +190,7 @@ function getFinancialSummary(string $startDate, string $endDate): array
     $ordersStmt = $pdo->prepare("
         SELECT id, discount_total, shipping_cost, shipping_actual_cost
         FROM orders 
-        WHERE DATE(created_at) BETWEEN ? AND ? AND status != 'cancelled'
+        WHERE DATE(created_at) BETWEEN ? AND ? AND status != 'cancelled' AND payment_status = 'paid'
     ");
     $ordersStmt->execute([$startDate, $endDate]);
     $orders = $ordersStmt->fetchAll();
@@ -419,7 +419,7 @@ function getFinancialDailyTrends(string $startDate, string $endDate): array
             COALESCE(SUM(shipping_cost), 0) AS shipping_revenue,
             COALESCE(SUM(CASE WHEN shipping_actual_cost IS NOT NULL THEN shipping_actual_cost ELSE shipping_cost END), 0) AS shipping_cost
         FROM orders
-        WHERE DATE(created_at) BETWEEN ? AND ? AND status != 'cancelled'
+        WHERE DATE(created_at) BETWEEN ? AND ? AND status != 'cancelled' AND payment_status = 'paid'
         GROUP BY DATE(created_at)
     ");
     $ordersStmt->execute([$startDate, $endDate]);
@@ -436,7 +436,7 @@ function getFinancialDailyTrends(string $startDate, string $endDate): array
             COALESCE(SUM(CASE WHEN oi.unit_cost_price IS NOT NULL THEN oi.unit_cost_price * oi.quantity ELSE 0 END) , 0) AS product_cost
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
-        WHERE DATE(o.created_at) BETWEEN ? AND ? AND o.status != 'cancelled'
+        WHERE DATE(o.created_at) BETWEEN ? AND ? AND o.status != 'cancelled' AND o.payment_status = 'paid'
         GROUP BY DATE(o.created_at)
     ");
     $itemsStmt->execute([$startDate, $endDate]);
@@ -453,7 +453,7 @@ function getFinancialDailyTrends(string $startDate, string $endDate): array
             COALESCE(SUM(ogi.unit_cost_price * ogi.quantity), 0) AS gift_cost
         FROM order_gift_items ogi
         JOIN orders o ON o.id = ogi.order_id
-        WHERE DATE(o.created_at) BETWEEN ? AND ? AND o.status != 'cancelled'
+        WHERE DATE(o.created_at) BETWEEN ? AND ? AND o.status != 'cancelled' AND o.payment_status = 'paid'
         GROUP BY DATE(o.created_at)
     ");
     $giftsStmt->execute([$startDate, $endDate]);
@@ -538,7 +538,7 @@ function getTopProfitProducts(string $startDate, string $endDate, int $limit = 5
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
         LEFT JOIN products p ON p.id = oi.product_id
-        WHERE DATE(o.created_at) BETWEEN ? AND ? AND o.status != 'cancelled'
+        WHERE DATE(o.created_at) BETWEEN ? AND ? AND o.status != 'cancelled' AND o.payment_status = 'paid'
         GROUP BY oi.product_id, oi.product_name, p.image, p.price, p.cost_price
         ORDER BY total_profit DESC
         LIMIT " . (int)$limit;
@@ -590,7 +590,7 @@ function getPaymentMethodBreakdown(string $startDate, string $endDate): array
             SUM(CASE WHEN payment_status = 'paid' THEN 1 ELSE 0 END) AS paid_count,
             COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total ELSE 0 END), 0) AS paid_amount
         FROM orders
-        WHERE DATE(created_at) BETWEEN ? AND ? AND status != 'cancelled'
+        WHERE DATE(created_at) BETWEEN ? AND ? AND status != 'cancelled' AND payment_status = 'paid'
         GROUP BY payment_method
         ORDER BY total_amount DESC
     ");
@@ -640,7 +640,7 @@ function getShippingMethodFinancialBreakdown(string $startDate, string $endDate)
             COALESCE(SUM(shipping_cost), 0) AS shipping_revenue,
             COALESCE(SUM(CASE WHEN shipping_actual_cost IS NOT NULL THEN shipping_actual_cost ELSE shipping_cost END), 0) AS shipping_cost
         FROM orders
-        WHERE DATE(created_at) BETWEEN ? AND ? AND status != 'cancelled'
+        WHERE DATE(created_at) BETWEEN ? AND ? AND status != 'cancelled' AND payment_status = 'paid'
         GROUP BY COALESCE(NULLIF(TRIM(shipping_method_name), ''), 'روش پیش‌فرض')
         ORDER BY shipping_revenue DESC
     ");
@@ -695,6 +695,7 @@ function getIncompleteCostProducts(string $startDate, string $endDate, int $limi
         LEFT JOIN products p ON p.id = oi.product_id
         WHERE DATE(o.created_at) BETWEEN ? AND ? 
           AND o.status != 'cancelled' 
+          AND o.payment_status = 'paid'
           AND oi.unit_cost_price IS NULL
         GROUP BY oi.product_id, oi.product_name, p.price, p.cost_price, p.image
         ORDER BY impacted_orders DESC
@@ -748,7 +749,7 @@ function getFinancialExportRows(string $startDate, string $endDate): array
             o.status,
             o.created_at
         FROM orders o
-        WHERE DATE(o.created_at) BETWEEN ? AND ? AND o.status != 'cancelled'
+        WHERE DATE(o.created_at) BETWEEN ? AND ? AND o.status != 'cancelled' AND o.payment_status = 'paid'
         ORDER BY o.created_at DESC
     ");
     $stmt->execute([$startDate, $endDate]);
@@ -943,7 +944,7 @@ function getInventoryValuationReport(): array
         SELECT oi.product_id, SUM(oi.quantity) AS sold_qty_60d
         FROM order_items oi
         INNER JOIN orders o ON o.id = oi.order_id
-        WHERE o.status NOT IN ('cancelled') AND o.created_at >= ?
+        WHERE o.status NOT IN ('cancelled') AND o.payment_status = 'paid' AND o.created_at >= ?
         GROUP BY oi.product_id
     ");
     $salesStmt->execute([$cutoffDate . ' 00:00:00']);

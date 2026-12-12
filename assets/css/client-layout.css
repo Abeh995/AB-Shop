@@ -97,6 +97,9 @@
     justify-content: center;
     padding: 0 3px;
   }
+  .cart-count[hidden] {
+    display: none;
+  }
   .nav-toggle {
     display: none;
     background: none;
@@ -600,6 +603,9 @@
     justify-content: center;
     box-shadow: var(--dock-badge-shadow);
     border: 1.5px solid var(--color-white);
+  }
+  .dock-cart-badge[hidden] {
+    display: none;
   }
   @media (min-width: 861px) {
     .dock-container {

@@ -153,16 +153,17 @@ function isStorefrontAjaxRequest(): bool
  * Unified progressive-enhancement responder for cart, coupon, and post-order mutations.
  * Returns fresh workspace HTML fragment on XHR without setting session flash; falls back to redirect otherwise.
  */
-function respondCartMutation(bool $ok, string $message = '', bool $flashOnRedirect = true): void
+function respondCartMutation(bool $ok, string $message = '', bool $flashOnRedirect = true, array $extra = []): void
 {
     if (isStorefrontAjaxRequest()) {
         $workspace = getStorefrontCartWorkspaceData();
-        jsonResponse([
+        jsonResponse(array_merge([
             'ok' => $ok,
             'message' => $message,
             'cartCount' => cartCount(),
+            'cartLineCount' => count($workspace['cart']['items'] ?? []),
             'html' => render_site_component('cart_workspace', $workspace),
-        ]);
+        ], $extra));
     }
 
     if ($flashOnRedirect && $message !== '') {

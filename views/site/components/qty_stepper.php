@@ -29,6 +29,7 @@ $ariaLabel = isset($ariaLabel) && (string) $ariaLabel !== '' ? (string) $ariaLab
            value="<?= (int) $value ?>"
            min="<?= (int) $min ?>"
            max="<?= (int) $max ?>"
+           autocomplete="off"
            aria-label="<?= e($ariaLabel) ?>">
     <button type="button" class="c-qty__btn c-qty__btn--plus qty-plus" data-ab-qty-plus aria-label="افزایش تعداد">+</button>
 </div>

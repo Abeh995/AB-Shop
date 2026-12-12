@@ -84,9 +84,12 @@ $headerLoggedIn = isCustomerLoggedIn();
 <?php if (!empty($preloadHeroImageAttrs) && is_array($preloadHeroImageAttrs)): ?>
 <!-- Core Web Vitals: Preload LCP Candidate Image -->
 <link rel="preload" as="image"
-      href="<?= e($preloadHeroImageAttrs['src']) ?>"
-      <?= !empty($preloadHeroImageAttrs['srcset']) ? 'imagesrcset="' . e($preloadHeroImageAttrs['srcset']) . '" ' : '' ?>
+      <?php if (!empty($preloadHeroImageAttrs['srcset'])): ?>
+      imagesrcset="<?= e($preloadHeroImageAttrs['srcset']) ?>"
       <?= !empty($preloadHeroImageAttrs['sizes']) ? 'imagesizes="' . e($preloadHeroImageAttrs['sizes']) . '" ' : '' ?>
+      <?php else: ?>
+      href="<?= e($preloadHeroImageAttrs['src']) ?>"
+      <?php endif; ?>
       type="<?= e($preloadHeroImageAttrs['type'] ?? 'image/webp') ?>"
       fetchpriority="high">
 <?php elseif (!empty($preloadHeroImage)): ?>
@@ -298,7 +301,7 @@ if (!empty($jsonLd)) {
 
         <a href="/cart" class="cart-link">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-            <span class="cart-count" id="cartCount"><?= cartCount() ?></span>
+            <span class="cart-count" id="cartCount"<?= $headerCartQty <= 0 ? ' hidden' : '' ?>><?= max(0, $headerCartQty) ?></span>
         </a>
 
         <?php if (isCustomerLoggedIn()): ?>
@@ -334,13 +337,19 @@ if (!empty($jsonLd)) {
     </div>
 </header>
 
-<?php if ($announcementBarEnabled && $announcementBarText !== ''): ?>
+<?php if ($announcementBarEnabled && $announcementBarText !== ''):
+    $announcementSafeHtml = preg_replace(
+        '/(?<!\w)(@[A-Za-z0-9._-]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/',
+        '<bdi dir="ltr">$1</bdi>',
+        e($announcementBarText)
+    );
+?>
 <div class="announcement-bar">
     <div class="container">
         <?php if ($announcementBarLink !== ''): ?>
-            <a href="<?= e($announcementBarLink) ?>" target="_blank" rel="noopener"><?= e($announcementBarText) ?></a>
+            <a href="<?= e($announcementBarLink) ?>" target="_blank" rel="noopener"><?= $announcementSafeHtml ?></a>
         <?php else: ?>
-            <span><?= e($announcementBarText) ?></span>
+            <span><?= $announcementSafeHtml ?></span>
         <?php endif; ?>
     </div>
 </div>

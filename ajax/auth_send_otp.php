@@ -32,11 +32,22 @@ $target = $lookup['target'];
 
 $sendResult = VerificationService::sendCode((int) $customer['id'], $channel, $target);
 if (!$sendResult['ok']) {
+    $status = !empty($sendResult['wait_seconds']) ? 429 : 503;
     jsonResponse([
         'ok' => false,
         'message' => $sendResult['error'] ?? 'امکان ارسال کد در حال حاضر وجود ندارد.',
         'wait_seconds' => $sendResult['wait_seconds'] ?? null,
-    ], 429);
+    ], $status);
+}
+
+if (!empty($sendResult['not_configured'])) {
+    jsonResponse([
+        'ok' => false,
+        'not_configured' => true,
+        'message' => $channel === 'phone'
+            ? 'سرویس پیامک در حال حاضر پیکربندی نشده است؛ لطفاً با پشتیبانی تماس بگیرید.'
+            : 'سرویس ایمیل در حال حاضر پیکربندی نشده است؛ لطفاً با پشتیبانی تماس بگیرید.',
+    ], 503);
 }
 
 $masked = maskCustomerTarget($target, $channel);
