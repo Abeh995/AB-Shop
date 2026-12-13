@@ -106,8 +106,30 @@ $cardFormatted = implode(' - ', array_map('toPersianDigits', $cardBlocks));
                                 <div class="c2c-dropzone-text">
                                     <strong>تصویر فیش را اینجا بکشید</strong> یا برای انتخاب کلیک کنید
                                 </div>
+                                <?php
+                                $parseIniBytes = static function (string $val): int {
+                                    $val = trim($val);
+                                    if ($val === '') return 0;
+                                    $num = (int) $val;
+                                    $unit = strtolower(substr($val, -1));
+                                    return match ($unit) {
+                                        'g' => $num * 1024 * 1024 * 1024,
+                                        'm' => $num * 1024 * 1024,
+                                        'k' => $num * 1024,
+                                        default => $num,
+                                    };
+                                };
+                                $serverUploadBytes = min(
+                                    array_filter([
+                                        $parseIniBytes((string) ini_get('upload_max_filesize')),
+                                        $parseIniBytes((string) ini_get('post_max_size')),
+                                        31457280,
+                                    ])
+                                );
+                                $maxUploadMb = max(1, (int) floor(($serverUploadBytes ?: 2097152) / 1048576));
+                                ?>
                                 <div class="c2c-dropzone-sub">
-                                    فرمت‌های مجاز: JPG، PNG، WebP (حداکثر ۵ مگابایت)
+                                    فرمت‌های مجاز: JPG، PNG، WebP (حداکثر <?= toPersianDigits((string) $maxUploadMb) ?> مگابایت)
                                 </div>
                             </div>
 

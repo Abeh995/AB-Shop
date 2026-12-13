@@ -67,7 +67,13 @@
       return;
     }
 
-    const esc = window.ABClient && ABClient.fmt ? ABClient.fmt.esc : function (s) { return String(s); };
+    const esc = window.ABClient && ABClient.fmt && typeof ABClient.fmt.esc === 'function'
+      ? ABClient.fmt.esc
+      : function (s) {
+          return String(s).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+          });
+        };
     listEl.innerHTML = items.map(function (term) {
       return '<span class="search-recent-chip-wrap">' +
         '<button type="button" class="search-recent-chip-btn" data-ab-recent-term="' + esc(term) + '">' + esc(term) + '</button>' +

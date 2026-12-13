@@ -313,7 +313,7 @@ foreach ($ordersData['orders'] as $ord) {
                                         <span style="font-size:0.68rem; color:var(--brand-primary); font-weight:700;">+ <?= toPersianDigits((string)($itemsCount - 2)) ?> قلم دیگر...</span>
                                     <?php endif; ?>
                                     <?php if (!empty($o['has_gift'])): ?>
-                                        <span class="item-gift-badge">🎁 هدیه بعد از سبد</span>
+                                        <span class="item-gift-badge">پیشنهاد بعد از سبد / هدیه</span>
                                     <?php endif; ?>
                                 </div>
                             </td>

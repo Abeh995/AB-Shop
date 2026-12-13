@@ -65,23 +65,27 @@ if ($heroBannerEnabled && !empty($heroBannerImage)) {
     $homeHeroImageKind = 'banner';
     $homeHeroImageAlt = $heroBannerTitle !== '' ? $heroBannerTitle : SITE_NAME;
 } else {
+    $fallbackHeroProduct = null;
     foreach ([$featured, $newest] as $productList) {
         foreach ($productList as $heroProduct) {
-            if (!empty($heroProduct['image']) && is_file(UPLOAD_DIR . $heroProduct['image'])) {
+            if (empty($heroProduct['image']) || !is_file(UPLOAD_DIR . $heroProduct['image'])) continue;
+            if ((int) ($heroProduct['effective_stock'] ?? 0) > 0) {
                 $heroFilename = $heroProduct['image'];
                 $homeHeroImageAlt = $heroProduct['name'] ?? SITE_NAME;
+                $fallbackHeroProduct = null;
                 break 2;
             }
+            $fallbackHeroProduct ??= $heroProduct;
         }
+    }
+    if ($heroFilename === '' && $fallbackHeroProduct !== null) {
+        [$heroFilename, $homeHeroImageAlt] = [$fallbackHeroProduct['image'], $fallbackHeroProduct['name'] ?? SITE_NAME];
     }
     if ($heroFilename === '') {
         foreach ($categories as $heroCategory) {
-            if (!empty($heroCategory['image']) && is_file(UPLOAD_DIR . $heroCategory['image'])) {
-                $heroFilename = $heroCategory['image'];
-                $homeHeroImageKind = 'category';
-                $homeHeroImageAlt = $heroCategory['name'] ?? SITE_NAME;
-                break;
-            }
+            if (empty($heroCategory['image']) || !is_file(UPLOAD_DIR . $heroCategory['image'])) continue;
+            [$heroFilename, $homeHeroImageKind, $homeHeroImageAlt] = [$heroCategory['image'], 'category', $heroCategory['name'] ?? SITE_NAME];
+            break;
         }
     }
 }

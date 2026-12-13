@@ -39,7 +39,7 @@ foreach ($path in @("uploads\.htaccess", "uploads\products\.gitkeep", "uploads\b
     if (Test-Path (Join-Path $Root $path)) { Copy-Path $path }
 }
 
-# Never include secrets, database files, docs, development skills, Git metadata, or runtime uploads.
+# Never include secrets, database files, docs, development skills, _dev_temp/, Git metadata, or runtime uploads.
 $Zip = Join-Path $Dist ("AB-Socks-v{0}-deploy.zip" -f $Version)
 $seven = @("$env:ProgramFiles\7-Zip\7z.exe", "$env:ProgramFiles(x86)\7-Zip\7z.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($seven) {

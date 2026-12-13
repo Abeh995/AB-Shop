@@ -212,7 +212,7 @@ function getStoreSettingsData(): array
         'heroBannerTitle'           => getSetting('hero_banner_title', 'کالکشن جدید و خاص جوراب‌های AB'),
         'heroBannerSubtitle'        => getSetting('hero_banner_subtitle', 'تنوع بی‌نظیر طرح‌ها و رنگ‌ها با الیاف ۱۰۰٪ نخ‌پنبه و بالاترین دوام'),
         'heroBannerCtaText'         => getSetting('hero_banner_cta_text', 'مشاهده همه محصولات'),
-        'heroBannerCtaUrl'          => getSetting('hero_banner_cta_url', '/categories.php'),
+        'heroBannerCtaUrl'          => getSetting('hero_banner_cta_url', '/categories'),
 
         // Trust Bar / Value Propositions
         'trustBarEnabled'           => getSetting('trust_bar_enabled', '1') === '1',

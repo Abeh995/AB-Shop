@@ -39,19 +39,39 @@ foreach ($orders as $o) {
         'status'        => $o['status'],
         'status_label'  => $statusLabels[$o['status']] ?? $o['status'],
         'notes'         => $o['notes'] ?? '',
-        'items'         => array_map(function($it) {
-            return [
-                'name'  => $it['product_name'] . ($it['variant_label'] ? ' (' . $it['variant_label'] . ')' : ''),
-                'qty'   => (int)$it['quantity'],
-                'price' => formatPrice($it['unit_price']),
-                'total' => formatPrice($it['line_total']),
-            ];
-        }, $o['items'] ?? []),
+        'items'         => array_merge(
+            array_map(function($it) {
+                return [
+                    'name'  => $it['product_name'] . ($it['variant_label'] ? ' (' . $it['variant_label'] . ')' : ''),
+                    'qty'   => (int)$it['quantity'],
+                    'price' => formatPrice($it['unit_price']),
+                    'total' => formatPrice($it['line_total']),
+                ];
+            }, $o['items'] ?? []),
+            ((int)($o['gift_items_total'] ?? 0) > 0) ? [[
+                'name'  => 'پیشنهاد بعد از سبد',
+                'qty'   => 1,
+                'price' => formatPrice((int)$o['gift_items_total']),
+                'total' => formatPrice((int)$o['gift_items_total']),
+            ]] : [],
+            ((int)($o['shipping_cost'] ?? 0) > 0) ? [[
+                'name'  => 'هزینه ارسال' . (!empty($o['shipping_method_name']) ? ' (' . $o['shipping_method_name'] . ')' : ''),
+                'qty'   => 1,
+                'price' => formatPrice((int)$o['shipping_cost']),
+                'total' => formatPrice((int)$o['shipping_cost']),
+            ]] : [],
+            ((int)($o['discount_total'] ?? 0) > 0) ? [[
+                'name'  => 'تخفیف کوپن' . (!empty($o['coupon_code']) ? ' (' . $o['coupon_code'] . ')' : ''),
+                'qty'   => 1,
+                'price' => '−' . formatPrice((int)$o['discount_total']),
+                'total' => '−' . formatPrice((int)$o['discount_total']),
+            ]] : []
+        ),
     ];
 }
 ?>
 
-<main class="dash-workspace c2c-workspace">
+<div class="dash-workspace c2c-workspace">
 
     <!-- =================================================================== -->
     <!-- 1. Active Store Destination Bank Banner (Reference Header)          -->
@@ -417,12 +437,12 @@ foreach ($orders as $o) {
         <?php endif; ?>
     </div>
 
-</main>
+</div>
 
 <!-- ======================================================================= -->
 <!-- 5. Split-View Receipt Inspection Workstation Modal                      -->
 <!-- ======================================================================= -->
-<div id="inspectModal" class="c2c-modal-backdrop" onclick="closeInspectModal()">
+<div id="inspectModal" class="c2c-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="wsOrderCode" onclick="closeInspectModal()">
     <div class="c2c-modal-window c2c-inspect-window" onclick="event.stopPropagation()">
         <!-- Workstation Header -->
         <div class="c2c-modal-header">
@@ -432,12 +452,12 @@ foreach ($orders as $o) {
                 <span class="c2c-ws-cust" id="wsCustomerName">-</span>
             </div>
             <div class="c2c-ws-header-nav">
-                <button type="button" class="c2c-btn-nav-step" onclick="stepInspectOrder(-1)" title="فیش قبلی (کلید ←)">
-                    <span>→ فیش بعدی</span>
+                <button type="button" class="c2c-btn-nav-step" onclick="stepInspectOrder(-1)" title="فیش قبلی (کلید →)">
+                    <span>→ فیش قبلی</span>
                 </button>
                 <span class="c2c-step-pos" id="wsNavPos">- / -</span>
-                <button type="button" class="c2c-btn-nav-step" onclick="stepInspectOrder(1)" title="فیش بعدی (کلید →)">
-                    <span>فیش قبلی ←</span>
+                <button type="button" class="c2c-btn-nav-step" onclick="stepInspectOrder(1)" title="فیش بعدی (کلید ←)">
+                    <span>فیش بعدی ←</span>
                 </button>
                 <button type="button" class="c2c-modal-close-btn" onclick="closeInspectModal()" title="بستن (Esc)">✕</button>
             </div>
@@ -487,7 +507,7 @@ foreach ($orders as $o) {
                         <span>کارت مقصد فروشگاه:</span>
                     </div>
                     <div class="c2c-dest-num" dir="ltr"><?= e(chunk_split($storeCard['number'], 4, ' ')) ?></div>
-                    <div class="c2c-dest-holder">به نام: <strong><?= e($storeCard['holder']) ?></strong> (<?= e($storeCard['bank']) ?>)</div>
+                    <div class="c2c-dest-holder">به نام: <strong><?= e($storeCard['holder']) ?></strong><?php if (!empty($storeCard['bank'])): ?> (<?= e($storeCard['bank']) ?>)<?php endif; ?></div>
                 </div>
                 <?php endif; ?>
 

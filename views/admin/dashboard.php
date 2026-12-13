@@ -211,7 +211,7 @@ if (!empty($pathCoords)) {
                 <!-- Status Filter Pills -->
                 <div class="dash-filter-row">
                     <div class="dash-filter-pills">
-                        <button type="button" class="dash-pill-btn active" onclick="filterDashOrders('all', this)">همه (<?= count($recentOrders) ?>)</button>
+                        <button type="button" class="dash-pill-btn active" onclick="filterDashOrders('all', this)">همه اخیر (<?= count($recentOrders) ?>)</button>
                         <button type="button" class="dash-pill-btn" onclick="filterDashOrders('pending', this)">در انتظار بررسی</button>
                         <button type="button" class="dash-pill-btn" onclick="filterDashOrders('shipped', this)">ارسال شده</button>
                         <button type="button" class="dash-pill-btn" onclick="filterDashOrders('delivered', this)">تحویل شده</button>

@@ -122,18 +122,22 @@ class OrderService
             }
         }
 
+        $shipping = calculateShippingCost($data['province'], $cart['subtotal']);
+        $shippingCost = $shipping['cost'];
+
         $couponRow = null;
         $discount = 0;
         $appliedCoupon = $_SESSION['coupon'] ?? null;
         if ($appliedCoupon) {
             $customerPhone = $data['phone'] ?? null;
             $checkCustomerId = isCustomerLoggedIn() ? (int) $_SESSION['customer_id'] : null;
-            $check = CouponService::validate($appliedCoupon['code'], $cart['subtotal'], $customerPhone, null, $cart['items'] ?? [], $checkCustomerId);
+            $check = CouponService::validate($appliedCoupon['code'], $cart['subtotal'], $customerPhone, (int) $shippingCost, $cart['items'] ?? [], $checkCustomerId);
             if ($check['ok']) {
-                $discount = $check['discount'];
+                $discount = (int) $check['discount'];
                 $couponRow = $check['coupon'];
             } else {
                 unset($_SESSION['coupon']);
+                return ['ok' => false, 'error' => 'کد تخفیف اعمال‌شده دیگر معتبر نیست: ' . ($check['message'] ?? '') . ' لطفاً سبد خرید را بررسی و دوباره تلاش کنید.', 'order_id' => null, 'order_code' => null, 'total' => null];
             }
         }
 
@@ -145,8 +149,6 @@ class OrderService
             return ['ok' => false, 'error' => $errMsg, 'order_id' => null, 'order_code' => null, 'total' => null];
         }
         $giftItemsTotal = $postOrderResult['total'];
-        $shipping = calculateShippingCost($data['province'], $cart['subtotal']);
-        $shippingCost = $shipping['cost'];
         if ($couponRow && ($couponRow['type'] ?? '') === 'free_shipping') {
             $discount = (int) $shippingCost;
         }
@@ -166,17 +168,18 @@ class OrderService
             $orderCode = generateOrderCode();
             $customerId = isCustomerLoggedIn() ? (int) $_SESSION['customer_id'] : null;
 
+            $c2cSubmittedAt = ($paymentMethod === 'card_to_card') ? date('Y-m-d H:i:s') : null;
             $stmt = $pdo->prepare("INSERT INTO orders
                 (customer_id, order_code, customer_name, phone, email, province, city, address, postal_code, notes,
                  subtotal, discount_total, shipping_cost, shipping_method_name, shipping_actual_cost, gift_items_total, total,
                  coupon_code, coupon_id, payment_method, card_to_card_receipt, card_to_card_submitted_at, status, payment_status)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW(),'pending','unpaid')");
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','unpaid')");
             $stmt->execute([
                 $customerId, $orderCode, $data['customer_name'], $data['phone'], $data['email'] ?: null,
                 $data['province'], $data['city'], $data['address'], $data['postal_code'] ?: null, $data['notes'] ?: null,
                 $cart['subtotal'], $discount, $shippingCost, $shipping['method_name'], $shipping['actual_cost'], $giftItemsTotal, $total,
                 $couponRow ? $couponRow['code'] : null, $couponRow ? $couponRow['id'] : null,
-                $paymentMethod, $receiptFilename,
+                $paymentMethod, $receiptFilename, $c2cSubmittedAt,
             ]);
             $orderId = (int) $pdo->lastInsertId();
 
@@ -195,7 +198,10 @@ class OrderService
 
             foreach ($cart['items'] as $item) {
                 $variantLabel = $item['variant'] ? trim(($item['variant']['size'] ?? '') . ' ' . ($item['variant']['color'] ?? '')) : null;
-                $unitCostPrice = $item['variant']['cost_price'] ?? $item['product']['cost_price'] ?? null;
+                $variantCost = isset($item['variant']['cost_price']) && (int) $item['variant']['cost_price'] > 0
+                    ? $item['variant']['cost_price']
+                    : null;
+                $unitCostPrice = $variantCost ?? $item['product']['cost_price'] ?? null;
                 $itemStmt->execute([
                     $orderId, $item['product']['id'], $item['variant']['id'] ?? null,
                     $item['product']['name'], $variantLabel ?: null,
@@ -473,15 +479,39 @@ class OrderService
     }
 
     /**
-     * Restore product/variant stock and coupon usage for an order exactly once.
+     * Check if the stock_restored_at column exists in orders table (defensive for pending Migration 035)
+     */
+    public static function hasStockRestoredAtColumn(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            try {
+                db()->query("SELECT stock_restored_at FROM orders LIMIT 0");
+                $has = true;
+            } catch (Throwable $e) {
+                $has = false;
+            }
+        }
+        return $has;
+    }
+
+    /**
+     * Restore product/variant stock, gift_items stock, and coupon usage for an order exactly once.
      * Must be called inside an active PDO transaction.
      */
     public static function restoreOrderStockAndCoupon(PDO $pdo, int $orderId): bool
     {
-        $stmt = $pdo->prepare("SELECT id, coupon_id, coupon_code, stock_restored_at FROM orders WHERE id = ? FOR UPDATE");
+        $hasRestoredCol = self::hasStockRestoredAtColumn();
+        $selectCols = $hasRestoredCol
+            ? "id, status, coupon_id, coupon_code, stock_restored_at"
+            : "id, status, coupon_id, coupon_code";
+        $stmt = $pdo->prepare("SELECT {$selectCols} FROM orders WHERE id = ? FOR UPDATE");
         $stmt->execute([$orderId]);
         $order = $stmt->fetch();
-        if (!$order || !empty($order['stock_restored_at'])) {
+        if (!$order) {
+            return false;
+        }
+        if ($hasRestoredCol && !empty($order['stock_restored_at'])) {
             return false;
         }
 
@@ -504,6 +534,17 @@ class OrderService
             }
         }
 
+        // Restore gift_items stock for both paid post_order add-ons and free gifts
+        $giftItemsStmt = $pdo->prepare("SELECT gift_item_id, quantity FROM order_gift_items WHERE order_id = ? AND gift_item_id IS NOT NULL");
+        $giftItemsStmt->execute([$orderId]);
+        $incGift = $pdo->prepare("UPDATE gift_items SET stock = stock + ? WHERE id = ?");
+        foreach ($giftItemsStmt->fetchAll() as $gi) {
+            $gQty = max(0, (int) ($gi['quantity'] ?? 0));
+            if ($gQty > 0) {
+                $incGift->execute([$gQty, (int) $gi['gift_item_id']]);
+            }
+        }
+
         if (!empty($order['coupon_id'])) {
             $pdo->prepare("UPDATE coupons SET used_count = GREATEST(0, used_count - 1) WHERE id = ?")
                 ->execute([(int) $order['coupon_id']]);
@@ -512,8 +553,10 @@ class OrderService
                 ->execute([$order['coupon_code']]);
         }
 
-        $pdo->prepare("UPDATE orders SET stock_restored_at = NOW() WHERE id = ?")
-            ->execute([$orderId]);
+        if ($hasRestoredCol) {
+            $pdo->prepare("UPDATE orders SET stock_restored_at = NOW() WHERE id = ?")
+                ->execute([$orderId]);
+        }
 
         return true;
     }
@@ -587,6 +630,15 @@ class OrderService
                 return ['ok' => false, 'error' => 'سفارش مورد نظر یافت نشد.'];
             }
 
+            $currentStatus = (string) ($order['status'] ?? '');
+            if ($currentStatus !== $newStatus && in_array($currentStatus, ['cancelled', 'delivered'], true)) {
+                $pdo->rollBack();
+                $msg = $currentStatus === 'cancelled'
+                    ? 'امکان بازگرداندن سفارش لغوشده به وضعیت فعال وجود ندارد (موجودی قبلاً به انبار بازگشته است).'
+                    : 'امکان تغییر وضعیت سفارش تحویل‌شده وجود ندارد.';
+                return ['ok' => false, 'error' => $msg];
+            }
+
             if ($trackingCode !== null && self::hasTrackingCodeColumn()) {
                 $upd = $pdo->prepare("UPDATE orders SET status = ?, tracking_code = ? WHERE id = ?");
                 $upd->execute([$newStatus, trim($trackingCode) ?: null, $orderId]);
@@ -642,11 +694,28 @@ class OrderService
             return ['ok' => false, 'error' => 'ستون کد رهگیری پستی در پایگاه‌داده هنوز اعمال نشده است.'];
         }
 
+        $pdo = db();
         try {
-            $stmt = db()->prepare("UPDATE orders SET tracking_code = ? WHERE id = ?");
+            $pdo->beginTransaction();
+            $check = $pdo->prepare("SELECT id, status FROM orders WHERE id = ? FOR UPDATE");
+            $check->execute([$orderId]);
+            $order = $check->fetch();
+            if (!$order) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'سفارش مورد نظر یافت نشد.'];
+            }
+            if (($order['status'] ?? '') === 'cancelled') {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'امکان ثبت کد رهگیری برای سفارش لغوشده وجود ندارد.'];
+            }
+            $stmt = $pdo->prepare("UPDATE orders SET tracking_code = ? WHERE id = ?");
             $stmt->execute([trim($trackingCode) ?: null, $orderId]);
+            $pdo->commit();
             return ['ok' => true, 'error' => null];
         } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             error_log('Failed to update tracking code: ' . $e->getMessage());
             return ['ok' => false, 'error' => 'خطا در ثبت کد رهگیری پستی.'];
         }
@@ -821,13 +890,20 @@ class OrderService
     public static function attachAdminUploadedReceipt(int $orderId, array $file): array
     {
         $pdo = db();
-        $stmt = $pdo->prepare("SELECT id, order_code, payment_method FROM orders WHERE id = ?");
+        $stmt = $pdo->prepare("SELECT id, order_code, payment_method, payment_status, card_to_card_receipt FROM orders WHERE id = ?");
         $stmt->execute([$orderId]);
         $order = $stmt->fetch();
         if (!$order) {
             return ['ok' => false, 'error' => 'سفارش مورد نظر یافت نشد.'];
         }
+        if (($order['payment_method'] ?? '') !== 'card_to_card') {
+            return ['ok' => false, 'error' => 'بارگذاری فیش فقط برای سفارش‌های کارت‌به‌کارت مجاز است.'];
+        }
+        if (($order['payment_status'] ?? '') === 'paid') {
+            return ['ok' => false, 'error' => 'پرداخت این سفارش قبلاً تأیید شده است.'];
+        }
 
+        $oldReceipt = (string) ($order['card_to_card_receipt'] ?? '');
         $res = CardToCardReceiptService::saveDirectForOrder((int)$order['id'], $order['order_code'], $file);
         if (!$res['ok']) {
             return $res;
@@ -836,6 +912,12 @@ class OrderService
         try {
             $upd = $pdo->prepare("UPDATE orders SET card_to_card_receipt = ?, card_to_card_submitted_at = NOW() WHERE id = ?");
             $upd->execute([$res['filename'], $orderId]);
+            if ($oldReceipt !== '' && $oldReceipt !== $res['filename']) {
+                $oldPath = CardToCardReceiptService::pathForStoredFile($oldReceipt);
+                if ($oldPath && is_file($oldPath)) {
+                    @unlink($oldPath);
+                }
+            }
             return ['ok' => true, 'filename' => $res['filename'], 'error' => null];
         } catch (Throwable $e) {
             if (!empty($res['filename'])) {
@@ -958,7 +1040,7 @@ class OrderService
     }
 
     /**
-     * Update order payment status
+     * Update order payment status with transaction & row-lock state guards.
      */
     public static function updatePaymentStatus(int $orderId, string $newPaymentStatus): array
     {
@@ -968,20 +1050,36 @@ class OrderService
         }
 
         $pdo = db();
-        $stmt = $pdo->prepare("SELECT * FROM orders WHERE id = ?");
-        $stmt->execute([$orderId]);
-        $order = $stmt->fetch();
-        if (!$order) {
-            return ['ok' => false, 'error' => 'سفارش یافت نشد.'];
-        }
-
-        if ($newPaymentStatus === 'paid' && $order['payment_method'] === 'card_to_card' && empty($order['card_to_card_receipt'])) {
-            return ['ok' => false, 'error' => 'برای تایید پرداخت کارت‌به‌کارت ابتدا باید رسید موجود باشد.'];
-        }
-
         try {
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare("SELECT * FROM orders WHERE id = ? FOR UPDATE");
+            $stmt->execute([$orderId]);
+            $order = $stmt->fetch();
+            if (!$order) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'سفارش یافت نشد.'];
+            }
+
+            $currentPayment = (string) ($order['payment_status'] ?? '');
+            $currentStatus = (string) ($order['status'] ?? '');
+
+            if ($currentPayment === 'paid' && $newPaymentStatus !== 'paid') {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'امکان تغییر وضعیت سفارش پرداخت‌شده به پرداخت‌نشده یا ناموفق وجود ندارد.'];
+            }
+            if ($newPaymentStatus === 'paid' && $currentStatus === 'cancelled') {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'امکان ثبت پرداخت برای سفارش لغوشده وجود ندارد (موجودی به انبار بازگشته است).'];
+            }
+            if ($newPaymentStatus === 'paid' && $order['payment_method'] === 'card_to_card' && empty($order['card_to_card_receipt'])) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'برای تایید پرداخت کارت‌به‌کارت ابتدا باید رسید موجود باشد.'];
+            }
+
             $pdo->prepare("UPDATE orders SET payment_status = ? WHERE id = ?")->execute([$newPaymentStatus, $orderId]);
-            if ($newPaymentStatus !== $order['payment_status'] && in_array($newPaymentStatus, ['paid', 'failed'], true)) {
+            $pdo->commit();
+
+            if ($newPaymentStatus !== $currentPayment && in_array($newPaymentStatus, ['paid', 'failed'], true)) {
                 if (!empty($order['phone'])) {
                     if ($newPaymentStatus === 'paid') {
                         dispatchSmsEvent('order_paid', [
@@ -999,6 +1097,9 @@ class OrderService
             }
             return ['ok' => true, 'error' => null];
         } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             error_log('Failed to update payment status: ' . $e->getMessage());
             return ['ok' => false, 'error' => 'خطا در ثبت وضعیت پرداخت.'];
         }
@@ -1089,10 +1190,22 @@ class OrderService
         $pdo = db();
         try {
             $pdo->beginTransaction();
-            self::restoreOrderStockAndCoupon($pdo, $orderId);
+            $oStmt = $pdo->prepare("SELECT status, card_to_card_receipt FROM orders WHERE id = ? FOR UPDATE");
+            $oStmt->execute([$orderId]);
+            $orderRow = $oStmt->fetch();
+            $oldReceipt = (string) ($orderRow['card_to_card_receipt'] ?? '');
+            if ($orderRow && ($orderRow['status'] ?? '') !== 'delivered') {
+                self::restoreOrderStockAndCoupon($pdo, $orderId);
+            }
             $stmt = $pdo->prepare("DELETE FROM orders WHERE id = ?");
             $stmt->execute([$orderId]);
             $pdo->commit();
+            if ($oldReceipt !== '') {
+                $oldPath = CardToCardReceiptService::pathForStoredFile($oldReceipt);
+                if ($oldPath && is_file($oldPath)) {
+                    @unlink($oldPath);
+                }
+            }
             return ['ok' => true, 'error' => null];
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
@@ -1184,12 +1297,166 @@ class OrderService
     }
 
     /**
-     * Store online payment authority token on order.
+     * Check if the order_payment_attempts table exists (defensive for pending Migration 037).
      */
-    public static function setPaymentAuthority(int $orderId, string $authority): bool
+    public static function hasPaymentAttemptsTable(): bool
     {
-        return db()->prepare("UPDATE orders SET payment_authority = ? WHERE id = ?")
+        static $has = null;
+        if ($has === null) {
+            try {
+                db()->query("SELECT 1 FROM order_payment_attempts LIMIT 0");
+                $has = true;
+            } catch (Throwable $e) {
+                $has = false;
+            }
+        }
+        return $has;
+    }
+
+    /**
+     * Store online payment authority token on order and record it in order_payment_attempts.
+     */
+    public static function setPaymentAuthority(int $orderId, string $authority, int $amount = 0, string $gateway = 'zarinpal'): bool
+    {
+        $pdo = db();
+        $ok = $pdo->prepare("UPDATE orders SET payment_authority = ? WHERE id = ?")
             ->execute([$authority, $orderId]);
+        if ($authority !== '' && self::hasPaymentAttemptsTable()) {
+            try {
+                $pdo->prepare("
+                    INSERT INTO order_payment_attempts (order_id, gateway, authority, amount, status)
+                    VALUES (?, ?, ?, ?, 'pending')
+                    ON DUPLICATE KEY UPDATE amount = VALUES(amount), order_id = VALUES(order_id)
+                ")->execute([$orderId, $gateway, $authority, max(0, $amount)]);
+            } catch (Throwable $e) {
+                error_log('Failed to record payment attempt: ' . $e->getMessage());
+            }
+        }
+        return $ok;
+    }
+
+    /**
+     * Find an order by any gateway authority token ever issued for it.
+     */
+    public static function findOrderByPaymentAuthority(string $authority, string $gateway = 'zarinpal'): ?array
+    {
+        $authority = trim($authority);
+        if ($authority === '') {
+            return null;
+        }
+        $pdo = db();
+        if (self::hasPaymentAttemptsTable()) {
+            try {
+                $stmt = $pdo->prepare("
+                    SELECT o.*
+                    FROM order_payment_attempts opa
+                    INNER JOIN orders o ON o.id = opa.order_id
+                    WHERE opa.gateway = ? AND opa.authority = ?
+                    LIMIT 1
+                ");
+                $stmt->execute([$gateway, $authority]);
+                $order = $stmt->fetch();
+                if ($order) {
+                    return $order;
+                }
+            } catch (Throwable $e) {
+                error_log('Payment attempt lookup failed: ' . $e->getMessage());
+            }
+        }
+        $stmt = $pdo->prepare("SELECT * FROM orders WHERE payment_authority = ? LIMIT 1");
+        $stmt->execute([$authority]);
+        $order = $stmt->fetch();
+        return $order ?: null;
+    }
+
+    /**
+     * Update a payment attempt status in order_payment_attempts (best-effort).
+     */
+    public static function updatePaymentAttemptStatus(string $authority, string $status, ?string $refId = null, string $gateway = 'zarinpal'): void
+    {
+        if ($authority === '' || !in_array($status, ['pending', 'paid', 'failed'], true) || !self::hasPaymentAttemptsTable()) {
+            return;
+        }
+        try {
+            db()->prepare("
+                UPDATE order_payment_attempts
+                SET status = ?, ref_id = COALESCE(NULLIF(?, ''), ref_id)
+                WHERE gateway = ? AND authority = ?
+            ")->execute([$status, (string) ($refId ?? ''), $gateway, $authority]);
+        } catch (Throwable $e) {
+            error_log('Failed to update payment attempt status: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Automatically cancel stale unpaid pending orders and restore their stock/coupon once.
+     * - Zarinpal orders unpaid/failed with no payment_ref_id older than $zarinpalMinutes (default 60)
+     * - Card-to-card orders with NO receipt older than c2c_timeout_hours (default 24h)
+     */
+    public static function expireStaleUnpaidOrders(int $zarinpalMinutes = 60, int $batchLimit = 25): int
+    {
+        $zarinpalMinutes = max(15, $zarinpalMinutes);
+        $batchLimit = max(1, min(100, $batchLimit));
+        $c2cHours = max(1, (int) getSetting('c2c_timeout_hours', '24'));
+        $pdo = db();
+        $expired = 0;
+
+        try {
+            $stmt = $pdo->prepare("
+                SELECT id
+                FROM orders
+                WHERE status = 'pending'
+                  AND payment_status IN ('unpaid', 'failed')
+                  AND (payment_ref_id IS NULL OR payment_ref_id = '')
+                  AND (
+                      (payment_method = 'zarinpal' AND created_at < DATE_SUB(NOW(), INTERVAL ? MINUTE))
+                      OR (
+                          payment_method = 'card_to_card'
+                          AND (card_to_card_receipt IS NULL OR card_to_card_receipt = '')
+                          AND created_at < DATE_SUB(NOW(), INTERVAL ? HOUR)
+                      )
+                  )
+                ORDER BY id ASC
+                LIMIT {$batchLimit}
+            ");
+            $stmt->execute([$zarinpalMinutes, $c2cHours]);
+            $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+
+            foreach ($ids as $orderId) {
+                try {
+                    $pdo->beginTransaction();
+                    $lock = $pdo->prepare("
+                        SELECT id, status, payment_status, payment_ref_id, payment_method, card_to_card_receipt
+                        FROM orders
+                        WHERE id = ?
+                        FOR UPDATE
+                    ");
+                    $lock->execute([$orderId]);
+                    $row = $lock->fetch();
+                    if (!$row || $row['status'] !== 'pending' || $row['payment_status'] === 'paid' || !empty($row['payment_ref_id'])) {
+                        $pdo->rollBack();
+                        continue;
+                    }
+                    if ($row['payment_method'] === 'card_to_card' && !empty($row['card_to_card_receipt'])) {
+                        $pdo->rollBack();
+                        continue;
+                    }
+                    $pdo->prepare("UPDATE orders SET status = 'cancelled', payment_status = 'failed' WHERE id = ?")->execute([$orderId]);
+                    self::restoreOrderStockAndCoupon($pdo, $orderId);
+                    $pdo->commit();
+                    $expired++;
+                } catch (Throwable $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    error_log('Failed to expire stale order #' . $orderId . ': ' . $e->getMessage());
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('expireStaleUnpaidOrders query failed: ' . $e->getMessage());
+        }
+
+        return $expired;
     }
 
     /**
@@ -1218,7 +1485,8 @@ class OrderService
         if (($order['payment_status'] ?? '') === 'paid') {
             return false;
         }
-        return (string) ($order['status'] ?? '') !== 'cancelled';
+        $status = (string) ($order['status'] ?? '');
+        return !in_array($status, ['cancelled', 'shipped', 'delivered'], true);
     }
 
     /**

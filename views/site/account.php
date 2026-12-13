@@ -19,7 +19,11 @@ require APP_ROOT . '/views/layout/header.php';
                 <h1 class="account-title"><?= !empty($customer['full_name']) ? e($customer['full_name']) : 'کاربر گرامی' ?></h1>
                 <p class="account-subtitle">
                     شماره همراه: <span dir="ltr"><?= e($customer['phone']) ?></span>
-                    <span class="badge-verified">✓ تایید شده</span>
+                    <?php if (!empty($customer['phone_verified_at'])): ?>
+                        <span class="badge-verified">✓ تایید شده</span>
+                    <?php else: ?>
+                        <span class="customer-field-note note-warning">⚠ تایید نشده — <a href="/verify-phone">تایید شماره</a></span>
+                    <?php endif; ?>
                 </p>
             </div>
         </div>
@@ -70,8 +74,12 @@ require APP_ROOT . '/views/layout/header.php';
                                     <strong class="customer-order-price"><?= formatPrice($o['total']) ?></strong>
                                 </div>
                                 <div class="customer-order-detail-item">
+                                    <span class="customer-order-detail-label">وضعیت پرداخت:</span>
+                                    <span><?= e($paymentLabels[$o['payment_status'] ?? ''] ?? ($o['payment_status'] ?? '—')) ?> (<?= e($paymentMethodLabels[$o['payment_method'] ?? ''] ?? ($o['payment_method'] ?? '—')) ?>)</span>
+                                </div>
+                                <div class="customer-order-detail-item">
                                     <span class="customer-order-detail-label">تاریخ ثبت:</span>
-                                    <span><?= toPersianDigits(date('Y/m/d', strtotime($o['created_at']))) ?></span>
+                                    <span><?= e(appDateTime($o['created_at'], 'shamsi')) ?></span>
                                 </div>
                             </div>
                             <div class="customer-order-footer">
@@ -136,10 +144,16 @@ require APP_ROOT . '/views/layout/header.php';
                                 <strong class="account-cart-price"><?= formatPrice($item['line_total']) ?></strong>
                             </div>
                         <?php endforeach; ?>
+                        <?php foreach (($postOrderResult['lines'] ?? []) as $line): ?>
+                            <div class="account-cart-row">
+                                <span class="account-cart-name"><?= e($line['name']) ?> <small>× <?= toPersianDigits((string)$line['quantity']) ?></small></span>
+                                <strong class="account-cart-price"><?= formatPrice($line['line_total']) ?></strong>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
                     <div class="account-cart-total">
-                        <span>جمع کل کالاها:</span>
-                        <strong><?= formatPrice($cart['subtotal']) ?></strong>
+                        <span>جمع کل سبد:</span>
+                        <strong><?= formatPrice((float) $cart['subtotal'] + (float) ($postOrderResult['total'] ?? 0)) ?></strong>
                     </div>
                     <a href="/cart" class="c-btn c-btn--primary c-btn--block c-mt-3">تکمیل و نهایی کردن خرید</a>
                 <?php endif; ?>

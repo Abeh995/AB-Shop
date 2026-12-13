@@ -285,6 +285,17 @@
     addFormStates.set(formEl, state);
 
     formEl.addEventListener('submit', function () {
+      const qtyInput = document.getElementById('productQtyInput');
+      if (qtyInput) {
+        const maxVal = parseInt(qtyInput.getAttribute('max') || '0', 10);
+        const rawVal = parseInt(qtyInput.value || '1', 10);
+        if (maxVal > 0 && rawVal > maxVal) {
+          qtyInput.value = String(maxVal);
+          if (ABClient.toast && typeof ABClient.toast.show === 'function') {
+            ABClient.toast.show('حداکثر موجودی قابل سفارش ' + ABClient.fmt.toFaDigits(maxVal) + ' عدد است و تعداد تنظیم شد.', 'info');
+          }
+        }
+      }
       window.clearTimeout(state.restoreTimer);
       state.originalText = btn.textContent;
       btn.textContent = 'در حال افزودن...';

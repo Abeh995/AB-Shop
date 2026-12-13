@@ -116,6 +116,12 @@ if (!empty($order['postal_code'])) {
     </div>
     <?php endif; ?>
 
+    <?php if (in_array($order['status'], ['confirmed', 'processing', 'shipped'], true) && $order['payment_status'] !== 'paid'): ?>
+    <div class="od-card">
+        <span class="dash-status-pill amber">⚠️ هشدار: این سفارش در وضعیت «<?= e($statusLabels[$order['status']] ?? $order['status']) ?>» است اما پرداخت آن هنوز تأیید نشده است. اعداد سودآوری زیر تا زمان تأیید پرداخت، صرفاً برآوردی هستند.</span>
+    </div>
+    <?php endif; ?>
+
     <!-- Main Workspace Grid -->
     <div class="od-grid">
 
@@ -309,6 +315,7 @@ if (!empty($order['postal_code'])) {
             </div>
 
             <!-- 3. Postal Tracking Barcode -->
+            <?php if ($order['status'] !== 'cancelled'): ?>
             <div class="od-card no-print">
                 <div class="od-card-title">
                     <span class="title-text">
@@ -340,6 +347,7 @@ if (!empty($order['postal_code'])) {
                     <?php endif; ?>
                 </form>
             </div>
+            <?php endif; ?>
 
             <!-- 4. Gifts & Post-Order Offers -->
             <?php if (!empty($orderGiftItems)): ?>
@@ -388,7 +396,7 @@ if (!empty($order['postal_code'])) {
                                     <?php endif; ?>
                                 </td>
                                 <td class="no-print od-gift-actions-col">
-                                    <?php if ($gi['role'] === 'gift'): ?>
+                                    <?php if ($gi['role'] === 'gift' && $order['status'] !== 'cancelled'): ?>
                                         <form method="post" class="od-inline-form" onsubmit="return confirm('این هدیه حذف شود و موجودی آن به انبار بازگردد؟');">
                                             <?= csrfField() ?>
                                             <input type="hidden" name="action" value="remove_gift">
@@ -408,7 +416,7 @@ if (!empty($order['postal_code'])) {
             <?php endif; ?>
 
             <!-- 5. Assign Gift to Order Form -->
-            <?php if (!empty($giftableItems) && $order['status'] !== 'cancelled'): ?>
+            <?php if (!empty($giftableItems) && !in_array($order['status'], ['cancelled', 'delivered'], true)): ?>
             <div class="od-card no-print">
                 <div class="od-card-title">
                     <span class="title-text">
@@ -472,7 +480,7 @@ if (!empty($order['postal_code'])) {
                     </div>
                     <div style="text-align:left; font-size:0.78rem;">
                         <div>حاشیه سود: <strong style="font-size:0.95rem;"><?= toPersianDigits((string)round($profitability['margin_percent'] ?? 0, 1)) ?>٪</strong></div>
-                        <div style="opacity:0.8; margin-top:3px;">هزینه تمام‌شده کالا: <?= formatPrice($profitability['product_cost']) ?></div>
+                        <div style="opacity:0.8; margin-top:3px;">هزینه تمام‌شده کالا و هدیه: <?= formatPrice($profitability['product_cost'] + $profitability['gift_cost']) ?></div>
                     </div>
                 </div>
 
@@ -507,17 +515,22 @@ if (!empty($order['postal_code'])) {
                 <form method="post">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="update_status">
+                    <?php $isTerminalStatus = in_array($order['status'], ['cancelled', 'delivered'], true); ?>
                     <div style="margin-bottom:12px;">
                         <label style="display:block; font-size:0.75rem; color:var(--text-muted); margin-bottom:6px;">تغییر مرحله سفارش:</label>
-                        <select class="form-control" name="status" style="width:100%; border:1px solid var(--border-card); border-radius:8px; padding:9px 12px; background:#FFF; font-weight:600;">
+                        <select class="form-control" name="status" <?= $isTerminalStatus ? 'disabled' : '' ?> style="width:100%; border:1px solid var(--border-card); border-radius:8px; padding:9px 12px; background:#FFF; font-weight:600;">
                             <?php foreach ($statusLabels as $key => $label): ?>
                                 <option value="<?= e($key) ?>" <?= $order['status'] === $key ? 'selected' : '' ?>><?= e($label) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
+                    <?php if (!$isTerminalStatus): ?>
                     <button type="submit" class="btn-verify-receipt" style="width:100%; background:var(--brand-primary); padding:10px; justify-content:center;">
                         ذخیره وضعیت سفارش
                     </button>
+                    <?php else: ?>
+                    <p class="od-muted-dash">این سفارش در وضعیت نهایی قرار دارد و قابل تغییر نیست.</p>
+                    <?php endif; ?>
                 </form>
 
                 <div style="font-size:0.72rem; color:var(--text-muted); line-height:1.5; margin-top:10px; background:var(--bg-card-subtle); padding:8px 10px; border-radius:6px;">
@@ -686,6 +699,7 @@ if (!empty($order['postal_code'])) {
 </div>
 
 <!-- Receipt Lightbox Modal -->
+<?php if (!empty($order['card_to_card_receipt'])): ?>
 <?php $modalReceiptVer = urlencode((string) ($order['card_to_card_receipt'] ?: ($order['card_to_card_submitted_at'] ?? '1'))); ?>
 <div class="receipt-modal-backdrop" id="receiptModal" onclick="closeReceiptModal()">
     <div class="receipt-modal-content" onclick="event.stopPropagation()">
@@ -697,7 +711,7 @@ if (!empty($order['postal_code'])) {
                 فیش واریزی سفارش <span dir="ltr"><?= e($order['order_code']) ?></span>
             </div>
             <div class="receipt-modal-actions">
-                <?php if ($order['payment_method'] === 'card_to_card' && !empty($order['card_to_card_receipt']) && $order['payment_status'] !== 'paid' && $order['status'] !== 'cancelled'): ?>
+                <?php if ($order['payment_method'] === 'card_to_card' && $order['payment_status'] !== 'paid' && $order['status'] !== 'cancelled'): ?>
                 <form method="post">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="verify_c2c">
@@ -716,6 +730,7 @@ if (!empty($order['postal_code'])) {
         </div>
     </div>
 </div>
+<?php endif; ?>
 
 <!-- C2C Receipt Rejection Dialog -->
 <dialog id="rejectReceiptDialog" class="ab-modal" data-ab-modal>

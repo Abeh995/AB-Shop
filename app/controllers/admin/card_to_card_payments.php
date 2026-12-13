@@ -49,10 +49,7 @@ $storeCard = [
 ];
 $paymentLabels = ['unpaid' => 'در انتظار بررسی', 'paid' => 'تأیید شده', 'failed' => 'رد شده'];
 $paymentClasses = ['unpaid' => 'status-pending', 'paid' => 'status-delivered', 'failed' => 'status-cancelled'];
-$statusLabels = [
-    'pending' => 'در انتظار بررسی', 'confirmed' => 'تأیید شده', 'processing' => 'در حال پردازش',
-    'shipped' => 'ارسال شده', 'delivered' => 'تحویل داده شده', 'cancelled' => 'لغو شده',
-];
+$statusLabels = OrderService::statusLabels();
 
 renderView('admin/card_to_card_payments', compact(
     'pageTitle', 'tab', 'search', 'page', 'c2cData', 'stats', 'storeCard',

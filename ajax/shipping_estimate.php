@@ -32,7 +32,7 @@ if ($appliedCoupon) {
     }
 }
 
-$postOrderResult = validatePostOrderSelection($_SESSION['post_order_selection'] ?? [], (int) $subtotal);
+$postOrderResult = validatePostOrderSelection($_SESSION['post_order_selection'] ?? [], (int) $subtotal, false);
 $grandTotal = max(0, $subtotal - $discount + (float) ($shipping['cost'] ?? 0) + (float) ($postOrderResult['total'] ?? 0));
 jsonResponse([
     'ok' => true,

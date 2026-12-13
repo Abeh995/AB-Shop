@@ -44,13 +44,14 @@ function getProductCatalogStats(): array
     $outOfStockCount = 0;
     $totalInventoryValue = 0;
 
+    $lowStockThreshold = max(1, (int) getSetting('low_stock_threshold', '3'));
     foreach ($stockBreakdown as $row) {
         $effStock = (int) $row['effective_stock'];
         $valPrice = (int) $row['valuation_unit_price'];
 
         if ($effStock === 0) {
             $outOfStockCount++;
-        } elseif ($effStock <= 3) {
+        } elseif ($effStock <= $lowStockThreshold) {
             $lowStockCount++;
         }
 
@@ -297,7 +298,7 @@ function saveProduct(array $data, array $files, int $adminId): array
     $isActive = isset($data['is_active']) ? 1 : 0;
     $isFeatured = isset($data['is_featured']) ? 1 : 0;
     $hasVariants = isset($data['has_variants']);
-    $stock = $hasVariants ? 0 : (int) ($data['stock'] ?? 0);
+    $stock = $hasVariants ? 0 : max(0, (int) ($data['stock'] ?? 0));
 
     $errors = [];
     if ($name === '') $errors[] = 'نام محصول الزامی است.';
@@ -329,15 +330,16 @@ function saveProduct(array $data, array $files, int $adminId): array
         }
     }
 
-    // Handle primary image upload
+    // Handle primary image upload (defer deleting old image until after DB commit)
     $newImageName = $existingProduct['image'] ?? null;
+    $oldImageToDelete = null;
     if (!empty($files['image']['name']) && ($files['image']['error'] ?? 1) === UPLOAD_ERR_OK) {
         $uploadResult = $existingProduct
             ? handleProductImageUpload($files['image'], 'product', $id, 'main')
             : handleProductImageUpload($files['image']);
         if ($uploadResult['ok']) {
             if ($newImageName) {
-                mediaDeleteWithVariants(UPLOAD_DIR, $newImageName);
+                $oldImageToDelete = $newImageName;
             }
             $newImageName = $uploadResult['filename'];
         } else {
@@ -450,69 +452,85 @@ function saveProduct(array $data, array $files, int $adminId): array
         }
 
         // ------------------------------------------
-        // Variants: Upsert in place (Rule 2 invariant)
+        // Variants: Transactional upsert in place (Rule 2 & Rule 3 invariants)
+        // Price/cost audits run after commit because PricingService manages its own transaction.
         // ------------------------------------------
-        $existingVariantsStmt = $pdo->prepare("SELECT * FROM product_variants WHERE product_id = ?");
-        $existingVariantsStmt->execute([$productId]);
-        $oldVariantsById = [];
-        foreach ($existingVariantsStmt->fetchAll() as $v) {
-            $oldVariantsById[(int) $v['id']] = $v;
-        }
+        $pendingVariantCostChanges = [];
+        $pdo->beginTransaction();
+        try {
+            $existingVariantsStmt = $pdo->prepare("SELECT * FROM product_variants WHERE product_id = ? FOR UPDATE");
+            $existingVariantsStmt->execute([$productId]);
+            $oldVariantsById = [];
+            foreach ($existingVariantsStmt->fetchAll() as $v) {
+                $oldVariantsById[(int) $v['id']] = $v;
+            }
 
-        $submittedVariantIds = [];
-        if ($hasVariants) {
-            $variantIdsIn = $data['variant_id'] ?? [];
-            $sizes = $data['variant_size'] ?? [];
-            $colors = $data['variant_color'] ?? [];
-            $vstocks = $data['variant_stock'] ?? [];
-            $vcostPrices = $data['variant_cost_price'] ?? [];
-            $defaultVariantIdx = isset($data['default_variant_index']) ? (int) $data['default_variant_index'] : 0;
+            $submittedVariantIds = [];
+            if ($hasVariants) {
+                $variantIdsIn = $data['variant_id'] ?? [];
+                $sizes = $data['variant_size'] ?? [];
+                $colors = $data['variant_color'] ?? [];
+                $vstocks = $data['variant_stock'] ?? [];
+                $vcostPrices = $data['variant_cost_price'] ?? [];
+                $defaultVariantIdx = isset($data['default_variant_index']) ? (int) $data['default_variant_index'] : 0;
 
-            for ($i = 0; $i < count($sizes); $i++) {
-                $sz = trim($sizes[$i] ?? '');
-                $cl = trim($colors[$i] ?? '');
-                $st = max(0, (int) ($vstocks[$i] ?? 0));
-                $vcpRaw = trim($vcostPrices[$i] ?? '');
-                $vcp = $vcpRaw === '' ? null : (int) preg_replace('/\D/', '', $vcpRaw);
-                $existingId = (int) ($variantIdsIn[$i] ?? 0);
-                $isDefault = ($defaultVariantIdx === $i) ? 1 : 0;
+                for ($i = 0; $i < count($sizes); $i++) {
+                    $sz = trim($sizes[$i] ?? '');
+                    $cl = trim($colors[$i] ?? '');
+                    $st = max(0, (int) ($vstocks[$i] ?? 0));
+                    $vcpRaw = trim($vcostPrices[$i] ?? '');
+                    $vcp = $vcpRaw === '' ? null : (int) preg_replace('/\D/', '', $vcpRaw);
+                    $existingId = (int) ($variantIdsIn[$i] ?? 0);
+                    $isDefault = ($defaultVariantIdx === $i) ? 1 : 0;
 
-                if ($sz === '' && $cl === '') continue;
+                    if ($sz === '' && $cl === '') continue;
 
-                if ($existingId && isset($oldVariantsById[$existingId])) {
-                    $pdo->prepare("UPDATE product_variants SET size=?, color=?, stock=?, is_default=? WHERE id=? AND product_id=?")
-                        ->execute([$sz ?: null, $cl ?: null, $st, $isDefault, $existingId, $productId]);
+                    if ($existingId && isset($oldVariantsById[$existingId])) {
+                        $pdo->prepare("UPDATE product_variants SET size=?, color=?, stock=?, is_default=? WHERE id=? AND product_id=?")
+                            ->execute([$sz ?: null, $cl ?: null, $st, $isDefault, $existingId, $productId]);
 
-                    $oldVariant = $oldVariantsById[$existingId];
-                    $oldVcp = $oldVariant['cost_price'] !== null ? (int) $oldVariant['cost_price'] : null;
-                    if ($vcp !== $oldVcp) {
-                        if ($vcp === null) {
-                            $pdo->prepare("UPDATE product_variants SET cost_price = NULL WHERE id = ?")->execute([$existingId]);
-                        } else {
-                            recordPriceChange($productId, $existingId, 'cost_price', 'direct_value', (float) $vcp, $adminId);
+                        $oldVariant = $oldVariantsById[$existingId];
+                        $oldVcp = $oldVariant['cost_price'] !== null ? (int) $oldVariant['cost_price'] : null;
+                        if ($vcp !== $oldVcp) {
+                            if ($vcp === null) {
+                                $pdo->prepare("UPDATE product_variants SET cost_price = NULL WHERE id = ?")->execute([$existingId]);
+                            } else {
+                                $pendingVariantCostChanges[] = [$existingId, (float) $vcp, null];
+                            }
                         }
+                        $submittedVariantIds[] = $existingId;
+                    } else {
+                        $vstmt = $pdo->prepare("INSERT INTO product_variants (product_id, size, color, stock, cost_price, is_default) VALUES (?,?,?,?,NULL,?)");
+                        $vstmt->execute([$productId, $sz ?: null, $cl ?: null, $st, $isDefault]);
+                        $newVId = (int) $pdo->lastInsertId();
+                        if ($vcp !== null) {
+                            $pendingVariantCostChanges[] = [$newVId, (float) $vcp, 'ثبت اولیه قیمت تمام‌شده واریانت'];
+                        }
+                        $submittedVariantIds[] = $newVId;
                     }
-                    $submittedVariantIds[] = $existingId;
-                } else {
-                    $vstmt = $pdo->prepare("INSERT INTO product_variants (product_id, size, color, stock, cost_price, is_default) VALUES (?,?,?,?,?,?)");
-                    $vstmt->execute([$productId, $sz ?: null, $cl ?: null, $st, $vcp, $isDefault]);
-                    $newVId = (int) $pdo->lastInsertId();
-                    if ($vcp !== null) {
-                        recordPriceChange($productId, $newVId, 'cost_price', 'direct_value', (float) $vcp, $adminId, 'ثبت اولیه قیمت تمام‌شده واریانت');
-                    }
-                    $submittedVariantIds[] = $newVId;
                 }
             }
+
+            // Delete removed variants and clean up cart rows referencing them
+            $idsToDelete = array_values(array_diff(array_keys($oldVariantsById), $submittedVariantIds));
+            if ($idsToDelete) {
+                $placeholders = implode(',', array_fill(0, count($idsToDelete), '?'));
+                $pdo->prepare("DELETE FROM cart_items WHERE product_id = ? AND variant_id IN ($placeholders)")
+                    ->execute([$productId, ...$idsToDelete]);
+                $pdo->prepare("DELETE FROM product_variants WHERE id IN ($placeholders) AND product_id = ?")
+                    ->execute([...$idsToDelete, $productId]);
+            }
+
+            $pdo->commit();
+        } catch (Throwable $vt) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $vt;
         }
 
-        // Delete removed variants and clean up cart rows referencing them
-        $idsToDelete = array_values(array_diff(array_keys($oldVariantsById), $submittedVariantIds));
-        if ($idsToDelete) {
-            $placeholders = implode(',', array_fill(0, count($idsToDelete), '?'));
-            $pdo->prepare("DELETE FROM cart_items WHERE product_id = ? AND variant_id IN ($placeholders)")
-                ->execute([$productId, ...$idsToDelete]);
-            $pdo->prepare("DELETE FROM product_variants WHERE id IN ($placeholders) AND product_id = ?")
-                ->execute([...$idsToDelete, $productId]);
+        foreach ($pendingVariantCostChanges as [$vId, $vCost, $reason]) {
+            recordPriceChange($productId, $vId, 'cost_price', 'direct_value', $vCost, $adminId, $reason);
         }
 
         // ------------------------------------------
@@ -564,6 +582,10 @@ function saveProduct(array $data, array $files, int $adminId): array
             }
         }
 
+        if ($oldImageToDelete) {
+            mediaDeleteWithVariants(UPLOAD_DIR, $oldImageToDelete);
+        }
+
         return ['ok' => true, 'product_id' => $productId];
     } catch (Throwable $e) {
         error_log('Failed to save product: ' . $e->getMessage());
@@ -578,27 +600,27 @@ function deleteProduct(int $id): array
 {
     $pdo = db();
 
-    // Check if product exists
+    // Collect image filenames first, delete DB row, then remove files from disk
     $stmt = $pdo->prepare("SELECT image FROM products WHERE id = ?");
     $stmt->execute([$id]);
     $img = $stmt->fetchColumn();
 
-    if ($img) {
-        mediaDeleteWithVariants(UPLOAD_DIR, $img);
-    }
-
-    // Delete gallery images from disk
     $galleryStmt = $pdo->prepare("SELECT image_path FROM product_images WHERE product_id = ?");
     $galleryStmt->execute([$id]);
-    foreach ($galleryStmt->fetchAll() as $g) {
-        if (!empty($g['image_path'])) {
-            mediaDeleteWithVariants(UPLOAD_DIR, $g['image_path']);
-        }
-    }
+    $galleryPaths = $galleryStmt->fetchAll(PDO::FETCH_COLUMN);
 
     // Deletion cascades product_variants, product_images, product_tags
     $del = $pdo->prepare("DELETE FROM products WHERE id = ?");
     $del->execute([$id]);
+
+    if ($img) {
+        mediaDeleteWithVariants(UPLOAD_DIR, $img);
+    }
+    foreach ($galleryPaths as $gPath) {
+        if (!empty($gPath)) {
+            mediaDeleteWithVariants(UPLOAD_DIR, $gPath);
+        }
+    }
 
     return ['ok' => true];
 }

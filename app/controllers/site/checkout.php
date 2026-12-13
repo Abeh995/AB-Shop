@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $shipEst = calculateShippingCost($formData['province'], $cart['subtotal']);
         $estDiscount = 0;
         if (!empty($_SESSION['coupon'])) {
-            $estCheck = CouponService::validate($_SESSION['coupon']['code'], $cart['subtotal'], $formData['phone'] ?: ($prefillCustomer['phone'] ?? null), (int) $shipEst['cost'], $cart['items'] ?? []);
+            $estCheck = CouponService::validate($_SESSION['coupon']['code'], $cart['subtotal'], $formData['phone'] ?: ($prefillCustomer['phone'] ?? null), (int) $shipEst['cost'], $cart['items'] ?? [], (int) ($_SESSION['customer_id'] ?? 0) ?: null);
             if ($estCheck['ok']) {
                 $estDiscount = (int) $estCheck['discount'];
             }
@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $callbackUrl = rtrim(SITE_URL, '/') . '/payment/zarinpal_callback.php';
             $pay = ZarinpalService::request((int)$result['total'], 'پرداخت سفارش ' . $result['order_code'], $callbackUrl, $formData['phone'], $formData['email'] ?: null);
             if ($pay['ok']) {
-                OrderService::setPaymentAuthority((int)$result['order_id'], (string)$pay['authority']);
+                OrderService::setPaymentAuthority((int)$result['order_id'], (string)$pay['authority'], (int)$result['total'], 'zarinpal');
                 redirect($pay['pay_url']);
             }
             redirect('/order/failed/' . $result['order_code'] . '?err=' . urlencode($pay['error']));
@@ -91,7 +91,7 @@ $appliedCoupon = $_SESSION['coupon'] ?? null;
 $discount = 0;
 if ($appliedCoupon) {
     $custPhone = $formData['phone'] ?: ($prefillCustomer['phone'] ?? null);
-    $check = CouponService::validate($appliedCoupon['code'], $cart['subtotal'], $custPhone, (int)$shippingPreview['cost'], $cart['items'] ?? []);
+    $check = CouponService::validate($appliedCoupon['code'], $cart['subtotal'], $custPhone, (int)$shippingPreview['cost'], $cart['items'] ?? [], (int) ($_SESSION['customer_id'] ?? 0) ?: null);
     if ($check['ok']) {
         $discount = $check['discount'];
     } else {

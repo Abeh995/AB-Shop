@@ -23,8 +23,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $customer = CustomerService::getById((int) $customer['id']) ?? $customer;
 $cart = cartDetails();
+$postOrderResult = validatePostOrderSelection($_SESSION['post_order_selection'] ?? [], (int) ($cart['subtotal'] ?? 0), false);
 $orders = CustomerService::getOrders((int) $customer['id']);
 $statusLabels = OrderService::statusLabels();
+$paymentLabels = ['unpaid' => 'در انتظار پرداخت', 'paid' => 'پرداخت‌شده', 'failed' => 'ناموفق'];
+$paymentMethodLabels = ['zarinpal' => 'زرین‌پال', 'card_to_card' => 'کارت‌به‌کارت'];
 
 $pageTitle = 'حساب کاربری';
-renderView('site/account', compact('pageTitle', 'customer', 'cart', 'orders', 'statusLabels', 'errors'));
+renderView('site/account', compact('pageTitle', 'customer', 'cart', 'postOrderResult', 'orders', 'statusLabels', 'paymentLabels', 'paymentMethodLabels', 'errors'));

@@ -10,9 +10,18 @@
 
   ABClient.behavior.register('shipping-estimate', '[data-ab-shipping-estimate]', function (provinceInput) {
     const note = document.getElementById('shippingEstimateNote');
-    const shippingRow = document.getElementById('shippingRow');
-    const shippingCostValue = document.getElementById('shippingCostValue');
-    const grandTotalValue = document.getElementById('grandTotalValue');
+    const getShippingRows = function () {
+      const els = document.querySelectorAll('[data-ab-shipping-row]');
+      return els.length ? els : document.querySelectorAll('[id="shippingRow"]');
+    };
+    const getShippingCostEls = function () {
+      const els = document.querySelectorAll('[data-ab-shipping-cost]');
+      return els.length ? els : document.querySelectorAll('[id="shippingCostValue"]');
+    };
+    const getGrandTotalEls = function () {
+      const els = document.querySelectorAll('[data-ab-grand-total]');
+      return els.length ? els : document.querySelectorAll('[id="grandTotalValue"]');
+    };
 
     let timer = null;
     let abortCtrl = null;
@@ -37,22 +46,23 @@
             ? ('هزینه ارسال (' + data.method_name + deliveryText + ')')
             : 'هزینه ارسال';
 
-          if (shippingRow && shippingRow.querySelector('span')) {
-            shippingRow.querySelector('span').textContent = label;
-          }
-          if (shippingCostValue) {
-            shippingCostValue.textContent = data.is_free ? 'رایگان' : data.cost_formatted;
-          }
+          getShippingRows().forEach(function (row) {
+            const labelEl = row.querySelector('span');
+            if (labelEl) labelEl.textContent = label;
+          });
+          getShippingCostEls().forEach(function (el) {
+            el.textContent = data.is_free ? 'رایگان' : data.cost_formatted;
+          });
           if (note) {
             note.textContent = data.method_name
               ? (label + ': ' + (data.is_free ? 'رایگان' : data.cost_formatted))
               : 'هزینه ارسال بر اساس استانی که وارد می‌کنید محاسبه می‌شود.';
             note.classList.toggle('is-free', Boolean(data.is_free));
           }
-          if (grandTotalValue && data.grand_total_formatted) {
-            grandTotalValue.textContent = data.grand_total_formatted;
-          }
           if (data.grand_total_formatted) {
+            getGrandTotalEls().forEach(function (el) {
+              el.textContent = data.grand_total_formatted;
+            });
             document.querySelectorAll('[data-ab-grand-total-mirror]').forEach(function (el) {
               el.textContent = data.grand_total_formatted;
             });
@@ -71,10 +81,14 @@
         });
     };
 
-    provinceInput.addEventListener('input', function () {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(refreshShipping, 500);
-    });
-    provinceInput.addEventListener('blur', refreshShipping);
+    if (provinceInput.tagName === 'SELECT') {
+      provinceInput.addEventListener('change', refreshShipping);
+    } else {
+      provinceInput.addEventListener('input', function () {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(refreshShipping, 500);
+      });
+      provinceInput.addEventListener('blur', refreshShipping);
+    }
   });
 })(window, document);

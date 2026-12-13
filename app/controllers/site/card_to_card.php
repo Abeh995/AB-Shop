@@ -31,12 +31,21 @@ if (empty($cart['items'])) {
     unset($_SESSION['pending_card_to_card_checkout']);
     redirect('/cart');
 }
+if (getSetting('store_order_status', 'active') === 'paused') {
+    setFlash('error', getSetting('store_paused_message', 'ثبت سفارش موقتاً متوقف شده است.'));
+    redirect('/cart');
+}
+$minOrderAmount = (int) getSetting('min_order_amount', '0');
+if ($minOrderAmount > 0 && $cart['subtotal'] < $minOrderAmount) {
+    setFlash('error', 'حداقل مبلغ سفارش ' . number_format($minOrderAmount) . ' تومان است.');
+    redirect('/cart');
+}
 
 $shippingPreview = calculateShippingCost($pending['province'], $cart['subtotal']);
 $appliedCoupon = $_SESSION['coupon'] ?? null;
 $discount = 0;
 if ($appliedCoupon) {
-    $check = CouponService::validate($appliedCoupon['code'], $cart['subtotal'], $pending['phone'] ?? null, (int) ($shippingPreview['cost'] ?? 0), $cart['items'] ?? []);
+    $check = CouponService::validate($appliedCoupon['code'], $cart['subtotal'], $pending['phone'] ?? null, (int) ($shippingPreview['cost'] ?? 0), $cart['items'] ?? [], (int) ($_SESSION['customer_id'] ?? 0) ?: null);
     if ($check['ok']) {
         $discount = $check['discount'];
     } else {
@@ -51,12 +60,17 @@ $receiptUploaded = CardToCardReceiptService::hasPending();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrf();
 
-    if (!CardToCardReceiptService::hasPending()) {
+    if ($grandTotal > 0 && !CardToCardReceiptService::hasPending()) {
         $errors[] = 'لطفاً تصویر فیش واریز را بارگذاری کنید.';
     } else {
         $result = OrderService::createFromCheckout($pending, 'card_to_card');
         if ($result['ok']) {
             unset($_SESSION['pending_card_to_card_checkout']);
+            if ((int) ($result['total'] ?? 0) <= 0) {
+                $done = OrderService::completeFreeOrder((int) $result['order_id']);
+                if ($done['ok']) redirect('/order/success/' . $result['order_code']);
+                redirect('/order/failed/' . $result['order_code'] . '?err=' . urlencode($done['error']));
+            }
             dispatchSmsEvent('admin_c2c_receipt', [
                 'order_code'     => $result['order_code'],
                 'customer_name'  => $pending['customer_name'] ?? '',

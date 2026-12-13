@@ -7,6 +7,29 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.49.0 — 2026-12-13
+
+### QA Audit Fixes: Payment Attempts History, Double-Restore Guard, Stale Order Expiry & Checkout/Admin UX
+
+- **Schema & Migrations (`database/migrations/037_v1.48.2_order_payment_attempts.sql`, `database/schema.sql`)**:
+  - Added `order_payment_attempts` table tracking every Zarinpal authority issued per order (preventing multi-tab retry races from orphaning valid paid callbacks).
+  - Mirrored `orders.idx_payment_authority` (`036`) and `order_payment_attempts` (`037`) into `database/schema.sql`.
+- **Financial, Payment & Stock Integrity (`OrderService.php`, `GiftService.php`, `ProductService.php`, `zarinpal_callback.php`, `retry.php`, `checkout.php`, `shipping_estimate.php`)**:
+  - Recorded and looked up payment authority tokens via `order_payment_attempts` with safe fallback to `orders.payment_authority`.
+  - Wrapped `OrderService::updatePaymentStatus()` and `OrderService::updateTrackingCode()` in `FOR UPDATE` transactions blocking `paid` -> `unpaid`/`failed`, `cancelled` -> `paid`, and tracking updates on `cancelled` orders.
+  - Added `OrderService::expireStaleUnpaidOrders()` (invoked lazily every 5 minutes from admin orders) to cancel abandoned unpaid orders and restore stock/coupon once.
+  - Blocked `removeGiftFromOrder()` on `cancelled` or already-restored orders (double stock restoration fix), blocked `assignGiftToOrder()` on `delivered` orders, and added read-only `$pruneSession = false` mode to `validatePostOrderSelection()`.
+  - Wrapped variant upsert/delete in `ProductService::saveProduct()` inside a `FOR UPDATE` transaction and routed new variant `cost_price` writes through `PricingService::recordPriceChange()`.
+- **Storefront Fixes (`checkout.php`, `order_summary.php`, `checkout.js`, `cart.php`, `ab-client.js`, `product.js`, `account.php`, `account_order.php`, `order_failed.php`)**:
+  - Fixed duplicate DOM IDs between mobile and desktop checkout `order_summary` using `data-ab-shipping-row` / `data-ab-shipping-cost` / `data-ab-grand-total`; converted province input to a 31-province `<select>` with instant `change` recalculation and added `autocomplete` attributes.
+  - Unified `/cart` subtitle pill count with header `cartCount()`; added toast feedback when product qty exceeds stock; added `confirm()` dialog on customer order cancellation; switched `/account` & `/account/order` dates to Shamsi; displayed payment status/method and upsell sidebar total on `/account`; gated retry text in `order_failed.php`.
+- **Admin Fixes (`order_detail.php`, `orders.php`, `card_to_card_payments.php`, `dashboard.php`, `product_edit.php`)**:
+  - Eliminated 404 requests to `order_receipt.php` on orders without receipts; disabled terminal status selects, hid tracking/gift controls on terminal orders, added unpaid-confirmed warning banner, and clarified combined product+gift COGS label.
+  - Fixed C2C modal empty bank `()`, swapped prev/next labels & tooltips, missing upsell/shipping/discount line items, missing `role="dialog"`, and nested `<main>` landmark.
+  - Relabeled paid upsell badge in `orders.php`, excluded cancelled orders from dashboard `latestC2cOrder`, clarified `همه اخیر` tab label, and added `min="0"` to `variant_stock[]` inputs.
+
+---
+
 ## 1.48.0 — 2026-12-12
 
 ### Full Lifecycle Bug Audit Fixes (Stock Restoration, Payments, Finance, Admin & Live UI)

@@ -102,6 +102,10 @@ function recordPriceChange(
         }
 
         $previousValue = $row[$column] !== null ? (int) $row[$column] : null;
+        if ($variantId && $field === 'sale_price' && $previousValue === null && $method !== 'direct_value') {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'این تنوع قیمت مستقل ندارد و از قیمت پایه محصول پیروی می‌کند.'];
+        }
         $result = computeNewPrice($method, $previousValue, $inputValue, $roundingStep);
 
         if ($variantId) {
@@ -180,6 +184,35 @@ function applyBulkPriceChange(
                 'skipped' => [],
             ];
         }
+
+        if ($applyToVariants) {
+            $vCheckStmt = db()->prepare("
+                SELECT v.id, v.price_override, COALESCE(NULLIF(v.cost_price, 0), p.cost_price) AS effective_cost
+                FROM product_variants v
+                JOIN products p ON p.id = v.product_id
+                WHERE v.product_id IN ($placeholders) AND v.price_override IS NOT NULL
+            ");
+            $vCheckStmt->execute($productIds);
+            $negativeVariantCount = 0;
+            foreach ($vCheckStmt->fetchAll() as $vr) {
+                $vCost = $vr['effective_cost'] !== null ? (int) $vr['effective_cost'] : 0;
+                if ($vCost > 0) {
+                    $vComputed = computeNewPrice($method, (int) $vr['price_override'], $inputValue, $roundingStep);
+                    if ($vComputed['new_value'] < $vCost) {
+                        $negativeVariantCount++;
+                    }
+                }
+            }
+            if ($negativeVariantCount > 0) {
+                return [
+                    'ok' => false,
+                    'error' => 'خطای ایمنی مالی: تعداد ' . toPersianDigits((string) $negativeVariantCount) . ' تنوع محصول با حاشیه سود منفی مواجه خواهند شد و تایید صریح ارسال نشده است.',
+                    'bulk_operation_id' => 0,
+                    'succeeded' => 0,
+                    'skipped' => [],
+                ];
+            }
+        }
     }
 
     // Construct human-readable formula representation for audit log
@@ -213,9 +246,12 @@ function applyBulkPriceChange(
         if ($result['ok']) {
             $succeeded++;
 
-            // Synchronize variants if requested
+            // Synchronize variants if requested (skip NULL price_override on relative sale changes so they inherit parent price)
             if ($applyToVariants) {
-                $varStmt = db()->prepare("SELECT id FROM product_variants WHERE product_id = ?");
+                $varSql = ($field === 'sale_price' && $method !== 'direct_value')
+                    ? "SELECT id FROM product_variants WHERE product_id = ? AND price_override IS NOT NULL"
+                    : "SELECT id FROM product_variants WHERE product_id = ?";
+                $varStmt = db()->prepare($varSql);
                 $varStmt->execute([$productId]);
                 $variantIds = $varStmt->fetchAll(PDO::FETCH_COLUMN);
                 foreach ($variantIds as $vId) {

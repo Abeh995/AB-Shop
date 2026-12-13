@@ -15,13 +15,13 @@ $isFiltered = $search !== '' || $categoryId > 0 || $tagId > 0 || $sort !== 'newe
     <div class="ab-toolbar">
         <div class="ab-toolbar__lead">
             <div class="ab-cluster ab-cluster--xs">
-                <a href="products.php?status=all<?= $qStr ?>" 
+                <a href="products.php?status=all<?= e($qStr) ?>" 
                    class="ab-chip <?= $status === 'all' ? 'is-active' : '' ?>"
                    aria-pressed="<?= $status === 'all' ? 'true' : 'false' ?>">
                     <span>همه محصولات</span>
                     <span class="ab-badge ab-badge--sm ab-num"><?= toPersianDigits((string)($stats['total_products'] ?? 0)) ?></span>
                 </a>
-                <a href="products.php?status=active<?= $qStr ?>" 
+                <a href="products.php?status=active<?= e($qStr) ?>" 
                    class="ab-chip <?= $status === 'active' ? 'is-active' : '' ?>"
                    aria-pressed="<?= $status === 'active' ? 'true' : 'false' ?>"
                    data-tone="emerald">
@@ -29,28 +29,28 @@ $isFiltered = $search !== '' || $categoryId > 0 || $tagId > 0 || $sort !== 'newe
                     <span>فعال</span>
                     <span class="ab-badge ab-badge--sm ab-num"><?= toPersianDigits((string)($stats['active_products'] ?? 0)) ?></span>
                 </a>
-                <a href="products.php?status=featured<?= $qStr ?>" 
+                <a href="products.php?status=featured<?= e($qStr) ?>" 
                    class="ab-chip <?= $status === 'featured' ? 'is-active' : '' ?>"
                    aria-pressed="<?= $status === 'featured' ? 'true' : 'false' ?>"
                    data-tone="amber">
                     <span>پیشنهاد ویژه</span>
                     <span class="ab-badge ab-badge--sm ab-num"><?= toPersianDigits((string)($stats['featured_products'] ?? 0)) ?></span>
                 </a>
-                <a href="products.php?status=low_stock<?= $qStr ?>" 
+                <a href="products.php?status=low_stock<?= e($qStr) ?>" 
                    class="ab-chip <?= $status === 'low_stock' ? 'is-active' : '' ?>"
                    aria-pressed="<?= $status === 'low_stock' ? 'true' : 'false' ?>"
                    data-tone="amber">
                     <span>رو به اتمام</span>
                     <span class="ab-badge ab-badge--sm ab-num"><?= toPersianDigits((string)($stats['low_stock_count'] ?? 0)) ?></span>
                 </a>
-                <a href="products.php?status=out_of_stock<?= $qStr ?>" 
+                <a href="products.php?status=out_of_stock<?= e($qStr) ?>" 
                    class="ab-chip <?= $status === 'out_of_stock' ? 'is-active' : '' ?>"
                    aria-pressed="<?= $status === 'out_of_stock' ? 'true' : 'false' ?>"
                    data-tone="rose">
                     <span>ناموجود</span>
                     <span class="ab-badge ab-badge--sm ab-num"><?= toPersianDigits((string)($stats['out_of_stock_count'] ?? 0)) ?></span>
                 </a>
-                <a href="products.php?status=discounted<?= $qStr ?>" 
+                <a href="products.php?status=discounted<?= e($qStr) ?>" 
                    class="ab-chip <?= $status === 'discounted' ? 'is-active' : '' ?>"
                    aria-pressed="<?= $status === 'discounted' ? 'true' : 'false' ?>"
                    data-tone="purple">

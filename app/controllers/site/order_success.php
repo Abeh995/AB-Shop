@@ -13,9 +13,13 @@ if (!$order) {
 }
 
 if (
-    ($order['payment_method'] ?? '') === 'zarinpal'
-    && in_array((string) ($order['payment_status'] ?? ''), ['unpaid', 'failed'], true)
-    && (float) ($order['total'] ?? 0) > 0
+    ($order['status'] ?? '') === 'cancelled'
+    || (($order['payment_method'] ?? '') === 'card_to_card' && ($order['payment_status'] ?? '') === 'failed')
+    || (
+        ($order['payment_method'] ?? '') === 'zarinpal'
+        && in_array((string) ($order['payment_status'] ?? ''), ['unpaid', 'failed'], true)
+        && (float) ($order['total'] ?? 0) > 0
+    )
 ) {
     redirect('/order/failed/' . $order['order_code']);
 }

@@ -30,13 +30,7 @@ if (str_contains($contentType, 'application/json')) {
     }
 }
 
-$csrfToken = (string) ($_POST['csrf_token'] ?? '');
-if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
-    jsonResponse([
-        'ok'    => false,
-        'error' => 'نشست شما منقضی شده است؛ لطفاً صفحه را تازه‌سازی کنید.',
-    ], 403);
-}
+verifyCsrf(true);
 
 $action = trim((string) ($_POST['action'] ?? ''));
 

@@ -118,6 +118,17 @@ function saveShippingMethodRecord(?int $id, array $data): array
 
     try {
         if ($id && $id > 0) {
+            if ($isActive === 0 && $matchType === 'default') {
+                $countStmt = $pdo->prepare("SELECT COUNT(*) FROM shipping_methods WHERE match_type = 'default' AND is_active = 1 AND id != ?");
+                $countStmt->execute([$id]);
+                if ((int) $countStmt->fetchColumn() === 0) {
+                    return [
+                        'ok' => false,
+                        'error' => 'امکان غیرفعال‌سازی آخرین روش ارسال پیش‌فرض وجود ندارد. ابتدا یک روش پیش‌فرض دیگر فعال کنید.',
+                        'id' => null,
+                    ];
+                }
+            }
             $stmt = $pdo->prepare("
                 UPDATE shipping_methods 
                 SET name=?, description=?, estimated_delivery=?, match_type=?, match_value=?, cost=?, actual_cost=?, free_above_amount=?, is_active=? 
@@ -170,7 +181,21 @@ function saveShippingMethodRecord(?int $id, array $data): array
  */
 function deleteShippingMethodRecord(int $id): array
 {
-    $stmt = db()->prepare("DELETE FROM shipping_methods WHERE id = ?");
+    $pdo = db();
+    $rowStmt = $pdo->prepare("SELECT match_type, is_active FROM shipping_methods WHERE id = ?");
+    $rowStmt->execute([$id]);
+    $row = $rowStmt->fetch();
+    if (!$row) {
+        return ['ok' => false, 'error' => 'روش ارسال یافت نشد.'];
+    }
+    if (($row['match_type'] ?? '') === 'default' && !empty($row['is_active'])) {
+        $countStmt = $pdo->prepare("SELECT COUNT(*) FROM shipping_methods WHERE match_type = 'default' AND is_active = 1 AND id != ?");
+        $countStmt->execute([$id]);
+        if ((int) $countStmt->fetchColumn() === 0) {
+            return ['ok' => false, 'error' => 'امکان حذف آخرین روش ارسال پیش‌فرض فعال وجود ندارد.'];
+        }
+    }
+    $stmt = $pdo->prepare("DELETE FROM shipping_methods WHERE id = ?");
     $stmt->execute([$id]);
     return ['ok' => true, 'error' => null];
 }

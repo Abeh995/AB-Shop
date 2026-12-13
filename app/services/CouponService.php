@@ -226,7 +226,7 @@ class CouponService
                 COALESCE(SUM(discount_total), 0) AS total_discount_given,
                 COALESCE(AVG(total), 0) AS avg_order_value
             FROM orders
-            WHERE coupon_id = ? AND status != 'cancelled'
+            WHERE coupon_id = ? AND status != 'cancelled' AND payment_status = 'paid'
         ");
         $metricsStmt->execute([$couponId]);
         $metrics = $metricsStmt->fetch() ?: [
@@ -277,7 +277,7 @@ class CouponService
                 COALESCE(SUM(discount_total), 0) AS total_discount_given,
                 COALESCE(SUM(total), 0) AS gross_revenue
             FROM orders 
-            WHERE coupon_id IS NOT NULL AND status != 'cancelled'
+            WHERE coupon_id IS NOT NULL AND status != 'cancelled' AND payment_status = 'paid'
         ")->fetch() ?: ['total_discount_given' => 0, 'gross_revenue' => 0];
 
         return [

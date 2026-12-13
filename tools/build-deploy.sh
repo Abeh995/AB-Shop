@@ -47,6 +47,7 @@ copy_path() {
 }
 
 # Explicit production allowlist. Do not change this to "copy everything".
+# Dev-only directories such as _dev_temp/, docs/, tools/, and tests are strictly excluded.
 ALLOWLIST=(
     "admin"
     "ajax"

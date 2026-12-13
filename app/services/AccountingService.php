@@ -124,7 +124,8 @@ function resolveFinancialDateRange(string $range, ?string $customStart = null, ?
             // Previous Shamsi month
             $prevM = ($jm === 1) ? 12 : ($jm - 1);
             $prevY = ($jm === 1) ? ($jy - 1) : $jy;
-            $prevMaxDays = ($prevM <= 6) ? 31 : (($prevM <= 11) ? 30 : 29);
+            $isLeap = in_array($prevY % 33, [1, 5, 9, 13, 17, 22, 26, 30], true);
+            $prevMaxDays = ($prevM <= 6) ? 31 : (($prevM <= 11) ? 30 : ($isLeap ? 30 : 29));
             if (function_exists('jalaliToGregorian')) {
                 [$gy1, $gm1, $gd1] = jalaliToGregorian($prevY, $prevM, 1);
                 [$gy2, $gm2, $gd2] = jalaliToGregorian($prevY, $prevM, $prevMaxDays);

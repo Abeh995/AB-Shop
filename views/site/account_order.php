@@ -5,7 +5,7 @@
     <h1 class="c-mt-3 c-mb-2">سفارش <span dir="ltr"><?= e($order['order_code']) ?></span></h1>
     <p class="c-mb-4 c-cluster c-cluster--sm">
         <span class="status-pill status-<?= e($order['status']) ?>"><?= e($statusLabels[$order['status']] ?? $order['status']) ?></span>
-        <span class="c-text-muted c-text-sm"><?= toPersianDigits(date('Y/m/d H:i', strtotime($order['created_at']))) ?></span>
+        <span class="c-text-muted c-text-sm"><?= e(appDateTime($order['created_at'], 'full_shamsi')) ?></span>
     </p>
 
     <div class="order-payment-summary">
@@ -40,7 +40,7 @@
             <?php endif; ?>
 
             <?php if (!empty($canCancelOrder)): ?>
-                <form method="post" action="/account/order/<?= e($order['order_code']) ?>" data-no-pjax="1">
+                <form method="post" action="/account/order/<?= e($order['order_code']) ?>" data-no-pjax="1" onsubmit="return confirm('آیا از لغو این سفارش مطمئن هستید؟ این عملیات قابل بازگشت نیست.');">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="cancel_order">
                     <button type="submit" class="c-btn c-btn--outline c-btn--block">لغو سفارش</button>

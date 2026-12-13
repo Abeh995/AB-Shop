@@ -343,8 +343,28 @@ CREATE TABLE IF NOT EXISTS orders (
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
     INDEX idx_status (status),
     INDEX idx_status_payment (status, payment_status),
+    INDEX idx_payment_authority (payment_authority),
     INDEX idx_customer (customer_id),
     INDEX idx_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ------------------------------------------------------------
+-- Payment gateway attempts (tracks every authority issued for an order
+-- so retrying in another tab never orphans an earlier valid callback)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS order_payment_attempts (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id INT UNSIGNED NOT NULL,
+    gateway VARCHAR(30) NOT NULL DEFAULT 'zarinpal',
+    authority VARCHAR(64) NOT NULL,
+    amount DECIMAL(12,0) NOT NULL DEFAULT 0,
+    status ENUM('pending','paid','failed') NOT NULL DEFAULT 'pending',
+    ref_id VARCHAR(64) DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_gateway_authority (gateway, authority),
+    INDEX idx_opa_order (order_id),
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------

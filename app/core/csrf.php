@@ -18,11 +18,11 @@ function csrfField(): string
 }
 
 // Check the token submitted by the form; halts the request if it's invalid
-function verifyCsrf(): void
+function verifyCsrf(bool $forceJson = false): void
 {
-    $token = $_POST['csrf_token'] ?? '';
+    $token = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
     if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
-        if (function_exists('isStorefrontAjaxRequest') && isStorefrontAjaxRequest()) {
+        if ($forceJson || (function_exists('isStorefrontAjaxRequest') && isStorefrontAjaxRequest())) {
             $msg = 'نشست شما منقضی شده است؛ لطفاً صفحه را تازه‌سازی کنید.';
             jsonResponse(['ok' => false, 'message' => $msg, 'error' => $msg], 403);
         }

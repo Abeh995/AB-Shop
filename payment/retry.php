@@ -43,7 +43,7 @@ $callbackUrl = rtrim(SITE_URL, '/') . '/payment/zarinpal_callback.php';
 $payResult = ZarinpalService::request((int) $order['total'], 'پرداخت سفارش ' . $order['order_code'], $callbackUrl, $order['phone'], $order['email']);
 
 if ($payResult['ok']) {
-    OrderService::setPaymentAuthority((int) $order['id'], (string) $payResult['authority']);
+    OrderService::setPaymentAuthority((int) $order['id'], (string) $payResult['authority'], (int) $order['total'], 'zarinpal');
     redirect($payResult['pay_url']);
 }
 

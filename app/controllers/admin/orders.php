@@ -5,14 +5,16 @@
  */
 $pageTitle = 'مدیریت سفارش‌ها';
 
-$statusLabels = [
-    'pending'    => 'در انتظار بررسی',
-    'confirmed'  => 'تأیید شده',
-    'processing' => 'در حال بسته‌بندی',
-    'shipped'    => 'ارسال شده با پست',
-    'delivered'  => 'تحویل داده شده',
-    'cancelled'  => 'لغو شده',
-];
+$statusLabels = OrderService::statusLabels();
+
+// Opportunistically expire stale unpaid orders at most once every 5 minutes (shared-hosting safe).
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    $now = time();
+    if ($now - (int) ($_SESSION['last_order_expiry_run'] ?? 0) >= 300) {
+        $_SESSION['last_order_expiry_run'] = $now;
+        OrderService::expireStaleUnpaidOrders();
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrf();
@@ -28,7 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'update_status') {
         $id = (int) ($_POST['id'] ?? 0);
         $newStatus = trim($_POST['status'] ?? '');
-        $trackingCode = isset($_POST['tracking_code']) ? trim($_POST['tracking_code']) : null;
+        $trackingRaw = isset($_POST['tracking_code']) ? trim($_POST['tracking_code']) : '';
+        $trackingCode = $trackingRaw !== '' ? $trackingRaw : null;
         $res = OrderService::updateOrderStatus($id, $newStatus, $trackingCode);
         setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? 'وضعیت سفارش به‌روزرسانی شد.' : $res['error']);
         redirect('orders.php');

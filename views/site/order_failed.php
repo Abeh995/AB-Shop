@@ -30,9 +30,11 @@ require APP_ROOT . '/views/layout/header.php';
                 </button>
             </div>
 
+            <?php if (!empty($canRetryPayment)): ?>
             <p class="c-text-muted c-text-xs c-mb-0">
                 سفارش شما با موفقیت ثبت و رزرو شده است؛ فقط پرداخت انجام نشد. می‌توانید بلافاصله دوباره تلاش کنید.
             </p>
+            <?php endif; ?>
 
             <div class="c-receipt-actions">
                 <?php if (!empty($canRetryPayment)): ?>

@@ -77,7 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $newStatus = trim($_POST['status'] ?? '');
         if (isset($statusLabels[$newStatus])) {
             if ($newStatus !== $order['status']) {
-                $tracking = isset($_POST['tracking_code']) ? trim($_POST['tracking_code']) : null;
+                $trackingRaw = isset($_POST['tracking_code']) ? trim($_POST['tracking_code']) : '';
+                $tracking = $trackingRaw !== '' ? $trackingRaw : null;
                 $res = OrderService::updateOrderStatus($id, $newStatus, $tracking);
                 setFlash($res['ok'] ? 'success' : 'error', $res['ok'] ? 'وضعیت سفارش به‌روزرسانی شد.' : $res['error']);
             } else {

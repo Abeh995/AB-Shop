@@ -69,17 +69,17 @@ $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
 
                 <div class="c-form-group">
                     <label for="coName">نام و نام‌خانوادگی</label>
-                    <input class="c-form-control" id="coName" type="text" name="customer_name" value="<?= e($formData['customer_name'] ?? '') ?>" required>
+                    <input class="c-form-control" id="coName" type="text" name="customer_name" autocomplete="name" value="<?= e($formData['customer_name'] ?? '') ?>" required>
                 </div>
 
                 <div class="c-form-row">
                     <div class="c-form-group">
                         <label for="coPhone">شماره موبایل</label>
-                        <input class="c-form-control" id="coPhone" type="tel" name="phone" dir="ltr" placeholder="09123456789" value="<?= e($formData['phone'] ?? '') ?>" required>
+                        <input class="c-form-control" id="coPhone" type="tel" name="phone" autocomplete="tel" dir="ltr" placeholder="09123456789" value="<?= e($formData['phone'] ?? '') ?>" required>
                     </div>
                     <div class="c-form-group">
                         <label for="coEmail">ایمیل (اختیاری)</label>
-                        <input class="c-form-control" id="coEmail" type="email" name="email" dir="ltr" value="<?= e($formData['email'] ?? '') ?>">
+                        <input class="c-form-control" id="coEmail" type="email" name="email" autocomplete="email" dir="ltr" value="<?= e($formData['email'] ?? '') ?>">
                     </div>
                 </div>
             </section>
@@ -93,11 +93,26 @@ $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
                 <div class="c-form-row">
                     <div class="c-form-group">
                         <label for="provinceInput">استان</label>
-                        <input class="c-form-control" type="text" name="province" id="provinceInput" data-ab-shipping-estimate value="<?= e($formData['province'] ?? '') ?>" required>
+                        <?php
+                        $iranProvinces = [
+                            'آذربایجان شرقی', 'آذربایجان غربی', 'اردبیل', 'اصفهان', 'البرز', 'ایلام',
+                            'بوشهر', 'تهران', 'چهارمحال و بختیاری', 'خراسان جنوبی', 'خراسان رضوی',
+                            'خراسان شمالی', 'خوزستان', 'زنجان', 'سمنان', 'سیستان و بلوچستان', 'فارس',
+                            'قزوین', 'قم', 'کردستان', 'کرمان', 'کرمانشاه', 'کهگیلویه و بویراحمد',
+                            'گلستان', 'گیلان', 'لرستان', 'مازندران', 'مرکزی', 'هرمزگان', 'همدان', 'یزد',
+                        ];
+                        $selectedProvince = trim((string) ($formData['province'] ?? ''));
+                        ?>
+                        <select class="c-form-control" name="province" id="provinceInput" data-ab-shipping-estimate autocomplete="address-level1" required>
+                            <option value="">-- انتخاب استان --</option>
+                            <?php foreach ($iranProvinces as $prov): ?>
+                                <option value="<?= e($prov) ?>" <?= $selectedProvince === $prov ? 'selected' : '' ?>><?= e($prov) ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <div class="c-form-group">
                         <label for="coCity">شهر</label>
-                        <input class="c-form-control" id="coCity" type="text" name="city" value="<?= e($formData['city'] ?? '') ?>" required>
+                        <input class="c-form-control" id="coCity" type="text" name="city" autocomplete="address-level2" value="<?= e($formData['city'] ?? '') ?>" required>
                     </div>
                 </div>
 
@@ -111,13 +126,13 @@ $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
 
                 <div class="c-form-group">
                     <label for="coAddress">آدرس کامل</label>
-                    <textarea class="c-form-control" id="coAddress" name="address" required><?= e($formData['address'] ?? '') ?></textarea>
+                    <textarea class="c-form-control" id="coAddress" name="address" autocomplete="street-address" required><?= e($formData['address'] ?? '') ?></textarea>
                 </div>
 
                 <div class="c-form-row">
                     <div class="c-form-group">
                         <label for="coPostal">کد پستی (اختیاری)</label>
-                        <input class="c-form-control" id="coPostal" type="text" dir="ltr" name="postal_code" value="<?= e($formData['postal_code'] ?? '') ?>">
+                        <input class="c-form-control" id="coPostal" type="text" dir="ltr" name="postal_code" autocomplete="postal-code" value="<?= e($formData['postal_code'] ?? '') ?>">
                     </div>
                     <div class="c-form-group">
                         <label for="coNotes">توضیحات سفارش (اختیاری)</label>

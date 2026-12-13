@@ -14,6 +14,14 @@ if (!$order) {
     return;
 }
 
+if (($order['payment_status'] ?? '') === 'paid' && ($order['status'] ?? '') !== 'cancelled') {
+    redirect('/order/success/' . $order['order_code']);
+}
+
+if (is_string($errorMessage) && mb_strlen($errorMessage) > 250) {
+    $errorMessage = mb_substr($errorMessage, 0, 250);
+}
+
 $canRetryPayment = OrderService::canRetryZarinpalPayment($order);
 $pageTitle = 'پرداخت ناموفق';
 renderView('site/order_failed', compact('pageTitle', 'order', 'errorMessage', 'canRetryPayment'));

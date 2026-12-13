@@ -375,19 +375,30 @@ function mergeGuestCartIntoCustomerCart(int $customerId): void
     if (empty($_SESSION['cart'])) return;
 
     foreach ($_SESSION['cart'] as $entry) {
-        $variantIdNorm = $entry['variant_id'] ?? 0;
-        $unitPrice = getLiveUnitPrice($entry['product_id'], $entry['variant_id'] ?: null);
+        $productId = (int) ($entry['product_id'] ?? 0);
+        $variantId = !empty($entry['variant_id']) ? (int) $entry['variant_id'] : null;
+        $variantIdNorm = $variantId ?? 0;
+        $guestQty = max(1, (int) ($entry['qty'] ?? 1));
+
+        $liveStock = cartGetLiveStock($productId, $variantId);
+        if ($liveStock === null || $liveStock < 1) {
+            continue;
+        }
+
+        $unitPrice = getLiveUnitPrice($productId, $variantId);
 
         $stmt = db()->prepare("SELECT id, quantity FROM cart_items WHERE customer_id = ? AND product_id = ? AND variant_id = ?");
-        $stmt->execute([$customerId, $entry['product_id'], $variantIdNorm]);
+        $stmt->execute([$customerId, $productId, $variantIdNorm]);
         $existing = $stmt->fetch();
 
         if ($existing) {
-            db()->prepare("UPDATE cart_items SET quantity = quantity + ? WHERE id = ?")
-                ->execute([$entry['qty'], $existing['id']]);
+            $mergedQty = min($liveStock, (int) $existing['quantity'] + $guestQty);
+            db()->prepare("UPDATE cart_items SET quantity = ? WHERE id = ?")
+                ->execute([$mergedQty, $existing['id']]);
         } else {
+            $clampedQty = min($liveStock, $guestQty);
             db()->prepare("INSERT INTO cart_items (customer_id, product_id, variant_id, quantity, locked_unit_price) VALUES (?,?,?,?,?)")
-                ->execute([$customerId, $entry['product_id'], $variantIdNorm, $entry['qty'], $unitPrice]);
+                ->execute([$customerId, $productId, $variantIdNorm, $clampedQty, $unitPrice]);
         }
     }
 

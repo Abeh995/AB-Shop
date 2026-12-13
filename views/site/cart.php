@@ -1,7 +1,7 @@
 <?php
 $pageStylesheets = ['/assets/css/client-checkout.css'];
 require APP_ROOT . '/views/layout/header.php';
-$cartItemsCount = is_array($cart['items'] ?? null) ? count($cart['items']) : 0;
+$cartItemsCount = cartCount();
 ?>
 
 <div class="container c-section section">

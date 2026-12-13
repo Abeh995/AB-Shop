@@ -7,46 +7,28 @@
 
 $pageTitle = 'داشبورد';
 
-$productCount = 0;
-$orderCount = 0;
-$pendingCount = 0;
-$revenue = 0;
-$lowStock = 0;
-$criticalStockItems = [];
+$productCount = $orderCount = $pendingCount = $revenue = $lowStock = 0;
+$criticalStockItems = $recentOrders = $dailyRows = [];
 $latestC2cOrder = null;
-$recentOrders = [];
-$dailyRows = [];
 
-// 1. Basic Counts
+try { $productCount = (int) db()->query("SELECT COUNT(*) FROM products WHERE is_active = 1")->fetchColumn(); } catch (Throwable $e) {}
+try { $orderCount = (int) db()->query("SELECT COUNT(*) FROM orders")->fetchColumn(); } catch (Throwable $e) {}
+try { $pendingCount = (int) db()->query("SELECT COUNT(*) FROM orders WHERE status = 'pending'")->fetchColumn(); } catch (Throwable $e) {}
+try { $revenue = (float) db()->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'paid' AND status != 'cancelled'")->fetchColumn(); } catch (Throwable $e) {}
+
+$lowStockThreshold = max(1, (int) getSetting('low_stock_threshold', '5'));
+$effectiveStockExpr = "COALESCE((SELECT SUM(v.stock) FROM product_variants v WHERE v.product_id = products.id), products.stock)";
+
 try {
-    $productCount = (int) db()->query("SELECT COUNT(*) FROM products WHERE is_active = 1")->fetchColumn();
+    $lsStmt = db()->prepare("SELECT COUNT(*) FROM products WHERE is_active = 1 AND {$effectiveStockExpr} <= ?");
+    $lsStmt->execute([$lowStockThreshold]);
+    $lowStock = (int) $lsStmt->fetchColumn();
 } catch (Throwable $e) {}
 
 try {
-    $orderCount = (int) db()->query("SELECT COUNT(*) FROM orders")->fetchColumn();
-} catch (Throwable $e) {}
-
-try {
-    $pendingCount = (int) db()->query("SELECT COUNT(*) FROM orders WHERE status = 'pending' OR payment_status = 'unpaid'")->fetchColumn();
-} catch (Throwable $e) {}
-
-try {
-    $revenue = (float) db()->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status != 'failed' AND status != 'cancelled'")->fetchColumn();
-} catch (Throwable $e) {}
-
-try {
-    $lowStock = (int) db()->query("SELECT COUNT(*) FROM products WHERE is_active = 1 AND stock <= 5")->fetchColumn();
-} catch (Throwable $e) {}
-
-// 2. Critical low stock items for inventory alert widget (Column is `name`, not `title`)
-try {
-    $criticalStockItems = db()->query("
-        SELECT id, name, stock, IFNULL(image, '') as image 
-        FROM products 
-        WHERE is_active = 1 AND stock <= 5 
-        ORDER BY stock ASC 
-        LIMIT 4
-    ")->fetchAll();
+    $csStmt = db()->prepare("SELECT id, name, {$effectiveStockExpr} AS stock, IFNULL(image, '') AS image FROM products WHERE is_active = 1 AND {$effectiveStockExpr} <= ? ORDER BY stock ASC, id DESC LIMIT 4");
+    $csStmt->execute([$lowStockThreshold]);
+    $criticalStockItems = $csStmt->fetchAll();
 } catch (Throwable $e) {}
 
 // 3. Latest Card to Card payment awaiting review
@@ -54,7 +36,7 @@ try {
     $latestC2cOrder = db()->query("
         SELECT id, order_code, customer_name, total, card_to_card_receipt, created_at 
         FROM orders 
-        WHERE payment_method = 'card_to_card' AND card_to_card_receipt IS NOT NULL AND payment_status = 'unpaid' 
+        WHERE payment_method = 'card_to_card' AND card_to_card_receipt IS NOT NULL AND payment_status = 'unpaid' AND status != 'cancelled'
         ORDER BY created_at DESC 
         LIMIT 1
     ")->fetch();
@@ -72,12 +54,14 @@ $chartDaysPersian = [
 $sevenDaysAgo = date('Y-m-d 00:00:00', strtotime('-6 days'));
 
 try {
-    $dailyRowsRaw = db()->query("
-        SELECT DATE(created_at) as o_date, COALESCE(SUM(total), 0) as day_total, COUNT(*) as day_count
-        FROM orders 
-        WHERE created_at >= '$sevenDaysAgo' AND payment_status != 'failed' AND status != 'cancelled'
+    $dailyStmt = db()->prepare("
+        SELECT DATE(created_at) AS o_date, COALESCE(SUM(total), 0) AS day_total, COUNT(*) AS day_count
+        FROM orders
+        WHERE created_at >= ? AND payment_status = 'paid' AND status != 'cancelled'
         GROUP BY DATE(created_at)
-    ")->fetchAll();
+    ");
+    $dailyStmt->execute([$sevenDaysAgo]);
+    $dailyRowsRaw = $dailyStmt->fetchAll();
 
     foreach ($dailyRowsRaw as $row) {
         $dailyRows[$row['o_date']] = $row;

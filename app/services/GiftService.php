@@ -61,7 +61,7 @@ function getGiftableItems(): array
  * @param array<int,int> $selection
  * @return array{ok:bool, lines:array, total:int, errors:string[]}
  */
-function validatePostOrderSelection(array $selection, ?int $cartSubtotal = null): array
+function validatePostOrderSelection(array $selection, ?int $cartSubtotal = null, bool $pruneSession = true): array
 {
     $lines = [];
     $errors = [];
@@ -81,7 +81,9 @@ function validatePostOrderSelection(array $selection, ?int $cartSubtotal = null)
         }
         $minTotal = (float) ($item['min_cart_total'] ?? 0);
         if ($cartSubtotal !== null && $minTotal > 0 && $cartSubtotal < $minTotal) {
-            unset($_SESSION['post_order_selection'][$giftItemId]);
+            if ($pruneSession) {
+                unset($_SESSION['post_order_selection'][$giftItemId]);
+            }
             continue;
         }
         if ($qty > (int) $item['stock']) {
@@ -162,9 +164,12 @@ function assignGiftToOrder(int $orderId, int $giftItemId, int $qty, ?int $adminI
             $pdo->rollBack();
             return ['ok' => false, 'error' => 'سفارش مورد نظر پیدا نشد.'];
         }
-        if (($orderRow['status'] ?? '') === 'cancelled') {
+        if (in_array((string) ($orderRow['status'] ?? ''), ['cancelled', 'delivered'], true)) {
             $pdo->rollBack();
-            return ['ok' => false, 'error' => 'امکان افزودن هدیه به سفارش لغوشده وجود ندارد.'];
+            $msg = ($orderRow['status'] ?? '') === 'cancelled'
+                ? 'امکان افزودن هدیه به سفارش لغوشده وجود ندارد.'
+                : 'امکان افزودن هدیه به سفارش تحویل‌شده وجود ندارد.';
+            return ['ok' => false, 'error' => $msg];
         }
 
         $stmt = $pdo->prepare("SELECT * FROM gift_items WHERE id = ? AND is_active = 1 AND is_giftable = 1 FOR UPDATE");
@@ -212,6 +217,20 @@ function removeGiftFromOrder(int $orderGiftItemId, int $orderId): array
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        $hasRestoredCol = class_exists('OrderService') && OrderService::hasStockRestoredAtColumn();
+        $orderCols = $hasRestoredCol ? 'id, status, stock_restored_at' : 'id, status';
+        $orderLock = $pdo->prepare("SELECT {$orderCols} FROM orders WHERE id = ? FOR UPDATE");
+        $orderLock->execute([$orderId]);
+        $orderRow = $orderLock->fetch();
+        if (!$orderRow) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'سفارش مورد نظر یافت نشد.'];
+        }
+        if (($orderRow['status'] ?? '') === 'cancelled' || ($hasRestoredCol && !empty($orderRow['stock_restored_at']))) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'موجودی این سفارش قبلاً به انبار بازگردانده شده است؛ امکان حذف هدیه و بازگرداندن مجدد موجودی وجود ندارد.'];
+        }
+
         $stmt = $pdo->prepare("
             SELECT id, gift_item_id, quantity, role
             FROM order_gift_items
@@ -286,6 +305,7 @@ function getAdminGiftItemsMetrics(): array
 {
     $pdo = db();
 
+    $lowStockThreshold = max(1, (int) getSetting('low_stock_threshold', '5'));
     // 1. Catalog inventory aggregations
     $catalogStats = $pdo->query("
         SELECT
@@ -297,7 +317,7 @@ function getAdminGiftItemsMetrics(): array
             SUM(CASE WHEN is_giftable = 1 AND is_post_orderable = 1 THEN 1 ELSE 0 END) AS hybrid_count,
             COALESCE(SUM(stock), 0) AS total_stock,
             COALESCE(SUM(stock * cost_price), 0) AS total_inventory_valuation,
-            SUM(CASE WHEN stock <= 5 THEN 1 ELSE 0 END) AS low_stock_count
+            SUM(CASE WHEN stock <= {$lowStockThreshold} THEN 1 ELSE 0 END) AS low_stock_count
         FROM gift_items
     ")->fetch() ?: [];
 
@@ -417,7 +437,8 @@ function getAdminGiftItemsList(string $search = '', string $roleFilter = 'all'):
             g.*,
             COALESCE(SUM(CASE WHEN o.id IS NOT NULL AND ogi.role = 'gift' THEN ogi.quantity ELSE 0 END), 0) AS gifted_units,
             COALESCE(SUM(CASE WHEN o.id IS NOT NULL AND ogi.role = 'post_order' THEN ogi.quantity ELSE 0 END), 0) AS sold_units,
-            COALESCE(SUM(CASE WHEN o.id IS NOT NULL AND ogi.role = 'post_order' THEN ogi.quantity * ogi.unit_selling_price ELSE 0 END), 0) AS gross_revenue
+            COALESCE(SUM(CASE WHEN o.id IS NOT NULL AND ogi.role = 'post_order' THEN ogi.quantity * ogi.unit_selling_price ELSE 0 END), 0) AS gross_revenue,
+            COALESCE(SUM(CASE WHEN o.id IS NOT NULL AND ogi.role = 'post_order' THEN ogi.quantity * (ogi.unit_selling_price - ogi.unit_cost_price) ELSE 0 END), 0) AS snapshot_gross_profit
         FROM gift_items g
         LEFT JOIN order_gift_items ogi ON ogi.gift_item_id = g.id
         LEFT JOIN orders o ON o.id = ogi.order_id AND o.payment_status = 'paid' AND o.status != 'cancelled'
@@ -439,7 +460,7 @@ function getAdminGiftItemsList(string $search = '', string $roleFilter = 'all'):
         $item['gifted_units'] = (int) $item['gifted_units'];
         $item['sold_units'] = (int) $item['sold_units'];
         $item['gross_revenue'] = (int) $item['gross_revenue'];
-        $item['gross_profit'] = ($profitPerUnit !== null) ? ($item['sold_units'] * $profitPerUnit) : 0;
+        $item['gross_profit'] = (int) ($item['snapshot_gross_profit'] ?? 0);
         $item['sort_order'] = (int) ($item['sort_order'] ?? 0);
         $item['min_cart_total'] = (int) ($item['min_cart_total'] ?? 0);
     }

@@ -110,9 +110,9 @@ $extraClass = isset($class) ? trim((string) $class) : '';
     <?php endif; ?>
 
     <?php if ($shippingCost !== null || ($shippingText !== null && $shippingText !== '')): ?>
-        <div class="c-order-summary__row row"<?= $shippingRowId !== '' ? ' id="' . e($shippingRowId) . '"' : '' ?>>
+        <div class="c-order-summary__row row" data-ab-shipping-row<?= $shippingRowId !== '' ? ' id="' . e($shippingRowId) . '"' : '' ?>>
             <span><?= e($shippingLabel) ?></span>
-            <span<?= $shippingCostId !== '' ? ' id="' . e($shippingCostId) . '"' : '' ?>>
+            <span data-ab-shipping-cost<?= $shippingCostId !== '' ? ' id="' . e($shippingCostId) . '"' : '' ?>>
                 <?= $shippingText !== null && $shippingText !== ''
                     ? e($shippingText)
                     : ((float) $shippingCost > 0 ? formatPrice((float) $shippingCost) : 'رایگان') ?>
@@ -122,7 +122,7 @@ $extraClass = isset($class) ? trim((string) $class) : '';
 
     <div class="c-order-summary__total total-row">
         <span><?= e($totalLabel) ?></span>
-        <span<?= $grandTotalId !== '' ? ' id="' . e($grandTotalId) . '"' : '' ?>><?= formatPrice($grandTotal) ?></span>
+        <span data-ab-grand-total<?= $grandTotalId !== '' ? ' id="' . e($grandTotalId) . '"' : '' ?>><?= formatPrice($grandTotal) ?></span>
     </div>
 
     <?php if ($footerHtml !== ''): ?>

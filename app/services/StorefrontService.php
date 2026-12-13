@@ -35,7 +35,7 @@ function getHomeFeaturedProducts(int $limit = 6): array
         "SELECT *, $stockSql AS effective_stock
            FROM products
           WHERE is_active = 1 AND is_featured = 1
-          ORDER BY created_at DESC
+          ORDER BY ($stockSql > 0) DESC, created_at DESC
           LIMIT ?"
     );
     $stmt->bindValue(1, $limit, PDO::PARAM_INT);

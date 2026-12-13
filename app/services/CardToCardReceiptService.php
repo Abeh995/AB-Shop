@@ -261,18 +261,7 @@ class CardToCardReceiptService
         $origH = $info[1];
         $mime = $info['mime'] ?? '';
         $fileSize = filesize($sourcePath);
-
-        // If already WebP, within dimensions and under 300KB, copy directly
-        if ($mime === 'image/webp' && max($origW, $origH) <= $maxDim && $fileSize <= $targetMaxBytes) {
-            if ($sourcePath === $destinationPath) {
-                @chmod($destinationPath, 0644);
-                return true;
-            }
-            if (@copy($sourcePath, $destinationPath)) {
-                @chmod($destinationPath, 0644);
-                return true;
-            }
-        }
+        // Always re-encode through GD to scrub EXIF/metadata from uploaded receipts.
 
         $raw = @file_get_contents($sourcePath);
         if ($raw === false) {

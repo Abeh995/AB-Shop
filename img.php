@@ -28,7 +28,7 @@ $docRoot = __DIR__;
 
 // ── Decode and validate the requested file path ───────────────────────────
 $raw = $_GET['f'] ?? '';
-if ($raw === '') {
+if (!is_string($raw) || $raw === '') {
     http_response_code(400);
     exit('Bad Request');
 }
@@ -57,8 +57,9 @@ if (!$absPath || !$uploadsRoot) {
     exit('Not Found');
 }
 
-// Ensure the resolved path is still under /uploads/
-if (strncmp($absPath, $uploadsRoot, strlen($uploadsRoot)) !== 0) {
+// Ensure the resolved path is strictly inside /uploads/ (trailing separator blocks sibling prefix matches)
+$uploadsPrefix = rtrim($uploadsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+if (strncmp($absPath, $uploadsPrefix, strlen($uploadsPrefix)) !== 0) {
     http_response_code(403);
     exit('Forbidden');
 }
@@ -84,6 +85,10 @@ if (($ifNoneMatch && $ifNoneMatch === $etag) ||
 
 // ── Serve the file ────────────────────────────────────────────────────────
 header('Content-Type: ' . $mime);
+header('X-Content-Type-Options: nosniff');
+if ($ext === 'svg') {
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");
+}
 header('Content-Length: ' . $size);
 header('ETag: ' . $etag);
 header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');

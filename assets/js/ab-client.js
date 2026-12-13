@@ -343,13 +343,10 @@
 
     const cartCountPill = document.querySelector('[data-ab-cart-count-pill], .c-cart-count-pill');
     if (cartCountPill) {
-      const lineCount = detail && typeof detail.cartLineCount !== 'undefined'
-        ? Number(detail.cartLineCount)
-        : count;
-      if (count <= 0 || isNaN(lineCount) || lineCount <= 0) {
+      if (count <= 0) {
         cartCountPill.hidden = true;
       } else {
-        cartCountPill.textContent = ABClient.fmt.toFaDigits(lineCount) + ' کالا';
+        cartCountPill.textContent = ABClient.fmt.toFaDigits(count) + ' کالا';
         cartCountPill.hidden = false;
       }
     }
@@ -1196,6 +1193,18 @@
           if (data && typeof data.html === 'string' && cartRoot) {
             cartRoot.innerHTML = data.html;
             ABClient.behavior.mount(cartRoot);
+            if (mode === 'coupon-apply' && !data.ok) {
+              const couponDetails = cartRoot.querySelector('details.c-cart-coupon');
+              if (couponDetails) {
+                couponDetails.setAttribute('open', 'open');
+                const errEl = document.createElement('p');
+                errEl.className = 'c-text-xs c-mt-2 c-mb-0';
+                errEl.setAttribute('role', 'alert');
+                errEl.style.color = 'var(--color-danger, #b91c1c)';
+                errEl.textContent = (data && data.message) || 'کد تخفیف نامعتبر است.';
+                couponDetails.appendChild(errEl);
+              }
+            }
             if (focusKey) {
               const targetKeyInput = cartRoot.querySelector(
                 'form[data-ab-async-form="' + focusKey.mode + '"] input[name="key"][value="' + focusKey.key.replace(/"/g, '\\"') + '"]'

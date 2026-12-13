@@ -15,9 +15,7 @@ if ($authority === '') {
 }
 
 $pdo = db();
-$stmt = $pdo->prepare("SELECT * FROM orders WHERE payment_authority = ? LIMIT 1");
-$stmt->execute([$authority]);
-$order = $stmt->fetch();
+$order = OrderService::findOrderByPaymentAuthority($authority, 'zarinpal');
 
 if (!$order) {
     // No order was found with this Authority (an invalid/duplicate link)
@@ -44,6 +42,7 @@ if ($status !== 'OK') {
         $pdo->prepare("UPDATE orders SET payment_status = 'failed' WHERE id = ? AND payment_status != 'paid'")
             ->execute([(int) $order['id']]);
         $pdo->commit();
+        OrderService::updatePaymentAttemptStatus($authority, 'failed');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -81,6 +80,7 @@ if ($verify['ok']) {
             $pdo->prepare("UPDATE orders SET payment_ref_id = COALESCE(NULLIF(payment_ref_id, ''), ?) WHERE id = ?")
                 ->execute([$refId, (int) $locked['id']]);
             $pdo->commit();
+            OrderService::updatePaymentAttemptStatus($authority, 'paid', $refId);
             error_log(sprintf(
                 'Manual refund/review required: Zarinpal verified payment (ref_id=%s, authority=%s, total=%s) for cancelled order #%d (%s).',
                 $refId,
@@ -90,10 +90,12 @@ if ($verify['ok']) {
                 (string) $locked['order_code']
             ));
         } else {
-            $pdo->prepare("UPDATE orders SET payment_status = 'paid', payment_ref_id = ?, status = 'confirmed' WHERE id = ?")
-                ->execute([$refId, (int) $locked['id']]);
+            $nextStatus = ($locked['status'] === 'pending') ? 'confirmed' : $locked['status'];
+            $pdo->prepare("UPDATE orders SET payment_status = 'paid', payment_ref_id = ?, status = ? WHERE id = ?")
+                ->execute([$refId, $nextStatus, (int) $locked['id']]);
             $order = $locked;
             $pdo->commit();
+            OrderService::updatePaymentAttemptStatus($authority, 'paid', $refId);
         }
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -107,6 +109,14 @@ if ($verify['ok']) {
     OrderService::grantOrderSessionAccess($order['order_code']);
 
     if ($wasCancelled) {
+        dispatchSmsEvent('admin_new_order', [
+            'order_code'     => $order['order_code'],
+            'customer_name'  => ($order['customer_name'] ?? '') . ' [نیاز به استرداد - لغوشده]',
+            'customer_phone' => $order['phone'] ?? '',
+            'total_price'    => number_format((int) ($order['total'] ?? 0)),
+            'payment_method' => 'زرین‌پال (پیگیری: ' . $refId . ')',
+            'site_title'     => defined('SITE_NAME') ? SITE_NAME : '',
+        ]);
         redirect('/order/failed/' . $order['order_code'] . '?err=' . urlencode('این سفارش قبلاً لغو شده است. در صورت کسر وجه، شماره پیگیری ' . $refId . ' برای بررسی و استرداد ثبت شد؛ لطفاً با پشتیبانی تماس بگیرید.'));
     }
 
@@ -137,6 +147,7 @@ if ($verify['ok']) {
         $pdo->prepare("UPDATE orders SET payment_status = 'failed' WHERE id = ? AND payment_status != 'paid'")
             ->execute([(int) $order['id']]);
         $pdo->commit();
+        OrderService::updatePaymentAttemptStatus($authority, 'failed');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

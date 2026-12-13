@@ -227,7 +227,7 @@
                                         <input class="form-control variant-input" type="text" name="variant_color[]" placeholder="مثلاً: مشکی" value="<?= e($v['color'] ?? '') ?>">
                                     </td>
                                     <td style="padding: 8px;">
-                                        <input class="form-control variant-input" type="number" name="variant_stock[]" placeholder="۰" value="<?= e((string)($v['stock'] ?? '')) ?>">
+                                        <input class="form-control variant-input" type="number" min="0" name="variant_stock[]" placeholder="۰" value="<?= e((string)($v['stock'] ?? '')) ?>">
                                     </td>
                                     <td style="padding: 8px;">
                                         <input class="form-control variant-input" type="text" inputmode="numeric" name="variant_cost_price[]" placeholder="پیش‌فرض محصول" value="<?= e((string)($v['cost_price'] ?? '')) ?>">
