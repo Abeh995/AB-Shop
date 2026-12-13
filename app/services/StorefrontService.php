@@ -68,6 +68,77 @@ function getHomeNewestProducts(int $limit = 6): array
 }
 
 /**
+ * Assemble deduplicated real catalog slides for the landing-page hero deck.
+ * Prioritizes in-stock featured items, then in-stock newest items, using files on disk only.
+ *
+ * @param array<int, array<string, mixed>> $featured
+ * @param array<int, array<string, mixed>> $newest
+ * @return array<int, array<string, mixed>>
+ */
+function getHomeHeroDeckProducts(array $featured, array $newest, int $limit = 5): array
+{
+    $limit = max(1, min(6, $limit));
+    $candidates = [];
+    $seenIds = [];
+
+    foreach (['featured' => $featured, 'newest' => $newest] as $source => $list) {
+        foreach ($list as $product) {
+            $id = (int) ($product['id'] ?? 0);
+            $image = (string) ($product['image'] ?? '');
+            if ($id <= 0 || isset($seenIds[$id]) || $image === '') {
+                continue;
+            }
+            if (!is_file(UPLOAD_DIR . $image)) {
+                continue;
+            }
+            $seenIds[$id] = true;
+            $product['_hero_source'] = $source;
+            $candidates[] = $product;
+        }
+    }
+
+    // Prioritize in-stock items while preserving featured-before-newest order.
+    $inStock = [];
+    $outOfStock = [];
+    foreach ($candidates as $product) {
+        if ((int) ($product['effective_stock'] ?? 0) > 0) {
+            $inStock[] = $product;
+        } else {
+            $outOfStock[] = $product;
+        }
+    }
+    $ordered = array_slice(array_merge($inStock, $outOfStock), 0, $limit);
+
+    $slides = [];
+    foreach ($ordered as $product) {
+        $media = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, (string) $product['image'], [
+            'widths'         => MEDIA_PRODUCT_WIDTHS,
+            'sizes'          => '(max-width: 639px) 82vw, (max-width: 1179px) 38vw, 390px',
+            'preferredWidth' => 640,
+            'maxSrcsetWidth' => 1280,
+        ]);
+        $price = (float) ($product['price'] ?? 0);
+        $finalPrice = effectivePrice($product);
+        $discount = $price > 0 ? discountPercent($product) : 0;
+
+        $slides[] = [
+            'id'          => (int) $product['id'],
+            'name'        => (string) ($product['name'] ?? SITE_NAME),
+            'slug'        => (string) ($product['slug'] ?? ''),
+            'price'       => $price,
+            'final_price' => $finalPrice,
+            'discount'    => $discount,
+            'is_featured' => ($product['_hero_source'] ?? '') === 'featured',
+            'in_stock'    => (int) ($product['effective_stock'] ?? 0) > 0,
+            'media'       => $media,
+            'alt'         => (string) ($product['name'] ?? SITE_NAME),
+        ];
+    }
+
+    return $slides;
+}
+
+/**
  * Active related products in the same category, prioritizing in-stock items.
  *
  * @return array<int, array<string, mixed>>

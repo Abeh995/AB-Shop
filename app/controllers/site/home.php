@@ -50,67 +50,58 @@ $categories = ($homeCategoriesEnabled || $homeCategoryStripEnabled) ? getHomeCat
 $featured = $homeFeaturedEnabled ? getHomeFeaturedProducts($homeFeaturedLimit) : [];
 $newest = $homeNewestEnabled ? getHomeNewestProducts($homeNewestLimit) : [];
 
-// Prefer the admin-managed hero asset; otherwise use a real catalog image already on disk.
+// Prefer the admin-managed wide banner; otherwise build a real-product interactive hero deck.
 $homeHeroImage = null;
 $homeHeroMedia = null;
 $homeHeroImageKind = 'product';
 $homeHeroImageAlt = SITE_NAME;
-$heroDir = UPLOAD_DIR;
-$heroUrlPrefix = UPLOAD_URL;
-$heroFilename = '';
+$homeHeroDeckSlides = [];
+
 if ($heroBannerEnabled && !empty($heroBannerImage)) {
-    $heroDir = BRANDING_UPLOAD_DIR;
-    $heroUrlPrefix = BRANDING_UPLOAD_URL;
-    $heroFilename = getSetting('hero_banner_image', '');
     $homeHeroImageKind = 'banner';
     $homeHeroImageAlt = $heroBannerTitle !== '' ? $heroBannerTitle : SITE_NAME;
+    $homeHeroMedia = mediaBuildResponsiveAttrs(BRANDING_UPLOAD_DIR, BRANDING_UPLOAD_URL, getSetting('hero_banner_image', ''), [
+        'widths'         => MEDIA_PRODUCT_WIDTHS,
+        'sizes'          => '(max-width: 639px) calc(100vw - 24px), min(1140px, 94vw)',
+        'preferredWidth' => 1280,
+        'maxSrcsetWidth' => 1280,
+    ]);
+    $homeHeroImage = $homeHeroMedia['src'];
 } else {
-    $fallbackHeroProduct = null;
-    foreach ([$featured, $newest] as $productList) {
-        foreach ($productList as $heroProduct) {
-            if (empty($heroProduct['image']) || !is_file(UPLOAD_DIR . $heroProduct['image'])) continue;
-            if ((int) ($heroProduct['effective_stock'] ?? 0) > 0) {
-                $heroFilename = $heroProduct['image'];
-                $homeHeroImageAlt = $heroProduct['name'] ?? SITE_NAME;
-                $fallbackHeroProduct = null;
-                break 2;
-            }
-            $fallbackHeroProduct ??= $heroProduct;
-        }
-    }
-    if ($heroFilename === '' && $fallbackHeroProduct !== null) {
-        [$heroFilename, $homeHeroImageAlt] = [$fallbackHeroProduct['image'], $fallbackHeroProduct['name'] ?? SITE_NAME];
-    }
-    if ($heroFilename === '') {
+    $homeHeroDeckSlides = getHomeHeroDeckProducts($featured, $newest, 5);
+    if (!empty($homeHeroDeckSlides)) {
+        $homeHeroMedia = $homeHeroDeckSlides[0]['media'];
+        $homeHeroImage = $homeHeroMedia['src'];
+        $homeHeroImageAlt = $homeHeroDeckSlides[0]['alt'];
+    } else {
         foreach ($categories as $heroCategory) {
             if (empty($heroCategory['image']) || !is_file(UPLOAD_DIR . $heroCategory['image'])) continue;
-            [$heroFilename, $homeHeroImageKind, $homeHeroImageAlt] = [$heroCategory['image'], 'category', $heroCategory['name'] ?? SITE_NAME];
+            $homeHeroImageKind = 'category';
+            $homeHeroImageAlt = $heroCategory['name'] ?? SITE_NAME;
+            $homeHeroMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $heroCategory['image'], [
+                'widths'         => MEDIA_PRODUCT_WIDTHS,
+                'sizes'          => '(max-width: 639px) 82vw, (max-width: 1179px) 38vw, 390px',
+                'preferredWidth' => 640,
+                'maxSrcsetWidth' => 1280,
+            ]);
+            $homeHeroImage = $homeHeroMedia['src'];
             break;
         }
     }
 }
-if ($heroFilename !== '') {
-    $homeHeroMedia = mediaBuildResponsiveAttrs($heroDir, $heroUrlPrefix, $heroFilename, [
-        'widths'         => MEDIA_PRODUCT_WIDTHS,
-        'sizes'          => '(max-width: 639px) min(320px, calc(100vw - 64px)), (max-width: 1179px) 45vw, 520px',
-        'preferredWidth' => 640,
-        'maxSrcsetWidth' => 1280,
-    ]);
-    $homeHeroImage = $homeHeroMedia['src'];
-}
 
 $preloadHeroImageAttrs = $homeHeroMedia;
 $preloadHeroImage = $homeHeroImage ?: null;
-$homeLogoUrl = siteLogoUrl();
 $pageStylesheets = ['/assets/css/client-home.css'];
+$pageScripts = count($homeHeroDeckSlides) >= 2 ? ['/assets/js/client/hero-deck.js'] : [];
 
 renderView('site/home', compact(
-    'pageTitle', 'canonicalUrl', 'metaDescription', 'jsonLd', 'preloadHeroImage', 'preloadHeroImageAttrs', 'pageStylesheets',
+    'pageTitle', 'canonicalUrl', 'metaDescription', 'jsonLd', 'preloadHeroImage', 'preloadHeroImageAttrs', 'pageStylesheets', 'pageScripts',
     'categories', 'featured', 'newest',
     'homeIntroEnabled', 'homeIntroTitle', 'homeIntroSubtitle',
     'heroBannerEnabled', 'heroBannerImage', 'heroBannerBadge',
     'heroBannerTitle', 'heroBannerSubtitle', 'heroBannerCtaText', 'heroBannerCtaUrl',
-    'homeHeroImage', 'homeHeroMedia', 'homeHeroImageKind', 'homeHeroImageAlt', 'homeLogoUrl',
+    'homeHeroImage', 'homeHeroMedia', 'homeHeroImageKind', 'homeHeroImageAlt', 'homeHeroDeckSlides',
     'trustBarEnabled', 'trustItems',
     'homeCategoriesEnabled', 'homeCategoriesTitle',
     'homeFeaturedEnabled', 'homeFeaturedTitle',

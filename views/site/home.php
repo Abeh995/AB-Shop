@@ -39,40 +39,43 @@ if (!empty($trustBarEnabled)) {
 $hasCategories = !empty($categories);
 $hasHeroImage = !empty($homeHeroImage);
 $heroImageIsBanner = ($homeHeroImageKind ?? 'product') === 'banner';
+$heroDeckSlides = !empty($homeHeroDeckSlides) && is_array($homeHeroDeckSlides) ? array_values($homeHeroDeckSlides) : [];
+$hasHeroDeck = !$heroImageIsBanner && !empty($heroDeckSlides);
+$heroDeckMulti = count($heroDeckSlides) >= 2;
+$isSpotlightHero = $heroImageIsBanner && $hasHeroImage;
 $heroImageWidth = !empty($homeHeroMedia['width']) ? (int) $homeHeroMedia['width'] : 1200;
 $heroImageHeight = !empty($homeHeroMedia['height']) ? (int) $homeHeroMedia['height'] : ($heroImageIsBanner ? 420 : 1200);
 $heroImageAlt = trim((string) ($homeHeroImageAlt ?? '')) ?: $h1Text;
 $categoryJumpTarget = !empty($homeCategoryStripEnabled) ? '#home-category-strip' : '#home-category-grid';
-$homeLogoMedia = !empty($homeLogoUrl)
-    ? mediaBuildResponsiveAttrs(BRANDING_UPLOAD_DIR, BRANDING_UPLOAD_URL, getSetting('site_logo', ''), [
-        'widths'         => MEDIA_LOGO_WIDTHS,
-        'sizes'          => '44px',
-        'preferredWidth' => 96,
-        'targetHeight'   => 44,
-        'fallbackUrl'    => $homeLogoUrl,
-    ])
-    : null;
+
+$heroModifier = $isSpotlightHero
+    ? ' home-hero--spotlight'
+    : ($hasHeroDeck ? ' home-hero--deck' : ($hasHeroImage ? '' : ' home-hero--no-image'));
 ?>
 <div class="home-page">
     <div class="container">
-        <section class="home-hero<?= $hasHeroImage ? '' : ' home-hero--no-image' ?>" aria-labelledby="home-hero-title">
+        <section class="home-hero<?= $heroModifier ?>" aria-labelledby="home-hero-title">
+            <?php if ($isSpotlightHero): ?>
+                <img
+                    class="home-hero__backdrop"
+                    src="<?= e($homeHeroMedia['src'] ?? $homeHeroImage) ?>"
+                    <?= !empty($homeHeroMedia['srcset']) ? 'srcset="' . e($homeHeroMedia['srcset']) . '" sizes="' . e($homeHeroMedia['sizes']) . '" ' : '' ?>
+                    alt="<?= e($heroImageAlt) ?>"
+                    width="<?= $heroImageWidth ?>"
+                    height="<?= $heroImageHeight ?>"
+                    loading="eager"
+                    decoding="sync"
+                    fetchpriority="high">
+                <div class="home-hero__scrim" aria-hidden="true"></div>
+            <?php endif; ?>
+
             <div class="home-hero__copy">
-                <div class="home-hero__brand">
-                    <?php if ($homeLogoMedia): ?>
-                        <img src="<?= e($homeLogoMedia['src']) ?>"
-                             <?= $homeLogoMedia['srcset'] !== '' ? 'srcset="' . e($homeLogoMedia['srcset']) . '" sizes="' . e($homeLogoMedia['sizes']) . '"' : '' ?>
-                             alt=""
-                             width="<?= (int) ($homeLogoMedia['width'] ?: 44) ?>"
-                             height="<?= (int) ($homeLogoMedia['height'] ?: 44) ?>"
-                             loading="eager"
-                             decoding="async">
+                <div class="home-hero__tags">
+                    <span class="home-hero__eyebrow">فروشگاه آنلاین جوراب</span>
+                    <?php if ($heroBadge !== ''): ?>
+                        <span class="home-hero__badge"><?= e($heroBadge) ?></span>
                     <?php endif; ?>
-                    <span><?= e(SITE_NAME) ?></span>
                 </div>
-                <span class="home-hero__eyebrow">فروشگاه آنلاین جوراب</span>
-                <?php if ($heroBadge !== ''): ?>
-                    <span class="home-hero__badge"><?= e($heroBadge) ?></span>
-                <?php endif; ?>
                 <h1 id="home-hero-title" class="home-hero__title"><?= e($h1Text) ?></h1>
                 <?php if ($heroSubtitle !== ''): ?>
                     <p class="home-hero__subtitle"><?= e($heroSubtitle) ?></p>
@@ -88,10 +91,91 @@ $homeLogoMedia = !empty($homeLogoUrl)
                 </div>
             </div>
 
-            <?php if ($hasHeroImage): ?>
-                <div class="home-hero__media home-hero__media--<?= $heroImageIsBanner ? 'banner' : 'product' ?>">
-                    <span class="home-hero__orbit home-hero__orbit--one" aria-hidden="true"></span>
-                    <span class="home-hero__orbit home-hero__orbit--two" aria-hidden="true"></span>
+            <?php if ($hasHeroDeck): ?>
+                <div class="home-hero__stage"
+                     <?= $heroDeckMulti ? 'data-ab-hero-deck tabindex="0" role="region" aria-roledescription="carousel" aria-label="محصولات منتخب فروشگاه"' : '' ?>>
+                    <div class="home-hero__deck" data-deck-track>
+                        <?php
+                        $slideTotal = count($heroDeckSlides);
+                        foreach ($heroDeckSlides as $slideIndex => $slide):
+                            $slideMedia = $slide['media'] ?? [];
+                            $slideDiscount = (int) ($slide['discount'] ?? 0);
+                            $slideLabel = $slideDiscount > 0
+                                ? toPersianDigits((string) $slideDiscount) . '٪ تخفیف'
+                                : (!empty($slide['is_featured']) ? 'پیشنهاد ویژه' : 'جدید');
+                            if ($slideIndex === 0) {
+                                $slidePos = '0';
+                            } elseif ($slideIndex === 1) {
+                                $slidePos = '1';
+                            } elseif ($slideIndex === $slideTotal - 1 && $slideTotal >= 3) {
+                                $slidePos = '-1';
+                            } elseif ($slideIndex === 2) {
+                                $slidePos = '2';
+                            } else {
+                                $slidePos = 'rest';
+                            }
+                            $slideWidth = !empty($slideMedia['width']) ? (int) $slideMedia['width'] : 640;
+                            $slideHeight = !empty($slideMedia['height']) ? (int) $slideMedia['height'] : 640;
+                        ?>
+                            <a href="/product/<?= e($slide['slug']) ?>"
+                               class="home-hero__card"
+                               draggable="false"
+                               data-deck-card
+                               data-index="<?= (int) $slideIndex ?>"
+                               data-pos="<?= e($slidePos) ?>"
+                               aria-label="<?= e($slide['name']) ?>">
+                                <img
+                                    class="home-hero__card-img"
+                                    draggable="false"
+                                    src="<?= e($slideMedia['src'] ?? '') ?>"
+                                    <?= !empty($slideMedia['srcset']) ? 'srcset="' . e($slideMedia['srcset']) . '" sizes="' . e($slideMedia['sizes']) . '" ' : '' ?>
+                                    alt="<?= e($slide['alt']) ?>"
+                                    width="<?= $slideWidth ?>"
+                                    height="<?= $slideHeight ?>"
+                                    loading="<?= $slideIndex === 0 ? 'eager' : 'lazy' ?>"
+                                    decoding="<?= $slideIndex === 0 ? 'sync' : 'async' ?>"
+                                    <?= $slideIndex === 0 ? 'fetchpriority="high"' : '' ?>>
+                                <span class="home-hero__card-pill<?= $slideDiscount > 0 ? ' home-hero__card-pill--sale' : '' ?>"><?= e($slideLabel) ?></span>
+                                <span class="home-hero__card-glass">
+                                    <span class="home-hero__card-info">
+                                        <span class="home-hero__card-name"><?= e($slide['name']) ?></span>
+                                        <span class="home-hero__card-price">
+                                            <strong><?= formatPrice($slide['final_price']) ?></strong>
+                                            <?php if ($slideDiscount > 0 && $slide['price'] > 0): ?>
+                                                <s><?= formatPrice($slide['price']) ?></s>
+                                            <?php endif; ?>
+                                        </span>
+                                    </span>
+                                    <span class="home-hero__card-go" aria-hidden="true">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                                    </span>
+                                </span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <?php if ($heroDeckMulti): ?>
+                        <div class="home-hero__deck-controls">
+                            <button type="button" class="home-hero__deck-btn" data-deck-prev aria-label="محصول قبلی">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                            </button>
+                            <div class="home-hero__deck-dots" role="group" aria-label="انتخاب اسلاید محصول">
+                                <?php foreach ($heroDeckSlides as $dotIndex => $dotSlide): ?>
+                                    <button type="button"
+                                            class="home-hero__deck-dot<?= $dotIndex === 0 ? ' is-active' : '' ?>"
+                                            data-deck-dot="<?= (int) $dotIndex ?>"
+                                            aria-label="<?= e('نمایش ' . $dotSlide['name']) ?>"
+                                            aria-pressed="<?= $dotIndex === 0 ? 'true' : 'false' ?>"></button>
+                                <?php endforeach; ?>
+                            </div>
+                            <button type="button" class="home-hero__deck-btn" data-deck-next aria-label="محصول بعدی">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                            </button>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php elseif ($hasHeroImage && !$isSpotlightHero): ?>
+                <div class="home-hero__media">
                     <img
                         class="home-hero__image"
                         src="<?= e($homeHeroMedia['src'] ?? $homeHeroImage) ?>"

@@ -7,6 +7,23 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.49.1 — 2026-12-13
+
+### Landing Page Hero Redesign: Interactive 3D Card Deck & Center Fan Mobile UX
+
+- **Storefront Service & Controller (`app/services/StorefrontService.php`, `app/controllers/site/home.php`)**:
+  - Added `getHomeHeroDeckProducts()` to assemble 3–5 deduplicated real catalog slides (in-stock featured first, then newest) with corrected mobile `sizes` attributes and zero extra DB queries.
+  - Trimmed `home.php` controller from 119 to 110 lines, preserved LCP preload on the lead slide/banner, and lazily loaded `hero-deck.js` only when multiple deck slides are present.
+- **Hero View & Dual-Viewport Styling (`views/site/home.php`, `assets/css/client-home.css`)**:
+  - Replaced the pillarboxed single product image and redundant logo square with a hybrid architecture: full-bleed spotlight mode for custom admin wide banners, and an interactive 3D card deck (`object-fit: cover`, rounded corners, Liquid Glass floating product/price chip, direct `/product/<slug>` links) for catalog mode.
+  - **Desktop (`≥861px`)**: Left-fanned 3D card stack with pointer tilt, centered arrow/dot controls, `draggable="false"`, and click-and-hold horizontal drag flipping.
+  - **Mobile/Tablet (`<861px`)**: Symmetric 3D Center Fan deck (`data-pos="1"` left, `data-pos="-1"` right) with `touch-action: pan-y` safe horizontal swipe, side-card tap navigation, one-time peek nudge affordance, and preserved trust bar visibility above the floating bottom dock.
+  - Added `prefers-reduced-motion` guards and zero raw `#hex` colors.
+- **PJAX-Safe Behavior & Registry (`assets/js/client/hero-deck.js`, `docs/registers/client-front.json`)**:
+  - Added `ABClient.behavior.register('hero-deck', '[data-ab-hero-deck]', ...)` handling unified horizontal drag/swipe, RTL keyboard arrows, pointer tilt, and side-card click/tap selection; registered `SiteHeroDeckScript` and `hero-deck` in `client-front.json`.
+
+---
+
 ## 1.49.0 — 2026-12-13
 
 ### QA Audit Fixes: Payment Attempts History, Double-Restore Guard, Stale Order Expiry & Checkout/Admin UX
