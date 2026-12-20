@@ -255,6 +255,25 @@
           "description": "یافتن نزدیک‌ترین واریانت موجود به عرض درخواستی برای اندپوینت‌های JSON و لیست‌ها"
         }
       ]
+    },
+    {
+      "module": "ProductBackgrounds",
+      "path": "app/services/ProductBackgroundService.php",
+      "description": "استودیوی بک‌گراند پویا برای تصاویر شفاف محصولات و موتور قوانین هدف‌گذاری",
+      "functions": [
+        {
+          "name": "resolveProductBackgroundStyle",
+          "params": ["array $product"],
+          "returns": "array{style: string, class: string, bg_id: int, name: string}",
+          "description": "محاسبه کلاس و استایل بک‌گراند برنده برای یک محصول با کش درخواست و اولویت سلسله‌مراتبی"
+        },
+        {
+          "name": "activeProductBackgroundsCss",
+          "params": [],
+          "returns": "string",
+          "description": "تولید قوانین CSS برای تمام بک‌گراندهای فعال محصولات جهت تزریق در هدر"
+        }
+      ]
     }
   ],
   "ajax": [

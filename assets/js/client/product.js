@@ -101,6 +101,7 @@
     const thumbs = Array.from(galleryEl.querySelectorAll('.pdp-thumb[data-slide-index]'));
     const dots = Array.from(galleryEl.querySelectorAll('.pdp-dot[data-slide-index]'));
     const counterEl = galleryEl.querySelector('[data-ab-gallery-counter]');
+    const progressEl = galleryEl.parentElement ? galleryEl.parentElement.querySelector('[data-ab-gallery-progress]') : null;
     if (!track || !slides.length) return;
 
     let activeIndex = 0;
@@ -116,10 +117,15 @@
       dots.forEach(function (dot, idx) {
         dot.classList.toggle('is-active', idx === activeIndex);
       });
+      if (progressEl && slides.length > 0) {
+        progressEl.style.width = (((activeIndex + 1) / slides.length) * 100) + '%';
+      }
       if (counterEl) {
         counterEl.textContent = ABClient.fmt.toFaDigits(activeIndex + 1) + ' / ' + ABClient.fmt.toFaDigits(slides.length);
       }
     }
+
+    setActive(0);
 
     function goToSlide(index) {
       const target = slides[index];
@@ -198,6 +204,13 @@
     }
 
     openBtn.addEventListener('click', openLightbox);
+    galleryEl.querySelectorAll('.pdp-slide img').forEach(function (slideImg) {
+      slideImg.addEventListener('click', function () {
+        if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+          openLightbox();
+        }
+      });
+    });
     if (closeBtn) closeBtn.addEventListener('click', closeLightbox);
     if (prevBtn) prevBtn.addEventListener('click', function () { render(currentIdx - 1); });
     if (nextBtn) nextBtn.addEventListener('click', function () { render(currentIdx + 1); });
@@ -239,7 +252,8 @@
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
-          barEl.classList.toggle('is-visible', !entry.isIntersecting);
+          const isPassedAbove = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
+          barEl.classList.toggle('is-visible', isPassedAbove);
         });
       }, { threshold: 0.1 });
       observer.observe(mainBtn);
@@ -299,6 +313,114 @@
       window.clearTimeout(state.restoreTimer);
       state.originalText = btn.textContent;
       btn.textContent = 'در حال افزودن...';
+    });
+  });
+
+  // Behavior: Desktop interactive lens zoom on click + mouse pan
+  ABClient.behavior.register('product-zoom', '[data-ab-zoom-stage]', function (stageEl) {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+    function updateOrigin(e) {
+      const activeImg = stageEl.querySelector('.pdp-slide.is-active img');
+      if (!activeImg) return;
+      const rect = stageEl.getBoundingClientRect();
+      const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+      const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+      activeImg.style.transformOrigin = xPct.toFixed(1) + '% ' + yPct.toFixed(1) + '%';
+    }
+
+    function resetZoom() {
+      stageEl.classList.remove('is-zooming');
+      stageEl.querySelectorAll('.pdp-slide img').forEach(function (img) {
+        img.style.transformOrigin = '';
+      });
+    }
+
+    stageEl.addEventListener('click', function (e) {
+      if (e.target.closest('button, a')) return;
+      const zooming = stageEl.classList.toggle('is-zooming');
+      if (zooming) {
+        updateOrigin(e);
+      } else {
+        resetZoom();
+      }
+    });
+
+    stageEl.addEventListener('mousemove', function (e) {
+      if (!stageEl.classList.contains('is-zooming')) return;
+      updateOrigin(e);
+    });
+
+    stageEl.addEventListener('mouseleave', resetZoom);
+  });
+
+  // Behavior: Native share or clipboard copy fallback
+  ABClient.behavior.register('product-share', '[data-ab-share]', function (btnEl) {
+    btnEl.addEventListener('click', function () {
+      const shareTitle = btnEl.getAttribute('data-share-title') || document.title;
+      const shareUrl = window.location.href;
+      if (navigator.share) {
+        navigator.share({ title: shareTitle, url: shareUrl }).catch(function () {});
+        return;
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(shareUrl).then(function () {
+          if (ABClient.toast && typeof ABClient.toast.show === 'function') {
+            ABClient.toast.show('لینک محصول در حافظه کپی شد.', 'success');
+          }
+        }).catch(function () {});
+      }
+    });
+  });
+
+  // Behavior: Desktop sliding tabs & Mobile accordions
+  ABClient.behavior.register('pdp-tabs', '[data-ab-pdp-tabs]', function (rootEl) {
+    const tabBtns = Array.from(rootEl.querySelectorAll('[data-pdp-tab]'));
+    const panels = Array.from(rootEl.querySelectorAll('[data-pdp-panel]'));
+    const accTriggers = Array.from(rootEl.querySelectorAll('[data-pdp-acc-trigger]'));
+    if (!panels.length) return;
+
+    function selectPdpKnowledgePanel(key) {
+      tabBtns.forEach(function (btn) {
+        const active = btn.getAttribute('data-pdp-tab') === key;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      panels.forEach(function (panel) {
+        const active = panel.getAttribute('data-pdp-panel') === key;
+        panel.classList.toggle('is-active', active);
+      });
+      accTriggers.forEach(function (trig) {
+        const active = trig.getAttribute('data-pdp-acc-trigger') === key;
+        trig.setAttribute('aria-expanded', active ? 'true' : 'false');
+      });
+    }
+
+    tabBtns.forEach(function (btn, idx) {
+      btn.addEventListener('click', function () {
+        selectPdpKnowledgePanel(btn.getAttribute('data-pdp-tab'));
+      });
+      btn.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const dir = e.key === 'ArrowLeft' ? 1 : -1;
+        const nextBtn = tabBtns[(idx + dir + tabBtns.length) % tabBtns.length];
+        if (nextBtn) {
+          nextBtn.focus();
+          selectPdpKnowledgePanel(nextBtn.getAttribute('data-pdp-tab'));
+        }
+      });
+    });
+
+    accTriggers.forEach(function (trig) {
+      trig.addEventListener('click', function () {
+        const key = trig.getAttribute('data-pdp-acc-trigger');
+        const panel = panels.find(function (p) { return p.getAttribute('data-pdp-panel') === key; });
+        if (!panel) return;
+        const nextOpen = !panel.classList.contains('is-active');
+        panel.classList.toggle('is-active', nextOpen);
+        trig.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      });
     });
   });
 })(window, document);

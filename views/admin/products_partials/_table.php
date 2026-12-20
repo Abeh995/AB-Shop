@@ -113,11 +113,10 @@ component('data_table', [
 
             $state = $effStock === 0 ? 'danger' : ($effStock <= 3 ? 'warning' : 'success');
 
-            $stockPill = '<span class="ab-badge" data-state="' . $state . '" id="stock-badge-' . $pid . '">'
-                . toPersianDigits((string)$effStock) . ' عدد'
-                . '</span>';
-
             if ($variantCount > 0) {
+                $stockPill = '<span class="ab-badge" data-state="' . $state . '" id="stock-badge-' . $pid . '">'
+                    . toPersianDigits((string)$effStock) . ' عدد'
+                    . '</span>';
                 $variantsBtn = '<button type="button" class="ab-btn ab-btn--xs ab-btn--ghost btn-inspect" data-id="' . $pid . '" title="مشاهده موجودی جزئی واریانت‌ها">'
                     . '<span>جزئیات سایزها</span>'
                     . '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>'
@@ -125,7 +124,12 @@ component('data_table', [
                 return '<div class="ab-stack ab-stack--xs">' . $stockPill . $variantsBtn . '</div>';
             }
 
-            return $stockPill;
+            return '<div class="prod-inline-stock" data-id="' . $pid . '">'
+                . '<button type="button" class="ab-badge prod-inline-stock__trigger" data-state="' . $state . '" id="stock-badge-' . $pid . '" data-inline-stock="' . $pid . '" data-stock="' . $effStock . '" title="کلیک برای ویرایش سریع موجودی">'
+                . '<span class="prod-inline-stock__val">' . toPersianDigits((string)$effStock) . ' عدد</span>'
+                . '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>'
+                . '</button>'
+                . '</div>';
         },
 
         'is_featured' => function($p) {
@@ -168,7 +172,7 @@ component('data_table', [
                 . '</button>'
                 . '</form>';
 
-            return '<div class="ab-cluster ab-cluster--xs ab-cluster--end">' . $inspectBtn . $editBtn . $storeBtn . $deleteBtn . '</div>';
+            return '<div class="ab-cluster ab-cluster--xs ab-cluster--nowrap ab-cluster--end">' . $inspectBtn . $editBtn . $storeBtn . $deleteBtn . '</div>';
         },
     ],
     'empty'       => [
@@ -176,19 +180,3 @@ component('data_table', [
         'message' => 'می‌توانید فیلترها را ریست کنید یا محصول جدیدی اضافه نمایید.',
     ],
 ]);
-
-if ($catalog['total_pages'] > 1):
-    $baseQuery = $_GET;
-    unset($baseQuery['page']);
-    if (!empty($perPage) && (int)$perPage !== 20) {
-        $baseQuery['per_page'] = (int)$perPage;
-    }
-    $pageUrlPrefix = 'products.php?' . (!empty($baseQuery) ? http_build_query($baseQuery) . '&' : '') . 'page=';
-    component('pagination', [
-        'page'     => (int)$catalog['current_page'],
-        'pages'    => (int)$catalog['total_pages'],
-        'total'    => (int)$catalog['total_count'],
-        'per_page' => (int)$catalog['per_page'],
-        'base_url' => $pageUrlPrefix,
-    ]);
-endif;

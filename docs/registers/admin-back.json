@@ -1,0 +1,367 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "kit": "ab-admin-back",
+  "description": "Single Source of Truth Service & Function Registry for AB-Socks Admin Operations (Pure PHP)",
+  "services": [
+    {
+      "module": "Accounting",
+      "path": "app/services/AccountingService.php",
+      "sensitivity": "critical",
+      "description": "گزارش‌گیری مالی، سودآوری سفارش‌ها، ارزش‌گذاری انبار و خروجی حسابداری (فقط خواندنی)",
+      "functions": [
+        { "name": "getOrderProfitability", "params": ["int $orderId"], "returns": "array" },
+        { "name": "resolveFinancialDateRange", "params": ["string $range", "?string $customStart = null", "?string $customEnd = null"], "returns": "array" },
+        { "name": "getFinancialSummary", "params": ["string $startDate", "string $endDate"], "returns": "array" },
+        { "name": "getFinancialDailyTrends", "params": ["string $startDate", "string $endDate"], "returns": "array" },
+        { "name": "getTopProfitProducts", "params": ["string $startDate", "string $endDate", "int $limit = 5"], "returns": "array" },
+        { "name": "getPaymentMethodBreakdown", "params": ["string $startDate", "string $endDate"], "returns": "array" },
+        { "name": "getShippingMethodFinancialBreakdown", "params": ["string $startDate", "string $endDate"], "returns": "array" },
+        { "name": "getIncompleteCostProducts", "params": ["string $startDate", "string $endDate", "int $limit = 10"], "returns": "array" },
+        { "name": "getFinancialExportRows", "params": ["string $startDate", "string $endDate"], "returns": "array" },
+        { "name": "exportFinancialCsv", "params": ["string $startDate", "string $endDate"], "returns": "void" },
+        { "name": "getInventoryValuationReport", "params": [], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Pricing",
+      "path": "app/services/PricingService.php",
+      "sensitivity": "critical",
+      "description": "تنها سرویس مجاز برای تغییر قیمت و بهای تمام‌شده همراه ثبت تاریخچه قیمت",
+      "functions": [
+        { "name": "computeNewPrice", "params": ["string $method", "?int $previousValue", "float $inputValue", "int $roundingStep = 0"], "returns": "array" },
+        { "name": "recordPriceChange", "params": ["int $productId", "?int $variantId", "string $field", "string $method", "float $inputValue", "int $adminId", "?string $reason = null", "?int $bulkOperationId = null", "int $roundingStep = 0"], "returns": "array" },
+        { "name": "applyBulkPriceChange", "params": ["array $productIds", "string $field", "string $method", "float $inputValue", "int $adminId", "?string $reason = null", "int $roundingStep = 0", "bool $applyToVariants = false", "bool $allowNegativeMargin = false"], "returns": "array" },
+        { "name": "getProductPriceHistory", "params": ["int $productId"], "returns": "array" },
+        { "name": "getBulkPricingCandidates", "params": ["array|string $filters = []"], "returns": "array" },
+        { "name": "getCatalogPricingMetrics", "params": [], "returns": "array" },
+        { "name": "getRecentBulkPriceOperations", "params": ["int $limit = 10"], "returns": "array" },
+        { "name": "getPricingPreviewRows", "params": ["array $productIds", "string $field", "string $method", "float $value", "int $roundingStep = 0"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Order",
+      "path": "app/services/OrderService.php",
+      "sensitivity": "critical",
+      "description": "مدیریت سفارش‌ها، تغییر وضعیت، تایید/رد فیش کارت‌به‌کارت و بازگردانی موجودی با قفل تراکنشی",
+      "functions": [
+        { "name": "getAdminOrders", "params": ["array $filters = []", "int $page = 1", "int $perPage = 15"], "returns": "array" },
+        { "name": "getAdminOrderStats", "params": [], "returns": "array" },
+        { "name": "getAdminStatusCounts", "params": [], "returns": "array" },
+        { "name": "restoreOrderStockAndCoupon", "params": ["PDO $pdo", "int $orderId"], "returns": "bool" },
+        { "name": "updateOrderStatus", "params": ["int $orderId", "string $newStatus", "?string $trackingCode = null"], "returns": "array" },
+        { "name": "updateTrackingCode", "params": ["int $orderId", "string $trackingCode"], "returns": "array" },
+        { "name": "verifyCardToCardReceipt", "params": ["int $orderId", "bool $approved"], "returns": "array" },
+        { "name": "rejectCardToCardReceiptWithReason", "params": ["int $orderId", "string $reason", "string $mode = 'await_resubmit'"], "returns": "array" },
+        { "name": "batchVerifyCardToCardReceipts", "params": ["array $orderIds"], "returns": "array" },
+        { "name": "attachAdminUploadedReceipt", "params": ["int $orderId", "array $file"], "returns": "array" },
+        { "name": "getCardToCardOrders", "params": ["array $filters = []", "int $page = 1", "int $perPage = 25"], "returns": "array" },
+        { "name": "getCardToCardStats", "params": [], "returns": "array" },
+        { "name": "updatePaymentStatus", "params": ["int $orderId", "string $newPaymentStatus"], "returns": "array" },
+        { "name": "bulkUpdateStatus", "params": ["array $orderIds", "string $newStatus"], "returns": "array" },
+        { "name": "deleteOrder", "params": ["int $orderId"], "returns": "array" },
+        { "name": "getPendingCount", "params": [], "returns": "int" },
+        { "name": "getPendingCardToCardCount", "params": [], "returns": "int" },
+        { "name": "getOrder", "params": ["int $orderId"], "returns": "?array" },
+        { "name": "getOrderItemsWithGallery", "params": ["int $orderId"], "returns": "array" },
+        { "name": "statusLabels", "params": [], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Gift",
+      "path": "app/services/GiftService.php",
+      "sensitivity": "critical",
+      "description": "مدیریت اقلام هدیه/اشانتیون، موجودی هدیه و اتصال تراکنشی به سفارش‌ها",
+      "functions": [
+        { "name": "assignGiftToOrder", "params": ["int $orderId", "int $giftItemId", "int $qty", "?int $adminId", "?string $note = null"], "returns": "array" },
+        { "name": "removeGiftFromOrder", "params": ["int $orderGiftItemId", "int $orderId"], "returns": "array" },
+        { "name": "getOrderGiftItems", "params": ["int $orderId"], "returns": "array" },
+        { "name": "getAdminGiftItemsMetrics", "params": [], "returns": "array" },
+        { "name": "getAdminGiftItemsList", "params": ["string $search = ''", "string $roleFilter = 'all'"], "returns": "array" },
+        { "name": "toggleGiftItemActive", "params": ["int $id"], "returns": "array" },
+        { "name": "updateGiftItemStock", "params": ["int $id", "int $stock"], "returns": "array" },
+        { "name": "getAdminGiftItemById", "params": ["int $id"], "returns": "?array" },
+        { "name": "saveGiftItem", "params": ["array $data", "?array $file", "int $adminId"], "returns": "array" },
+        { "name": "reorderGiftItems", "params": ["array $orderedIds"], "returns": "array" },
+        { "name": "deleteGiftItem", "params": ["int $id"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Coupon",
+      "path": "app/services/CouponService.php",
+      "sensitivity": "critical",
+      "description": "مدیریت کدهای تخفیف، آمار استفاده و اعتبارسنجی",
+      "functions": [
+        { "name": "getAllFiltered", "params": ["array $filters = []"], "returns": "array" },
+        { "name": "getById", "params": ["int $id"], "returns": "?array" },
+        { "name": "getCouponPerformance", "params": ["int $couponId"], "returns": "array" },
+        { "name": "getOverviewStats", "params": [], "returns": "array" },
+        { "name": "save", "params": ["array $data", "?int $id = null"], "returns": "array" },
+        { "name": "generateRandomCode", "params": ["string $prefix = 'OFF'"], "returns": "string" },
+        { "name": "toggle", "params": ["int $id"], "returns": "array" },
+        { "name": "delete", "params": ["int $id"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Product",
+      "path": "app/services/ProductService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت محصولات، واریانت‌ها، موجودی سریع، دسته‌بندی‌ها و مشخصات",
+      "functions": [
+        { "name": "getProductCatalogStats", "params": [], "returns": "array" },
+        { "name": "getProductsCatalog", "params": ["array $filters = []", "int $page = 1", "int $perPage = 20"], "returns": "array" },
+        { "name": "getProductForEdit", "params": ["int $id"], "returns": "?array" },
+        { "name": "saveProduct", "params": ["array $data", "array $files", "int $adminId"], "returns": "array" },
+        { "name": "deleteProduct", "params": ["int $id"], "returns": "array" },
+        { "name": "quickToggleProductField", "params": ["int $id", "string $field"], "returns": "array" },
+        { "name": "quickUpdateProductStock", "params": ["int $productId", "array $variantStocks = []", "?int $parentStock = null"], "returns": "array" },
+        { "name": "bulkUpdateProductsStatus", "params": ["array $ids", "string $field", "int $value"], "returns": "array" },
+        { "name": "bulkUpdateProductsCategory", "params": ["array $ids", "int $categoryId"], "returns": "array" },
+        { "name": "bulkDeleteProducts", "params": ["array $ids"], "returns": "array" },
+        { "name": "getAllCategoriesWithHierarchy", "params": [], "returns": "array" },
+        { "name": "saveCategory", "params": ["array $data", "?array $imageFile = null"], "returns": "array" },
+        { "name": "deleteCategory", "params": ["int $id"], "returns": "array" },
+        { "name": "getCategoryCatalogStats", "params": [], "returns": "array" },
+        { "name": "quickToggleCategoryActive", "params": ["int $id"], "returns": "array" },
+        { "name": "getProductSpecPresets", "params": ["?string $specKey = null"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "ProductBackground",
+      "path": "app/services/ProductBackgroundService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت پس‌زمینه‌های محصولات و قوانین اعمال خودکار بر اساس دسته یا محصول",
+      "functions": [
+        { "name": "productBackgroundScopeLabels", "params": [], "returns": "array" },
+        { "name": "getProductBackgroundsList", "params": [], "returns": "array" },
+        { "name": "getProductBackgroundById", "params": ["int $id"], "returns": "?array" },
+        { "name": "getProductBackgroundRules", "params": [], "returns": "array" },
+        { "name": "productBackgroundTargetOptions", "params": [], "returns": "array" },
+        { "name": "saveProductBackground", "params": ["?int $id", "array $data", "?array $uploadedFile = null"], "returns": "array" },
+        { "name": "setDefaultProductBackground", "params": ["int $id"], "returns": "array" },
+        { "name": "deleteProductBackground", "params": ["int $id"], "returns": "array" },
+        { "name": "saveBackgroundRule", "params": ["?int $id", "array $data"], "returns": "array" },
+        { "name": "deleteBackgroundRule", "params": ["int $id"], "returns": "array" },
+        { "name": "syncDefaultBackgroundWithActiveTheme", "params": [], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Tag",
+      "path": "app/services/TagService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت برچسب‌های محصولات",
+      "functions": [
+        { "name": "getAllWithCounts", "params": ["?string $search = null"], "returns": "array" },
+        { "name": "getStats", "params": [], "returns": "array" },
+        { "name": "getById", "params": ["int $id"], "returns": "?array" },
+        { "name": "save", "params": ["array $data", "?int $id = null"], "returns": "array" },
+        { "name": "delete", "params": ["int $id"], "returns": "array" },
+        { "name": "cleanupUnused", "params": [], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Expense",
+      "path": "app/services/ExpenseService.php",
+      "sensitivity": "standard",
+      "description": "ثبت، بایگانی، آپلود رسید و خروجی CSV هزینه‌ها",
+      "functions": [
+        { "name": "getExpensesList", "params": ["array $filters = []", "int $page = 1", "int $perPage = 25", "string $sort = 'date_desc'"], "returns": "array" },
+        { "name": "getExpenseSummaryMetrics", "params": ["array $filters = []"], "returns": "array" },
+        { "name": "getExpenseById", "params": ["int $id"], "returns": "?array" },
+        { "name": "saveExpense", "params": ["array $data", "?array $receiptFile", "int $adminId"], "returns": "array" },
+        { "name": "archiveExpense", "params": ["int $id"], "returns": "array" },
+        { "name": "restoreExpense", "params": ["int $id"], "returns": "array" },
+        { "name": "getExpenseCategories", "params": [], "returns": "array" },
+        { "name": "getExpensePaymentSources", "params": [], "returns": "array" },
+        { "name": "getExpensePayees", "params": [], "returns": "array" },
+        { "name": "exportExpensesCsv", "params": ["array $filters = []"], "returns": "void" }
+      ]
+    },
+    {
+      "module": "Setting",
+      "path": "app/services/SettingService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت تنظیمات فروشگاه، ظاهر ویترین، لوگو، فاوآیکون و بنر هیرو",
+      "functions": [
+        { "name": "getStoreSettingsData", "params": [], "returns": "array" },
+        { "name": "saveStoreSection", "params": ["string $section", "array $post", "array $files = []"], "returns": "array" },
+        { "name": "saveBrandingLogo", "params": ["array $file"], "returns": "array" },
+        { "name": "removeBrandingLogo", "params": [], "returns": "bool" },
+        { "name": "saveBrandingFavicon", "params": ["array $file"], "returns": "array" },
+        { "name": "removeBrandingFavicon", "params": [], "returns": "bool" },
+        { "name": "saveHeroBannerImage", "params": ["array $file"], "returns": "array" },
+        { "name": "removeHeroBannerImage", "params": [], "returns": "bool" },
+        { "name": "getAppearanceStats", "params": [], "returns": "array" },
+        { "name": "getSettingsDirectoryStats", "params": [], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Theme",
+      "path": "app/services/ThemeService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت قالب‌ها و پالت‌های رنگی",
+      "functions": [
+        { "name": "getThemesList", "params": [], "returns": "array" },
+        { "name": "getThemeById", "params": ["int $id"], "returns": "?array" },
+        { "name": "duplicateTheme", "params": ["int $id"], "returns": "array" },
+        { "name": "saveThemeRecord", "params": ["?int $id", "string $name", "array $tokens"], "returns": "array" },
+        { "name": "deleteThemeRecord", "params": ["int $id"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Shipping",
+      "path": "app/services/ShippingService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت روش‌های ارسال و تعرفه‌ها",
+      "functions": [
+        { "name": "getAdminShippingMethods", "params": [], "returns": "array" },
+        { "name": "getShippingMethodById", "params": ["int $id"], "returns": "?array" },
+        { "name": "saveShippingMethodRecord", "params": ["?int $id", "array $data"], "returns": "array" },
+        { "name": "deleteShippingMethodRecord", "params": ["int $id"], "returns": "array" },
+        { "name": "toggleShippingMethodActive", "params": ["int $id"], "returns": "array" },
+        { "name": "reorderShippingMethods", "params": ["array $orderedIds"], "returns": "array" },
+        { "name": "moveShippingMethodOrder", "params": ["int $id", "string $direction"], "returns": "array" },
+        { "name": "getShippingSummaryMetrics", "params": [], "returns": "array" }
+      ]
+    },
+    {
+      "module": "AdminUser",
+      "path": "app/services/AdminUserService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت کاربران ادمین، تغییر رمز و ثبت لاگ ممیزی",
+      "functions": [
+        { "name": "getAdminUsersList", "params": [], "returns": "array" },
+        { "name": "getAdminUserById", "params": ["int $id"], "returns": "?array" },
+        { "name": "getAdminUsersMetrics", "params": [], "returns": "array" },
+        { "name": "createAdminUserRecord", "params": ["mixed $usernameOrData", "string $fullName = ''", "string $password = ''", "string $role = 'admin'", "int $actorAdminId = 0"], "returns": "array" },
+        { "name": "updateAdminUserRecord", "params": ["int $id", "array $data", "int $actorAdminId"], "returns": "array" },
+        { "name": "toggleAdminUserActiveStatus", "params": ["int $id", "int $currentAdminId"], "returns": "array" },
+        { "name": "changeAdminUserPasswordRecord", "params": ["int $id", "string $password", "int $actorAdminId = 0"], "returns": "array" },
+        { "name": "deleteAdminUserRecord", "params": ["int $id", "int $currentAdminId"], "returns": "array" },
+        { "name": "logAdminAction", "params": ["int $adminId", "string $action", "?string $entityType", "?int $entityId", "string $description"], "returns": "bool" },
+        { "name": "getRecentAdminAuditLogs", "params": ["int $limit = 15"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Diagnostic",
+      "path": "app/services/DiagnosticService.php",
+      "sensitivity": "standard",
+      "description": "سلامت سرور، تست اتصال، لاگ خطاها، ممیزی و پاکسازی فایل‌های موقت",
+      "functions": [
+        { "name": "getServerHealthMetrics", "params": [], "returns": "array" },
+        { "name": "testConnectivity", "params": ["string $action"], "returns": "array" },
+        { "name": "getNotificationLogs", "params": ["string $type = 'sms'", "int $limit = 50", "string $search = ''", "string $status = ''"], "returns": "array" },
+        { "name": "getSystemErrorLogs", "params": ["int $maxLines = 100"], "returns": "array" },
+        { "name": "clearSystemErrorLogs", "params": [], "returns": "array" },
+        { "name": "getAdminAuditTrail", "params": ["int $limit = 50", "string $search = ''", "string $action = ''"], "returns": "array" },
+        { "name": "cleanTemporaryUploads", "params": ["int $olderThanHours = 24"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Search",
+      "path": "app/services/SearchService.php",
+      "sensitivity": "standard",
+      "description": "موتور جستجوی سریع ادمین (محصولات، سفارش‌ها، برچسب‌ها، مشتریان و صفحات)",
+      "functions": [
+        { "name": "registerProvider", "params": ["string $type", "callable $handler"], "returns": "void" },
+        { "name": "search", "params": ["string $query", "?string $type = null", "int $limit = 10"], "returns": "array" },
+        { "name": "searchPages", "params": ["string $query", "int $limit = 10"], "returns": "array" },
+        { "name": "searchOrders", "params": ["string $query", "int $limit = 10"], "returns": "array" },
+        { "name": "searchProducts", "params": ["string $query", "int $limit = 10"], "returns": "array" },
+        { "name": "searchTags", "params": ["string $query", "int $limit = 15"], "returns": "array" },
+        { "name": "searchCustomers", "params": ["string $query", "int $limit = 10"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Media",
+      "path": "app/services/MediaService.php",
+      "sensitivity": "standard",
+      "description": "تولید و پاکسازی واریانت‌های واکنش‌گرای WebP",
+      "functions": [
+        { "name": "mediaGenerateVariants", "params": ["string $dir", "string $filename", "array $widths = MEDIA_PRODUCT_WIDTHS", "int $quality = MEDIA_PRODUCT_QUALITY", "bool $force = false"], "returns": "array" },
+        { "name": "mediaDeleteWithVariants", "params": ["string $dir", "?string $filename"], "returns": "void" },
+        { "name": "mediaBuildResponsiveAttrs", "params": ["string $dir", "string $urlPrefix", "?string $filename", "array $options = []"], "returns": "array" },
+        { "name": "mediaResolveVariantUrl", "params": ["string $dir", "string $urlPrefix", "?string $filename", "int $preferredWidth = 320", "?string $fallbackUrl = '/assets/img/placeholder-sock.svg'"], "returns": "string" }
+      ]
+    },
+    {
+      "module": "SmsPattern",
+      "path": "app/services/SmsPatternService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت پترن‌های پیامکی و توکن‌های رویداد",
+      "functions": [
+        { "name": "getAvailableSmsEvents", "params": [], "returns": "array" },
+        { "name": "getSmsEventTokens", "params": ["?string $eventKey = null"], "returns": "array" },
+        { "name": "getSmsGlobalTokens", "params": [], "returns": "array" },
+        { "name": "getSmsPatternsList", "params": [], "returns": "array" },
+        { "name": "getSmsPatternById", "params": ["int $id"], "returns": "?array" },
+        { "name": "toggleSmsPatternStatus", "params": ["int $id"], "returns": "array" },
+        { "name": "deleteSmsPatternRecord", "params": ["int $id"], "returns": "array" },
+        { "name": "saveSmsPatternRecord", "params": ["int $id", "array $data"], "returns": "array" },
+        { "name": "testSendSmsPatternRecord", "params": ["string $patternCode", "string $phone", "array $attrs"], "returns": "array" },
+        { "name": "getSmsPatternsSummaryMetrics", "params": [], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Mailbox",
+      "path": "app/services/MailboxService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت صندوق ایمیل، حساب‌های IMAP/SMTP و ارسال پیام",
+      "functions": [
+        { "name": "available", "params": [], "returns": "bool" },
+        { "name": "accounts", "params": [], "returns": "array" },
+        { "name": "allAccounts", "params": [], "returns": "array" },
+        { "name": "messages", "params": ["array $a", "int $limit = 50", "string $search = ''"], "returns": "array" },
+        { "name": "read", "params": ["array $a", "int $uid"], "returns": "array" },
+        { "name": "deleteMessage", "params": ["array $a", "int $uid"], "returns": "array" },
+        { "name": "send", "params": ["array $a", "string $to", "string $subject", "string $body", "bool $isHtml = true"], "returns": "array" },
+        { "name": "testConnection", "params": ["array $a"], "returns": "array" },
+        { "name": "saveAccountRecord", "params": ["?int $id", "array $data"], "returns": "array" },
+        { "name": "toggleAccountActive", "params": ["int $id"], "returns": "array" },
+        { "name": "deleteAccount", "params": ["int $id"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Gemini",
+      "path": "app/services/GeminiService.php",
+      "sensitivity": "standard",
+      "description": "اتصال به Gemini API برای پیشنهاد خودکار سئو، عنوان و مشخصات محصول",
+      "functions": [
+        { "name": "getGeminiConfigurationStatus", "params": [], "returns": "array" },
+        { "name": "isGeminiConfigured", "params": [], "returns": "bool" },
+        { "name": "getGeminiSettings", "params": ["bool $includeSecret = false"], "returns": "array" },
+        { "name": "saveGeminiSecretKey", "params": ["string $plainKey"], "returns": "void" },
+        { "name": "testGeminiConnection", "params": [], "returns": "array" },
+        { "name": "listAvailableGeminiModels", "params": [], "returns": "array" },
+        { "name": "suggestProductSeoFromImage", "params": ["array $imageInput", "array $context = []", "?array $labelImageInput = null"], "returns": "array" }
+      ]
+    },
+    {
+      "module": "Seo",
+      "path": "app/services/SeoService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت ریدایرکت‌های ۳۰۱، تولید اسلاگ انگلیسی و ابزارهای سئو",
+      "functions": [
+        { "name": "seoRegisterRedirect", "params": ["string $sourceUrl", "string $targetUrl", "int $statusCode = 301"], "returns": "array" },
+        { "name": "seoGetRedirects", "params": ["int $limit = 100", "int $offset = 0"], "returns": "array" },
+        { "name": "seoDeleteRedirect", "params": ["int $id"], "returns": "array" },
+        { "name": "seoGenerateEnglishSlug", "params": ["string $persianText"], "returns": "string" },
+        { "name": "sanitizeEnglishSlug", "params": ["string $slug", "string $fallback = ''"], "returns": "string" }
+      ]
+    }
+  ],
+  "ajax": [
+    {
+      "name": "admin_search",
+      "path": "ajax/admin_search.php",
+      "method": "GET",
+      "description": "جستجوی متمرکز ادمین برای محصولات، سفارش‌ها، برچسب‌ها و مشتریان"
+    },
+    {
+      "name": "admin_ai_gemini",
+      "path": "ajax/admin_ai_gemini.php",
+      "method": "POST",
+      "description": "پیشنهاد هوشمند عنوان، توضیحات، برچسب و سئوی محصول با Gemini"
+    }
+  ]
+}

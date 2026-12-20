@@ -4,7 +4,7 @@
  * Pure presentation: 0 SQL, 0 $_POST (Rule 7).
  */
 ?>
-<section class="ab-kpi-grid">
+<section class="ab-kpi-grid prod-kpi-grid">
     <?php
     component('kpi_card', [
         'title' => 'کل محصولات کاتالوگ',

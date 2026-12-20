@@ -72,11 +72,31 @@ foreach ($catalog['items'] as $item) {
     <!-- 2. Bento KPI Metrics Grid -->
     <?php require __DIR__ . '/products_partials/_kpis.php'; ?>
 
-    <!-- 3. Master Products Catalog Card (Toolbar + Table + Pagination) -->
+    <!-- 3. Master Products Catalog Card (Toolbar + Table/Grid + Pagination) -->
     <?php ob_start(); ?>
     <div class="ab-stack ab-stack--xs">
         <?php require __DIR__ . '/products_partials/_toolbar.php'; ?>
-        <?php require __DIR__ . '/products_partials/_table.php'; ?>
+        <div id="prodCatalogView" data-view="table">
+            <?php require __DIR__ . '/products_partials/_table.php'; ?>
+            <?php require __DIR__ . '/products_partials/_grid.php'; ?>
+        </div>
+        <?php
+        if (($catalog['total_pages'] ?? 0) > 1):
+            $baseQuery = $_GET;
+            unset($baseQuery['page']);
+            if (!empty($perPage) && (int)$perPage !== 20) {
+                $baseQuery['per_page'] = (int)$perPage;
+            }
+            $pageUrlPrefix = 'products.php?' . (!empty($baseQuery) ? http_build_query($baseQuery) . '&' : '') . 'page=';
+            component('pagination', [
+                'page'     => (int)$catalog['current_page'],
+                'pages'    => (int)$catalog['total_pages'],
+                'total'    => (int)$catalog['total_count'],
+                'per_page' => (int)$catalog['per_page'],
+                'base_url' => $pageUrlPrefix,
+            ]);
+        endif;
+        ?>
     </div>
     <?php $productsTableCard = ob_get_clean(); ?>
 
@@ -88,13 +108,13 @@ foreach ($catalog['items'] as $item) {
         'flush'    => true,
     ]); ?>
 
-    <!-- 4. Floating Bulk Action Bar -->
-    <?php require __DIR__ . '/products_partials/_bulk_bar.php'; ?>
-
-    <!-- 5. Side Dossier Quick Inspect Drawer -->
-    <?php require __DIR__ . '/products_partials/_drawer_inspect.php'; ?>
-
 </div>
+
+<!-- 4. Floating Bulk Action Bar -->
+<?php require __DIR__ . '/products_partials/_bulk_bar.php'; ?>
+
+<!-- 5. Side Dossier Quick Inspect Drawer -->
+<?php require __DIR__ . '/products_partials/_drawer_inspect.php'; ?>
 
 <!-- Hydrate client-side product dataset for instant drawer & interactions -->
 <script type="application/json" id="productsJsonData"><?= json_encode($productsJsonMap, JSON_UNESCAPED_UNICODE) ?></script>

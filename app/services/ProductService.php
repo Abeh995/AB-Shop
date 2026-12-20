@@ -27,7 +27,8 @@ function getProductCatalogStats(): array
         SELECT 
             COUNT(*) AS total_products,
             COUNT(CASE WHEN p.is_active = 1 THEN 1 END) AS active_products,
-            COUNT(CASE WHEN p.is_featured = 1 THEN 1 END) AS featured_products
+            COUNT(CASE WHEN p.is_featured = 1 THEN 1 END) AS featured_products,
+            COUNT(CASE WHEN p.discount_price IS NOT NULL AND p.discount_price > 0 AND p.discount_price < p.price THEN 1 END) AS discounted_products
         FROM products p
     ")->fetch();
 
@@ -64,6 +65,7 @@ function getProductCatalogStats(): array
         'total_products' => (int) ($statsQuery['total_products'] ?? 0),
         'active_products' => (int) ($statsQuery['active_products'] ?? 0),
         'featured_products' => (int) ($statsQuery['featured_products'] ?? 0),
+        'discounted_products' => (int) ($statsQuery['discounted_products'] ?? 0),
         'low_stock_count' => $lowStockCount,
         'out_of_stock_count' => $outOfStockCount,
         'inventory_valuation' => $totalInventoryValue,

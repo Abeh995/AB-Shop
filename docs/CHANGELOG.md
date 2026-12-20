@@ -7,6 +7,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.50.0 — 2026-12-20
+
+### Admin Products Catalog UI/UX Redesign, Product Backgrounds & AB-Admin-Kit Registers
+
+- **Admin Products Catalog Redesign (`views/admin/products.php`, `products_partials/*`, `assets/css/admin-products.css`, `assets/js/admin-products.js`, `app/services/ProductService.php`)**:
+  - Added `discounted_products` count to `getProductCatalogStats()` for consistent status chip counters and removed the duplicate `+ محصول جدید` toolbar button.
+  - Added Desktop **Table / Visual Grid View** switcher (`_grid.php`, persisted in `localStorage`) with synchronized selection, live search, and status switches.
+  - Added **Inline Quick-Edit Stock** on simple product rows via `quick_stock` AJAX, auto-submitting filter `<select>`s, 3-column balanced drawer metrics, spinner-free numeric steppers, and clickable gallery preview.
+  - Redesigned Mobile (`390px`) layout using container queries: `2×2` compact KPI grid, single-row horizontally scrollable status chips, collapsible filter panel, compact product cards with horizontal action bar, and dock-aware Floating Bulk Bar.
+- **Product Backgrounds & Storefront Polish (`admin/product_backgrounds.php`, `ProductBackgroundService.php`, `database/migrations/038_v1.50.0_product_backgrounds.sql`, `database/schema.sql`, `views/site/product.php`)**:
+  - Added product background management (migration `038`, admin controller/service/view, and storefront product card/page integration).
+- **AB-Admin-Kit & Quality Gate (`docs/registers/admin-front.json`, `docs/registers/admin-back.json`, `tools/verify.php`)**:
+  - Added `admin-front.json` and `admin-back.json` Single Source of Truth registers and Section 10 verification in `tools/verify.php`.
+
+---
+
 ## 1.49.1 — 2026-12-13
 
 ### Landing Page Hero Redesign: Interactive 3D Card Deck & Center Fan Mobile UX

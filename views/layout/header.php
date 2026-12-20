@@ -139,6 +139,10 @@ if ($themeCss !== '' && preg_match('/--color-primary:\s*([^;}\s]+)/', $themeCss,
 <?php if ($footerBgCss !== ''): ?>
 <style id="footer-bg-vars"><?= $footerBgCss ?></style>
 <?php endif; ?>
+<?php $productBgCss = activeProductBackgroundsCss(); ?>
+<?php if ($productBgCss !== ''): ?>
+<style id="product-backgrounds-css"><?= $productBgCss ?></style>
+<?php endif; ?>
 
 <?php
 // Multi-schema JSON-LD Injection

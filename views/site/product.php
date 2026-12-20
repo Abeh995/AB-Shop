@@ -5,9 +5,38 @@ require APP_ROOT . '/views/layout/header.php';
 
 $galleryItems = !empty($gallery) ? $gallery : [$product['image'] ?? null];
 $galleryCount = count($galleryItems);
+$pdpBg = resolveProductBackgroundStyle($product);
 $basePrice = (float) ($product['price'] ?? 0);
 $hasInitialDiscount = ($basePrice > 0 && $initialPrice < $basePrice);
 $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialPrice) / $basePrice) * 100) : 0;
+
+// Pure presentation helper: map Persian variant color/pattern keywords to CSS swatch token classes
+$resolveSwatchClass = static function (string $label): string {
+    $map = [
+        'زرشکی' => 'crimson', 'عنابی' => 'crimson',
+        'قرمز' => 'red', 'آلبالویی' => 'red',
+        'کرم' => 'cream', 'بژ' => 'cream', 'نباتی' => 'cream', 'استخوانی' => 'cream',
+        'سفید' => 'white', 'شیری' => 'white',
+        'مشکی' => 'black', 'سیاه' => 'black',
+        'سرمه' => 'navy',
+        'آبی' => 'blue', 'فیروزه' => 'blue',
+        'سبز' => 'green', 'زیتونی' => 'green',
+        'صورتی' => 'pink', 'گلبهی' => 'pink',
+        'طوسی' => 'gray', 'خاکستری' => 'gray',
+        'قهوه' => 'brown', 'شکلاتی' => 'brown', 'نسکافه' => 'brown',
+        'خردلی' => 'mustard', 'زرد' => 'mustard',
+        'بنفش' => 'purple', 'یاسی' => 'purple',
+        'راه راه' => 'striped', 'راه‌راه' => 'striped',
+    ];
+    foreach ($map as $kw => $token) {
+        if (mb_strpos($label, $kw) !== false) {
+            return $token;
+        }
+    }
+    return '';
+};
+$hasFaq = !empty($productFaq['mainEntity']);
+$hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !empty($tags));
 ?>
 
 <div class="container pdp-page">
@@ -25,7 +54,7 @@ $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialP
                     ]);
                 ?>
                     <button type="button"
-                            class="pdp-thumb<?= $i === 0 ? ' active' : '' ?>"
+                            class="pdp-thumb<?= $i === 0 ? ' active' : '' ?> <?= e($pdpBg['class']) ?>"
                             data-slide-index="<?= (int) $i ?>"
                             aria-label="نمایش تصویر <?= toPersianDigits((string) ($i + 1)) ?>">
                         <img src="<?= e($thumbMedia['src']) ?>"
@@ -42,10 +71,27 @@ $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialP
             <?php endif; ?>
 
             <div class="pdp-stage-wrap">
-                <div class="pdp-stage">
+                <div class="pdp-stage" data-ab-zoom-stage>
                     <span class="pdp-discount-badge" id="productStageDiscount"<?= $hasInitialDiscount ? '' : ' hidden' ?>>
                         <?= $hasInitialDiscount ? toPersianDigits((string) $initialDiscountPct) . '% تخفیف' : '' ?>
                     </span>
+
+                    <div class="pdp-stage-top-actions">
+                        <button type="button"
+                                class="pdp-glass-icon-btn"
+                                data-ab-share
+                                data-share-title="<?= e($product['name']) ?>"
+                                aria-label="اشتراک‌گذاری محصول"
+                                title="اشتراک‌گذاری">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="18" cy="5" r="3"></circle>
+                                <circle cx="6" cy="12" r="3"></circle>
+                                <circle cx="18" cy="19" r="3"></circle>
+                                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                            </svg>
+                        </button>
+                    </div>
 
                     <div class="pdp-track" data-ab-gallery-track>
                         <?php foreach ($galleryItems as $i => $img):
@@ -62,7 +108,8 @@ $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialP
                                 ]);
                             $lightboxSrc = !empty($img) ? (UPLOAD_URL . $img) : $mainImage;
                         ?>
-                        <div class="pdp-slide<?= $isPrimary ? ' is-active' : '' ?>" data-slide-index="<?= (int) $i ?>">
+                        <div class="pdp-slide<?= $isPrimary ? ' is-active' : '' ?> <?= e($pdpBg['class']) ?>"
+                             data-slide-index="<?= (int) $i ?>">
                             <img <?= $isPrimary ? 'id="mainProductImage" ' : '' ?>src="<?= e($slideMedia['src'] ?? $mainImage) ?>"
                                  <?= !empty($slideMedia['srcset']) ? 'srcset="' . e($slideMedia['srcset']) . '" sizes="' . e($slideMedia['sizes']) . '"' : '' ?>
                                  data-lightbox-src="<?= e($lightboxSrc) ?>"
@@ -102,6 +149,9 @@ $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialP
                 </div>
 
                 <?php if ($galleryCount > 1): ?>
+                <div class="pdp-mobile-progress" aria-hidden="true">
+                    <span class="pdp-mobile-progress-bar" data-ab-gallery-progress></span>
+                </div>
                 <div class="pdp-dots" aria-label="نشانگر اسلایدهای تصویر">
                     <?php for ($d = 0; $d < $galleryCount; $d++): ?>
                         <button type="button"
@@ -158,6 +208,7 @@ $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialP
                             $vHasDiscount = ($basePrice > 0 && $vPrice < $basePrice);
                             $vOldFormatted = $vHasDiscount ? formatPrice($basePrice) : '';
                             $vDiscountPct = $vHasDiscount ? (int) round((($basePrice - $vPrice) / $basePrice) * 100) : 0;
+                            $swatchClass = $resolveSwatchClass($label);
                         ?>
                         <label class="variant-chip <?= $disabled ? 'disabled' : '' ?> <?= $isSelected ? 'selected' : '' ?>">
                             <input type="radio" name="variant_id" value="<?= (int) $v['id'] ?>"
@@ -169,6 +220,9 @@ $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialP
                                    data-old-price-formatted="<?= e($vOldFormatted) ?>"
                                    data-discount-percent="<?= (int) $vDiscountPct ?>"
                                    data-label="<?= e($label ?: 'استاندارد') ?>">
+                            <?php if ($swatchClass !== ''): ?>
+                                <span class="pdp-swatch pdp-swatch--<?= e($swatchClass) ?>" aria-hidden="true"></span>
+                            <?php endif; ?>
                             <span class="variant-chip-text"><?= e($label ?: 'استاندارد') ?></span>
                             <?php if ($disabled): ?>
                                 <span class="variant-chip-badge">ناموجود</span>
@@ -227,49 +281,135 @@ $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialP
         </div>
     </section>
 
-    <!-- Structured Details: Description, Material Specs & Tags -->
-    <?php if (!empty($product['description']) || !empty($materialSpecs) || !empty($tags)): ?>
-    <section class="pdp-details-section" aria-label="توضیحات و مشخصات فنی">
-        <?php if (!empty($product['description']) || !empty($tags)): ?>
-        <div class="pdp-detail-card">
-            <h2 class="pdp-section-title">توضیحات محصول</h2>
-            <?php if (!empty($product['description'])): ?>
-                <div class="pdp-description"><?= nl2br(e($product['description'])) ?></div>
+    <!-- Structured Interactive Tabs (Desktop) / Accordions (Mobile) -->
+    <section class="pdp-knowledge" data-ab-pdp-tabs aria-label="اطلاعات تکمیلی، راهنمای سایز و پرسش‌ها">
+        <div class="pdp-tabs-nav" role="tablist" aria-label="بخش‌های اطلاعات محصول">
+            <?php if ($hasOverview): ?>
+            <button type="button" class="pdp-tab-btn is-active" role="tab" aria-selected="true" aria-controls="pdpPanelOverview" data-pdp-tab="overview">
+                معرفی و مشخصات بافت
+            </button>
             <?php endif; ?>
-            <?php if (!empty($tags)): ?>
-                <div class="pdp-tags">
-                    <?php foreach ($tags as $tag): ?>
-                        <a href="/tag/<?= e($tag['slug']) ?>" class="tag-pill" rel="tag"><?= e($tag['name']) ?></a>
-                    <?php endforeach; ?>
+            <button type="button" class="pdp-tab-btn<?= !$hasOverview ? ' is-active' : '' ?>" role="tab" aria-selected="<?= !$hasOverview ? 'true' : 'false' ?>" aria-controls="pdpPanelSize" data-pdp-tab="size">
+                راهنمای سایز و نگهداری
+            </button>
+            <?php if ($hasFaq): ?>
+            <button type="button" class="pdp-tab-btn" role="tab" aria-selected="false" aria-controls="pdpPanelFaq" data-pdp-tab="faq">
+                پرسش‌های متداول
+            </button>
+            <?php endif; ?>
+        </div>
+
+        <div class="pdp-tabs-panels">
+            <?php if ($hasOverview): ?>
+            <div class="pdp-tab-panel is-active" id="pdpPanelOverview" role="tabpanel" data-pdp-panel="overview">
+                <button type="button" class="pdp-acc-trigger" aria-expanded="true" data-pdp-acc-trigger="overview">
+                    <span>معرفی و مشخصات بافت</span>
+                    <svg class="pdp-acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="pdp-acc-body">
+                    <div class="pdp-details-section">
+                        <?php if (!empty($product['description']) || !empty($tags)): ?>
+                        <div class="pdp-detail-card">
+                            <h2 class="pdp-section-title">توضیحات محصول</h2>
+                            <?php if (!empty($product['description'])): ?>
+                                <div class="pdp-description"><?= nl2br(e($product['description'])) ?></div>
+                            <?php endif; ?>
+                            <?php if (!empty($tags)): ?>
+                                <div class="pdp-tags">
+                                    <?php foreach ($tags as $tag): ?>
+                                        <a href="/tag/<?= e($tag['slug']) ?>" class="tag-pill" rel="tag"><?= e($tag['name']) ?></a>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($materialSpecs)): ?>
+                        <div class="pdp-detail-card">
+                            <h2 class="pdp-section-title">مشخصات الیاف و بافت</h2>
+                            <ul class="pdp-specs-list">
+                                <?php foreach ($materialSpecs as $specKey => $specVal): ?>
+                                    <li>
+                                        <span class="pdp-specs-key"><?= e($specKey) ?></span>
+                                        <span class="pdp-specs-val"><?= e($specVal) ?></span>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                        <?php endif; ?>
+                    </div>
                 </div>
+            </div>
+            <?php endif; ?>
+
+            <div class="pdp-tab-panel<?= !$hasOverview ? ' is-active' : '' ?>" id="pdpPanelSize" role="tabpanel" data-pdp-panel="size">
+                <button type="button" class="pdp-acc-trigger" aria-expanded="<?= !$hasOverview ? 'true' : 'false' ?>" data-pdp-acc-trigger="size">
+                    <span>راهنمای سایز و نگهداری</span>
+                    <svg class="pdp-acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="pdp-acc-body">
+                    <div class="pdp-details-section">
+                        <div class="pdp-detail-card">
+                            <h2 class="pdp-section-title">جدول راهنمای سایز جوراب</h2>
+                            <div class="pdp-size-table-wrap">
+                                <table class="pdp-size-table">
+                                    <thead>
+                                        <tr>
+                                            <th>سایز کفش (EU)</th>
+                                            <th>طول کف پا</th>
+                                            <th>مناسب برای</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>۳۶ تا ۳۸</td>
+                                            <td>۲۲.۵ تا ۲۴ سانتی‌متر</td>
+                                            <td>ظریف و استاندارد زنانه</td>
+                                        </tr>
+                                        <tr>
+                                            <td>۳۸ تا ۴۲ (فری‌سایز)</td>
+                                            <td>۲۴ تا ۲۶.۵ سانتی‌متر</td>
+                                            <td>کشسانی استاندارد روزمره</td>
+                                        </tr>
+                                        <tr>
+                                            <td>۴۲ تا ۴۵</td>
+                                            <td>۲۶.۵ تا ۲۹ سانتی‌متر</td>
+                                            <td>قالب بزرگ و ورزشی</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="pdp-detail-card">
+                            <h2 class="pdp-section-title">اصول شستشو و نگهداری بافت</h2>
+                            <ul class="pdp-care-list">
+                                <li>شستشو با آب سرد یا ولرم (حداکثر ۳۰ درجه سانتی‌گراد) برای حفظ لطافت نخ و کشسانی</li>
+                                <li>برای دوام طرح‌های گلدوزی و بافت ظریف، جوراب را پشت‌ورو بشویید</li>
+                                <li>عدم استفاده از سفیدکننده و خشک‌کن حرارتی بالا</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <?php if ($hasFaq): ?>
+            <div class="pdp-tab-panel" id="pdpPanelFaq" role="tabpanel" data-pdp-panel="faq">
+                <button type="button" class="pdp-acc-trigger" aria-expanded="false" data-pdp-acc-trigger="faq">
+                    <span>پرسش‌های متداول مشتریان</span>
+                    <svg class="pdp-acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="pdp-acc-body">
+                    <?php site_component('faq_accordion', [
+                        'title' => 'پرسش‌های متداول مشتریان درباره ' . ($product['name'] ?? ''),
+                        'items' => $productFaq['mainEntity'],
+                        'icon' => 'question',
+                    ]); ?>
+                </div>
+            </div>
             <?php endif; ?>
         </div>
-        <?php endif; ?>
-
-        <?php if (!empty($materialSpecs)): ?>
-        <div class="pdp-detail-card">
-            <h2 class="pdp-section-title">مشخصات الیاف و بافت</h2>
-            <ul class="pdp-specs-list">
-                <?php foreach ($materialSpecs as $specKey => $specVal): ?>
-                    <li>
-                        <span class="pdp-specs-key"><?= e($specKey) ?></span>
-                        <span class="pdp-specs-val"><?= e($specVal) ?></span>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
-        <?php endif; ?>
     </section>
-    <?php endif; ?>
-
-    <!-- FAQ Accordion -->
-    <?php if (!empty($productFaq['mainEntity'])): ?>
-        <?php site_component('faq_accordion', [
-            'title' => 'پرسش‌های متداول مشتریان درباره ' . ($product['name'] ?? ''),
-            'items' => $productFaq['mainEntity'],
-            'icon' => 'question',
-        ]); ?>
-    <?php endif; ?>
 
     <!-- Related Products Grid / Mobile Rail -->
     <?php if (!empty($relatedProducts)): ?>
@@ -293,7 +433,7 @@ $initialDiscountPct = $hasInitialDiscount ? (int) round((($basePrice - $initialP
 <!-- Lightbox Modal -->
 <div class="pdp-lightbox" data-ab-lightbox aria-hidden="true" role="dialog" aria-label="بزرگ‌نمایی تصویر محصول">
     <div class="pdp-lightbox-dialog">
-        <img src="<?= e($mainImage) ?>" alt="<?= e($product['name']) ?>" class="pdp-lightbox-img" data-ab-lightbox-img>
+        <img src="<?= e($mainImage) ?>" alt="<?= e($product['name']) ?>" class="pdp-lightbox-img <?= e($pdpBg['class']) ?>" data-ab-lightbox-img>
         <div class="pdp-lightbox-controls">
             <?php if ($galleryCount > 1): ?>
             <button type="button" class="pdp-lightbox-btn" data-ab-lightbox-prev aria-label="تصویر قبلی">›</button>

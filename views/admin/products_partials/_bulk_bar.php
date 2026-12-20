@@ -5,12 +5,17 @@
  */
 ?>
 <div class="prod-bulk-bar" id="prodBulkBar" role="region" aria-label="عملیات گروهی کالاها">
-    <span class="prod-bulk-count" id="prodBulkCount">۰ کالا انتخاب شد</span>
+    <div class="prod-bulk-head">
+        <span class="prod-bulk-count" id="prodBulkCount">۰ کالا انتخاب شد</span>
+        <button type="button" class="ab-icon-btn ab-icon-btn--sm prod-bulk-close" id="bulkCancel" title="لغو انتخاب" aria-label="لغو انتخاب">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    </div>
     <div class="prod-bulk-btns">
         <button type="button" class="ab-btn ab-btn--sm ab-btn--ghost" id="bulkActivate">فعال‌سازی</button>
         <button type="button" class="ab-btn ab-btn--sm ab-btn--ghost" id="bulkDeactivate">غیرفعال‌سازی</button>
-        <div class="ab-cluster ab-cluster--xs">
-            <select id="bulkCategorySelect" class="ab-select ab-select--sm" aria-label="انتخاب دسته‌بندی مقصد">
+        <div class="prod-bulk-cat">
+            <select id="bulkCategorySelect" class="ab-select ab-select--sm prod-bulk-select" aria-label="انتخاب دسته‌بندی مقصد">
                 <option value="">انتقال به دسته...</option>
                 <?php foreach ($categories as $c): ?>
                     <option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option>
@@ -20,5 +25,4 @@
         </div>
         <button type="button" class="ab-btn ab-btn--sm ab-btn--danger" id="bulkDelete">حذف گروهی</button>
     </div>
-    <button type="button" class="ab-icon-btn ab-icon-btn--sm" id="bulkCancel" title="لغو انتخاب" aria-label="لغو انتخاب">✕</button>
 </div>

@@ -764,4 +764,34 @@ CREATE TABLE IF NOT EXISTS product_spec_presets (
     INDEX idx_spec_key_active_sort (spec_key, is_active, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------
+-- Dynamic Product Backgrounds & Rules (v1.50.0)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS product_backgrounds (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    type ENUM('solid', 'gradient', 'image') NOT NULL DEFAULT 'solid',
+    color_hex VARCHAR(32) NOT NULL DEFAULT '#f6f2eb',
+    css_value VARCHAR(512) DEFAULT NULL,
+    image_path VARCHAR(255) DEFAULT NULL,
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_bg_active_default (is_active, is_default)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS product_background_rules (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    background_id INT UNSIGNED NOT NULL,
+    scope_type ENUM('product', 'brand', 'category', 'cuff_height', 'pattern', 'gender', 'tag') NOT NULL,
+    scope_value VARCHAR(191) NOT NULL,
+    priority INT NOT NULL DEFAULT 0,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (background_id) REFERENCES product_backgrounds(id) ON DELETE CASCADE,
+    INDEX idx_rule_active_scope (is_active, scope_type, scope_value),
+    INDEX idx_rule_background (background_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 

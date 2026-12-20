@@ -4,11 +4,11 @@ This catalog is the definitive inventory of reusable UI components, JavaScript u
 PHP view helpers, and design tokens in the AB-Socks project.
 
 > [!IMPORTANT]
-> **Reuse-First Protocol (`AGENTS.md` Rule 11)**:
-> Before writing any new UI interaction, formatter, modal, search field, or component,
-> consult this document. Re-implementing existing functionality is strictly prohibited.
-> If a UI interaction or utility pattern is needed across two or more places, it MUST
-> be extracted to a shared component and registered in this catalog.
+> **Reuse-First Protocol (`AGENTS.md` Rule 11 & Rule 15)**:
+> Before writing any new UI interaction, formatter, modal, search field, or component:
+> 1. Inspect `docs/registers/admin-front.json` (the machine-verifiable SSoT inventory of pages, components, `ABKit` APIs, and assets).
+> 2. Consult this cookbook for HTML contracts, props, and usage examples.
+> Re-implementing existing functionality is strictly prohibited. Changes to core `ABKit` (`views/admin/components/*`, `ab-kit.js`, `admin-tokens.css`, `admin-components.css`) require a Tier 1 `Admin Front RFC Ticket`.
 
 ---
 

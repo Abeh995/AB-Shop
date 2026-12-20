@@ -1,0 +1,544 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "kit": "ab-admin-kit",
+  "description": "Single Source of Truth Component, Page, and Asset Registry for AB-Socks Admin Panel (Isolated from Storefront)",
+  "tokens": {
+    "breakpoints": {
+      "sm": 640,
+      "md": 1024,
+      "lg": 1440
+    }
+  },
+  "pages": [
+    {
+      "slug": "dashboard",
+      "path": "views/admin/dashboard.php",
+      "controller": "app/controllers/admin/dashboard.php",
+      "status": "legacy",
+      "description": "داشبورد اصلی مدیریت با شاخص‌های فروش، سفارش‌های اخیر و وضعیت موجودی"
+    },
+    {
+      "slug": "login",
+      "path": "views/admin/login.php",
+      "controller": "app/controllers/admin/login.php",
+      "status": "legacy",
+      "description": "صفحه ورود مدیران به پنل ادمین"
+    },
+    {
+      "slug": "orders",
+      "path": "views/admin/orders.php",
+      "controller": "app/controllers/admin/orders.php",
+      "status": "v2",
+      "css": ["assets/css/admin-orders.css"],
+      "js": ["assets/js/admin-orders.js"],
+      "description": "مدیریت و فیلتر سفارش‌های مشتریان با عملیات گروهی"
+    },
+    {
+      "slug": "order_detail",
+      "path": "views/admin/order_detail.php",
+      "controller": "app/controllers/admin/order_detail.php",
+      "status": "v2",
+      "css": ["assets/css/admin-orders.css"],
+      "js": ["assets/js/admin-order-detail.js"],
+      "description": "جزئیات کامل سفارش، اقلام، وضعیت پرداخت، کد رهگیری و اقلام هدیه"
+    },
+    {
+      "slug": "card_to_card_payments",
+      "path": "views/admin/card_to_card_payments.php",
+      "controller": "app/controllers/admin/card_to_card_payments.php",
+      "status": "v2",
+      "css": ["assets/css/admin-orders.css"],
+      "js": ["assets/js/admin-c2c.js"],
+      "description": "بررسی، تایید یا رد فیش‌های واریز کارت‌به‌کارت"
+    },
+    {
+      "slug": "products",
+      "path": "views/admin/products.php",
+      "controller": "app/controllers/admin/products.php",
+      "partials_dir": "views/admin/products_partials",
+      "status": "v2",
+      "css": ["assets/css/admin-products.css"],
+      "js": ["assets/js/admin-products.js"],
+      "description": "کاتالوگ محصولات ادمین با فیلتر چندوجهی، ویرایش سریع موجودی و عملیات گروهی"
+    },
+    {
+      "slug": "product_edit",
+      "path": "views/admin/product_edit.php",
+      "controller": "app/controllers/admin/product_edit.php",
+      "status": "v2",
+      "css": ["assets/css/admin-products.css"],
+      "js": ["assets/js/admin-product-edit.js", "assets/js/admin-ai-settings.js"],
+      "description": "فرم ایجاد و ویرایش محصول، واریانت‌ها، گالری، سئو و پیشنهاد هوشمند Gemini"
+    },
+    {
+      "slug": "product_backgrounds",
+      "path": "views/admin/product_backgrounds.php",
+      "controller": "app/controllers/admin/product_backgrounds.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-product-backgrounds.css"],
+      "js": ["assets/js/admin-product-backgrounds.js"],
+      "description": "مدیریت پس‌زمینه‌های اختصاصی و قوانین نمایش پس‌زمینه محصولات"
+    },
+    {
+      "slug": "categories",
+      "path": "views/admin/categories.php",
+      "controller": "app/controllers/admin/categories.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-categories.css"],
+      "js": ["assets/js/admin-categories.js"],
+      "description": "مدیریت دسته‌بندی‌های درختی و تصویر/سئوی دسته‌ها"
+    },
+    {
+      "slug": "tags",
+      "path": "views/admin/tags.php",
+      "controller": "app/controllers/admin/tags.php",
+      "status": "v2",
+      "js": ["assets/js/admin-tags.js"],
+      "description": "مدیریت برچسب‌های محصولات و پاکسازی برچسب‌های بدون استفاده"
+    },
+    {
+      "slug": "pricing",
+      "path": "views/admin/pricing.php",
+      "controller": "app/controllers/admin/pricing.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-pricing.css"],
+      "js": ["assets/js/admin-pricing.js"],
+      "description": "تغییر قیمت و بهای تمام‌شده گروهی همراه تاریخچه قیمت"
+    },
+    {
+      "slug": "coupons",
+      "path": "views/admin/coupons.php",
+      "controller": "app/controllers/admin/coupons.php",
+      "partials_dir": "views/admin/coupons_partials",
+      "status": "v2",
+      "js": ["assets/js/admin-coupons.js"],
+      "description": "مدیریت کدهای تخفیف، محدودیت‌ها و گزارش عملکرد کوپن‌ها"
+    },
+    {
+      "slug": "gift_items",
+      "path": "views/admin/gift_items.php",
+      "controller": "app/controllers/admin/gift_items.php",
+      "partials_dir": "views/admin/gift_items_partials",
+      "status": "legacy",
+      "css": ["assets/css/admin-gift-items.css"],
+      "js": ["assets/js/admin-gift-items.js"],
+      "description": "مدیریت اقلام هدیه و اشانتیون‌های پس از سبد"
+    },
+    {
+      "slug": "gift_item_edit",
+      "path": "views/admin/gift_item_edit.php",
+      "controller": "app/controllers/admin/gift_item_edit.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-gift-items.css"],
+      "description": "فرم افزودن و ویرایش قلم هدیه"
+    },
+    {
+      "slug": "finance_dashboard",
+      "path": "views/admin/finance_dashboard.php",
+      "controller": "app/controllers/admin/finance_dashboard.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-finance.css"],
+      "description": "داشبورد حسابداری، سودآوری، روندهای مالی و تفکیک روش پرداخت/ارسال"
+    },
+    {
+      "slug": "inventory_valuation",
+      "path": "views/admin/inventory_valuation.php",
+      "controller": "app/controllers/admin/inventory_valuation.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-finance.css"],
+      "description": "گزارش ارزش‌گذاری ریالی موجودی انبار بر اساس بهای تمام‌شده و فروش"
+    },
+    {
+      "slug": "expenses",
+      "path": "views/admin/expenses.php",
+      "controller": "app/controllers/admin/expenses.php",
+      "partials_dir": "views/admin/expenses_partials",
+      "status": "v2",
+      "css": ["assets/css/admin-finance.css"],
+      "description": "لیست و فیلتر هزینه‌های جاری کسب‌وکار همراه خروجی CSV"
+    },
+    {
+      "slug": "expense_edit",
+      "path": "views/admin/expense_edit.php",
+      "controller": "app/controllers/admin/expense_edit.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-finance.css"],
+      "description": "ثبت و ویرایش هزینه همراه آپلود رسید"
+    },
+    {
+      "slug": "shipping_methods",
+      "path": "views/admin/shipping_methods.php",
+      "controller": "app/controllers/admin/shipping_methods.php",
+      "partials_dir": "views/admin/shipping_methods_partials",
+      "status": "legacy",
+      "css": ["assets/css/admin-shipping.css"],
+      "js": ["assets/js/admin-shipping.js"],
+      "description": "مدیریت روش‌های ارسال، تعرفه‌ها و اولویت نمایش"
+    },
+    {
+      "slug": "shipping_method_edit",
+      "path": "views/admin/shipping_method_edit.php",
+      "controller": "app/controllers/admin/shipping_method_edit.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-shipping.css"],
+      "description": "فرم ویرایش روش ارسال"
+    },
+    {
+      "slug": "appearance",
+      "path": "views/admin/appearance.php",
+      "controller": "app/controllers/admin/appearance.php",
+      "partials_dir": "views/admin/appearance_partials",
+      "status": "v2",
+      "css": ["assets/css/admin-appearance.css"],
+      "description": "تنظیمات ظاهر ویترین، بنر هیرو، برندینگ، نوار اعلان و نشان‌های اعتماد"
+    },
+    {
+      "slug": "themes",
+      "path": "views/admin/themes.php",
+      "controller": "app/controllers/admin/themes.php",
+      "status": "legacy",
+      "description": "مدیریت قالب‌ها و پالت‌های رنگی فروشگاه"
+    },
+    {
+      "slug": "theme_edit",
+      "path": "views/admin/theme_edit.php",
+      "controller": "app/controllers/admin/theme_edit.php",
+      "status": "legacy",
+      "description": "ویرایشگر توکن‌های رنگی قالب"
+    },
+    {
+      "slug": "settings",
+      "path": "views/admin/settings.php",
+      "controller": "app/controllers/admin/settings.php",
+      "partials_dir": "views/admin/settings_partials",
+      "status": "v2",
+      "css": ["assets/css/admin-settings.css"],
+      "description": "تنظیمات جامع فروشگاه، درگاه پرداخت، پیامک، سئو، اینماد و هوش مصنوعی"
+    },
+    {
+      "slug": "sms_patterns",
+      "path": "views/admin/sms_patterns.php",
+      "controller": "app/controllers/admin/sms_patterns.php",
+      "partials_dir": "views/admin/sms_patterns_partials",
+      "status": "legacy",
+      "css": ["assets/css/admin-sms.css"],
+      "js": ["assets/js/admin-sms.js"],
+      "description": "مدیریت پترن‌های پیامکی رویدادمحور"
+    },
+    {
+      "slug": "sms_pattern_edit",
+      "path": "views/admin/sms_pattern_edit.php",
+      "controller": "app/controllers/admin/sms_pattern_edit.php",
+      "partials_dir": "views/admin/sms_pattern_edit_partials",
+      "status": "legacy",
+      "css": ["assets/css/admin-sms.css"],
+      "description": "ویرایش و تست ارسال پترن پیامکی"
+    },
+    {
+      "slug": "emails",
+      "path": "views/admin/emails.php",
+      "controller": "app/controllers/admin/emails.php",
+      "partials_dir": "views/admin/emails_partials",
+      "status": "legacy",
+      "css": ["assets/css/admin-emails.css"],
+      "description": "صندوق ایمیل ادمین، خواندن، ارسال و مدیریت حساب‌های ایمیل"
+    },
+    {
+      "slug": "email_accounts",
+      "path": "views/admin/email_accounts.php",
+      "controller": "app/controllers/admin/email_accounts.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-emails.css"],
+      "description": "مسیر کمکی مدیریت حساب‌های ایمیل"
+    },
+    {
+      "slug": "email_compose",
+      "path": "views/admin/email_compose.php",
+      "controller": "app/controllers/admin/email_compose.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-emails.css"],
+      "description": "مسیر کمکی نگارش ایمیل جدید"
+    },
+    {
+      "slug": "email_read",
+      "path": "views/admin/email_read.php",
+      "controller": "app/controllers/admin/email_read.php",
+      "status": "legacy",
+      "css": ["assets/css/admin-emails.css"],
+      "description": "مسیر کمکی مشاهده ایمیل"
+    },
+    {
+      "slug": "users",
+      "path": "views/admin/users.php",
+      "controller": "app/controllers/admin/users.php",
+      "partials_dir": "views/admin/users_partials",
+      "status": "v2",
+      "js": ["assets/js/admin-users.js"],
+      "description": "مدیریت کاربران ادمین، نقش‌ها، تغییر رمز و گزارش ممیزی"
+    },
+    {
+      "slug": "diagnostics",
+      "path": "views/admin/diagnostics.php",
+      "controller": "app/controllers/admin/diagnostics.php",
+      "partials_dir": "views/admin/diagnostics_partials",
+      "status": "v2",
+      "css": ["assets/css/admin-diagnostics.css"],
+      "description": "سلامت سرور، تست اتصال سرویس‌ها، لاگ خطاها، ممیزی و اعلان‌ها"
+    },
+    {
+      "slug": "notifications_log",
+      "path": "views/admin/notifications_log.php",
+      "controller": "app/controllers/admin/notifications_log.php",
+      "status": "legacy",
+      "description": "گزارش تاریخچه ارسال پیامک‌ها و ایمیل‌ها"
+    },
+    {
+      "slug": "ui_kit",
+      "path": "views/admin/ui-kit.php",
+      "controller": "app/controllers/admin/ui_kit.php",
+      "status": "v2",
+      "description": "صفحه زنده نمایش و تست استرس تمام کامپوننت‌های ABKit"
+    }
+  ],
+  "primitives": [
+    {
+      "name": "AdminHeader",
+      "type": "layout",
+      "path": "views/admin/layout/header.php",
+      "description": "هدر و پوسته اصلی پنل ادمین با سایدبار، نوار بالا و بارگذاری لایه‌های ABKit"
+    },
+    {
+      "name": "AdminFooter",
+      "type": "layout",
+      "path": "views/admin/layout/footer.php",
+      "description": "فوتر پنل ادمین، ناوبری پایین موبایل و اسکریپت‌های مشترک"
+    },
+    {
+      "name": "AdminNavConfig",
+      "type": "layout",
+      "path": "views/admin/layout/nav_config.php",
+      "description": "پیکربندی متمرکز منوهای سایدبار و زیرمنوهای پنل ادمین"
+    },
+    {
+      "name": "AdminSubNav",
+      "type": "layout",
+      "path": "views/admin/layout/sub_nav.php",
+      "description": "رندر نوار زیرمنوی بخش‌های مرتبط ادمین"
+    },
+    {
+      "name": "AdminTokensCss",
+      "type": "css_module",
+      "path": "assets/css/admin-tokens.css",
+      "description": "تنها منبع مجاز :root، متغیرهای معنایی، پالت‌های ۹گانه و بریک‌پوینت‌های ادمین"
+    },
+    {
+      "name": "AdminBaseCss",
+      "type": "css_module",
+      "path": "assets/css/admin-base.css",
+      "description": "ریست مدرن و استایل‌های پایه مستقل ادمین"
+    },
+    {
+      "name": "AdminShellCss",
+      "type": "css_module",
+      "path": "assets/css/admin-shell.css",
+      "description": "چیدمان پوسته ادمین، سایدبار، تاپ‌بار، منوی موبایل و .ab-page"
+    },
+    {
+      "name": "AdminComponentsCss",
+      "type": "css_module",
+      "path": "assets/css/admin-components.css",
+      "description": "کتابخانه استایل کامپوننت‌های v2 ادمین مبتنی بر توکن‌ها"
+    },
+    {
+      "name": "AdminPatternsCss",
+      "type": "css_module",
+      "path": "assets/css/admin-patterns.css",
+      "description": "الگوهای چیدمان صفحات لیست، داشبورد، فرم و میزکار"
+    },
+    {
+      "name": "AdminUtilitiesCss",
+      "type": "css_module",
+      "path": "assets/css/admin-utilities.css",
+      "description": "کلاس‌های کمکی چینش، فاصله‌گذاری و تایپوگرافی ادمین"
+    },
+    {
+      "name": "AdminLegacyCss",
+      "type": "css_module",
+      "path": "assets/css/admin.css",
+      "description": "استایل پایه و کلاس‌های سازگار با صفحات قدیمی ادمین"
+    },
+    {
+      "name": "ABKitRuntime",
+      "type": "js_core",
+      "path": "assets/js/ab-kit.js",
+      "description": "هسته جاوااسکریپت ABKit شامل AB.bp، AB.fmt، AB.toast، AB.modal، AB.autocomplete، AB.tableFilter، AB.api و AB.split",
+      "apis": [
+        "AB.bp",
+        "AB.fmt.faDigits",
+        "AB.fmt.price",
+        "AB.fmt.bytes",
+        "AB.fmt.esc",
+        "AB.fmt.normalizeText",
+        "AB.toast",
+        "AB.modal",
+        "AB.autocomplete",
+        "AB.tableFilter",
+        "AB.api",
+        "AB.split"
+      ]
+    },
+    {
+      "name": "AdminCoreJs",
+      "type": "js_core",
+      "path": "assets/js/admin.js",
+      "description": "رفتارهای پوسته ادمین، سایدبار، تاییدیه حذف و میانبرهای عمومی"
+    },
+    {
+      "name": "AdminImageOptimizerJs",
+      "type": "js_core",
+      "path": "assets/js/admin-image-optimizer.js",
+      "description": "بهینه‌ساز تصویر سمت کلاینت (WebP، HEIC، حذف EXIF، کراپ/پیش‌نمایش) متصل به data-optimize-image"
+    }
+  ],
+  "components": [
+    {
+      "name": "alert",
+      "type": "php_component",
+      "path": "views/admin/components/alert.php",
+      "description": "نوار هشدار و پیام وضعیت با تنوع tone و قابلیت بستن"
+    },
+    {
+      "name": "badge",
+      "type": "php_component",
+      "path": "views/admin/components/badge.php",
+      "description": "نشانگر وضعیت و برچسب رنگی مبتنی بر تن‌های ۹گانه"
+    },
+    {
+      "name": "button",
+      "type": "php_component",
+      "path": "views/admin/components/button.php",
+      "description": "دکمه استاندارد ادمین با پشتیبانی از variant، size، آیکون و لینک"
+    },
+    {
+      "name": "card",
+      "type": "php_component",
+      "path": "views/admin/components/card.php",
+      "description": "کارت محتوایی با هدر، بدنه و فوتر اختیاری"
+    },
+    {
+      "name": "data_table",
+      "type": "php_component",
+      "path": "views/admin/components/data_table.php",
+      "description": "جدول داده واکنش‌گرا با پشتیبانی از انتخاب گروهی، مرتب‌سازی و نمای موبایل"
+    },
+    {
+      "name": "definition_list",
+      "type": "php_component",
+      "path": "views/admin/components/definition_list.php",
+      "description": "فهرست کلید-مقدار ساختاریافته (.ab-dl)"
+    },
+    {
+      "name": "drawer",
+      "type": "php_component",
+      "path": "views/admin/components/drawer.php",
+      "description": "کشوی کناری مبتنی بر dialog بومی برای جزئیات و فیلترها"
+    },
+    {
+      "name": "empty_state",
+      "type": "php_component",
+      "path": "views/admin/components/empty_state.php",
+      "description": "وضعیت خالی استاندارد برای لیست‌ها و نتایج جستجو"
+    },
+    {
+      "name": "form_field",
+      "type": "php_component",
+      "path": "views/admin/components/form_field.php",
+      "description": "فیلد فرم استاندارد با برچسب، راهنما، پیام خطا و انواع ورودی"
+    },
+    {
+      "name": "kpi_card",
+      "type": "php_component",
+      "path": "views/admin/components/kpi_card.php",
+      "description": "کارت شاخص کلیدی عملکرد (KPI) با مقدار، روند و رنگ‌بندی"
+    },
+    {
+      "name": "kpi_grid",
+      "type": "php_component",
+      "path": "views/admin/components/kpi_grid.php",
+      "description": "چیدمان شبکه‌ای واکنش‌گرای کارت‌های KPI"
+    },
+    {
+      "name": "modal",
+      "type": "php_component",
+      "path": "views/admin/components/modal.php",
+      "description": "مودال استاندارد مبتنی بر dialog بومی متصل به AB.modal"
+    },
+    {
+      "name": "nav_tabs",
+      "type": "php_component",
+      "path": "views/admin/components/nav_tabs.php",
+      "description": "تب‌های ناوبری بخش‌های داخلی صفحات ادمین"
+    },
+    {
+      "name": "page_header",
+      "type": "php_component",
+      "path": "views/admin/components/page_header.php",
+      "description": "هدر استاندارد صفحات ادمین شامل عنوان، زیرعنوان، بردکرامب و دکمه‌های عملیات"
+    },
+    {
+      "name": "pagination",
+      "type": "php_component",
+      "path": "views/admin/components/pagination.php",
+      "description": "صفحه‌بندی استاندارد لیست‌ها و جداول ادمین"
+    },
+    {
+      "name": "progress",
+      "type": "php_component",
+      "path": "views/admin/components/progress.php",
+      "description": "نوار پیشرفت استاندارد (.ab-progress)"
+    },
+    {
+      "name": "savebar",
+      "type": "php_component",
+      "path": "views/admin/components/savebar.php",
+      "description": "نوار چسبان ذخیره تغییرات فرم‌های بلند"
+    },
+    {
+      "name": "toolbar",
+      "type": "php_component",
+      "path": "views/admin/components/toolbar.php",
+      "description": "نوار ابزار جستجو، فیلتر و عملیات سریع بالای جداول"
+    }
+  ],
+  "page_assets": [
+    { "type": "css_module", "path": "assets/css/admin-appearance.css" },
+    { "type": "css_module", "path": "assets/css/admin-categories.css" },
+    { "type": "css_module", "path": "assets/css/admin-diagnostics.css" },
+    { "type": "css_module", "path": "assets/css/admin-emails.css" },
+    { "type": "css_module", "path": "assets/css/admin-finance.css" },
+    { "type": "css_module", "path": "assets/css/admin-gift-items.css" },
+    { "type": "css_module", "path": "assets/css/admin-orders.css" },
+    { "type": "css_module", "path": "assets/css/admin-pricing.css" },
+    { "type": "css_module", "path": "assets/css/admin-product-backgrounds.css" },
+    { "type": "css_module", "path": "assets/css/admin-products.css" },
+    { "type": "css_module", "path": "assets/css/admin-settings.css" },
+    { "type": "css_module", "path": "assets/css/admin-shipping.css" },
+    { "type": "css_module", "path": "assets/css/admin-sms.css" },
+    { "type": "js_module", "path": "assets/js/admin-ai-settings.js" },
+    { "type": "js_module", "path": "assets/js/admin-c2c.js" },
+    { "type": "js_module", "path": "assets/js/admin-categories.js" },
+    { "type": "js_module", "path": "assets/js/admin-coupons.js" },
+    { "type": "js_module", "path": "assets/js/admin-gift-items.js" },
+    { "type": "js_module", "path": "assets/js/admin-order-detail.js" },
+    { "type": "js_module", "path": "assets/js/admin-orders.js" },
+    { "type": "js_module", "path": "assets/js/admin-pricing.js" },
+    { "type": "js_module", "path": "assets/js/admin-product-backgrounds.js" },
+    { "type": "js_module", "path": "assets/js/admin-product-edit.js" },
+    { "type": "js_module", "path": "assets/js/admin-products.js" },
+    { "type": "js_module", "path": "assets/js/admin-shipping.js" },
+    { "type": "js_module", "path": "assets/js/admin-sms.js" },
+    { "type": "js_module", "path": "assets/js/admin-tags.js" },
+    { "type": "js_module", "path": "assets/js/admin-users.js" }
+  ]
+}

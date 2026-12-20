@@ -123,6 +123,20 @@
                             <option value="plaid" <?= $currentPattern === 'plaid' ? 'selected' : '' ?>>چهارخانه و شطرنجی (Plaid)</option>
                         </select>
                     </div>
+                    <?php if (!empty($productBackgrounds)): ?>
+                    <div class="form-group">
+                        <label>بک‌گراند اختصاصی تصویر محصول</label>
+                        <?php $selectedBgId = (int) ($directBackgroundId ?? 0); ?>
+                        <select class="form-control" name="product_background_id">
+                            <option value="0" <?= $selectedBgId === 0 ? 'selected' : '' ?>>طبق قوانین خودکار استودیوی بک‌گراند</option>
+                            <?php foreach ($productBackgrounds as $pbg): ?>
+                                <option value="<?= (int) $pbg['id'] ?>" <?= $selectedBgId === (int) $pbg['id'] ? 'selected' : '' ?>>
+                                    <?= e($pbg['name']) ?><?= !empty($pbg['is_default']) ? ' (پیش‌فرض سایت)' : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
 

@@ -29,6 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $saveResult = saveProduct($payload, $_FILES, $adminId);
 
     if ($saveResult['ok']) {
+        $savedProdId = (int) ($saveResult['product_id'] ?? $saveResult['id'] ?? $id);
+        setDirectProductBackground($savedProdId, (int) ($_POST['product_background_id'] ?? 0));
         setFlash('success', $id > 0 ? 'محصول با موفقیت به‌روزرسانی شد.' : 'محصول جدید با موفقیت اضافه شد.');
         redirect('products.php');
     } else {
@@ -51,6 +53,8 @@ $allTags = getAllTags();
 $specPresets = getProductSpecPresets();
 $geminiStatus = getGeminiConfigurationStatus();
 $geminiConfigured = $geminiStatus['configured'];
+$productBackgrounds = getProductBackgroundsList();
+$directBackgroundId = getDirectProductBackgroundId($id);
 
 renderView('admin/product_edit', compact(
     'pageTitle',
@@ -63,6 +67,8 @@ renderView('admin/product_edit', compact(
     'productTagIds',
     'priceHistory',
     'hasVariantsInitial',
+    'productBackgrounds',
+    'directBackgroundId',
     'specPresets',
     'geminiStatus',
     'geminiConfigured',

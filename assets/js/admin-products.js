@@ -88,11 +88,18 @@
             galleryBox.innerHTML = '';
             if (p.gallery_urls && p.gallery_urls.length > 0) {
                 gallerySection.removeAttribute('hidden');
-                p.gallery_urls.forEach(function (url) {
+                p.gallery_urls.forEach(function (url, idx) {
                     var img = document.createElement('img');
                     img.src = url;
-                    img.className = 'prod-gallery-item';
+                    img.className = 'prod-gallery-item' + (idx === 0 ? ' is-active' : '');
                     img.alt = '';
+                    img.addEventListener('click', function () {
+                        if (thumb) thumb.src = url;
+                        galleryBox.querySelectorAll('.prod-gallery-item').forEach(function (el) {
+                            el.classList.remove('is-active');
+                        });
+                        img.classList.add('is-active');
+                    });
                     galleryBox.appendChild(img);
                 });
             } else {
@@ -171,6 +178,26 @@
         }
     }
 
+    function updateStockBadges(id, newStock) {
+        var stockFa = (window.AB && window.AB.fmt) ? window.AB.fmt.faDigits(newStock) : String(newStock);
+        var state = newStock === 0 ? 'danger' : (newStock <= 3 ? 'warning' : 'success');
+
+        var tableBadge = document.getElementById('stock-badge-' + id);
+        if (tableBadge) {
+            tableBadge.setAttribute('data-state', state);
+            tableBadge.setAttribute('data-stock', String(newStock));
+            var valSpan = tableBadge.querySelector('.prod-inline-stock__val');
+            if (valSpan) valSpan.textContent = stockFa + ' عدد';
+            else tableBadge.textContent = stockFa + ' عدد';
+        }
+
+        var gridBadge = document.getElementById('grid-stock-badge-' + id);
+        if (gridBadge) {
+            gridBadge.setAttribute('data-state', state);
+            gridBadge.textContent = stockFa + ' عدد';
+        }
+    }
+
     // Save Quick Stock
     function saveStock() {
         if (!activeDrawerId || !productsMap[activeDrawerId]) return;
@@ -219,14 +246,8 @@
                         });
                     }
 
-                    // Reactive update of row stock badge
-                    var stockBadge = document.getElementById('stock-badge-' + activeDrawerId);
-                    if (stockBadge) {
-                        var stockFa = (window.AB && window.AB.fmt) ? window.AB.fmt.faDigits(totalStockCalc) : String(totalStockCalc);
-                        stockBadge.textContent = stockFa + ' عدد';
-                        var state = totalStockCalc === 0 ? 'danger' : (totalStockCalc <= 3 ? 'warning' : 'success');
-                        stockBadge.setAttribute('data-state', state);
-                    }
+                    // Reactive update of row & grid stock badges
+                    updateStockBadges(activeDrawerId, totalStockCalc);
                     closeDrawer();
                 } else {
                     showToast(data.error || 'خطا در به‌روزرسانی موجودی.', 'error');
@@ -276,6 +297,9 @@
                     if (productsMap[id]) {
                         productsMap[id][field] = data.new_value;
                     }
+                    document.querySelectorAll('input[data-id="' + id + '"][data-field="' + field + '"]').forEach(function (other) {
+                        if (other !== checkbox) other.checked = !!data.new_value;
+                    });
                 }
             })
             .catch(function () {
@@ -291,7 +315,7 @@
     // 4. Checkboxes & Floating Bulk Action Bar
     // =========================================================================
     function getRowCheckboxes() {
-        return document.querySelectorAll('input[name="selected_ids[]"], .prod-check-row');
+        return document.querySelectorAll('#productsTable input[name="selected_ids[]"]');
     }
 
     function updateBulkBar() {
@@ -318,10 +342,16 @@
             checkAll.indeterminate = count > 0 && count < rowCbs.length;
         }
 
-        // Highlight selected rows
+        // Highlight selected rows & sync grid cards
         rowCbs.forEach(function (cb) {
             var row = cb.closest('.prod-row, tr');
             if (row) row.classList.toggle('is-selected', cb.checked);
+            var gridCb = document.querySelector('.prod-grid-check[data-sync-id="' + cb.value + '"]');
+            if (gridCb) {
+                gridCb.checked = cb.checked;
+                var card = gridCb.closest('.prod-card');
+                if (card) card.classList.toggle('is-selected', cb.checked);
+            }
         });
     }
 
@@ -519,6 +549,170 @@
                 updateBulkBar();
             });
         }
+
+        // Desktop View Switcher (Table / Grid)
+        var viewToggle = document.getElementById('prodViewToggle');
+        var tableWrap = document.querySelector('#prodCatalogView .ab-table-wrap') || document.getElementById('productsTable');
+        var gridView = document.getElementById('prodGridView');
+        var catalogView = document.getElementById('prodCatalogView');
+
+        function setCatalogView(mode) {
+            if (!tableWrap || !gridView || !catalogView) return;
+            var isGrid = mode === 'grid' && window.innerWidth >= 768;
+            catalogView.setAttribute('data-view', isGrid ? 'grid' : 'table');
+            if (isGrid) {
+                tableWrap.setAttribute('hidden', '');
+                gridView.removeAttribute('hidden');
+            } else {
+                gridView.setAttribute('hidden', '');
+                tableWrap.removeAttribute('hidden');
+            }
+            if (viewToggle) {
+                viewToggle.querySelectorAll('.prod-view-btn').forEach(function (btn) {
+                    var active = btn.getAttribute('data-view-mode') === (isGrid ? 'grid' : 'table');
+                    btn.classList.toggle('is-active', active);
+                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+            }
+        }
+
+        if (viewToggle) {
+            var savedMode = 'table';
+            try { savedMode = localStorage.getItem('ab_prod_view_mode') || 'table'; } catch (e) {}
+            setCatalogView(savedMode);
+
+            viewToggle.addEventListener('click', function (e) {
+                var btn = e.target.closest('.prod-view-btn');
+                if (!btn) return;
+                var mode = btn.getAttribute('data-view-mode') || 'table';
+                try { localStorage.setItem('ab_prod_view_mode', mode); } catch (err) {}
+                setCatalogView(mode);
+            });
+        }
+
+        // Sync Grid Checkboxes with Table Checkboxes
+        document.addEventListener('change', function (e) {
+            if (e.target.matches('.prod-grid-check')) {
+                var syncId = e.target.getAttribute('data-sync-id');
+                var tableCb = document.querySelector('#productsTable input[name="selected_ids[]"][value="' + syncId + '"]');
+                if (tableCb) tableCb.checked = e.target.checked;
+                updateBulkBar();
+            }
+        });
+
+        // Sync Live Search with Grid Cards
+        var searchInput = document.querySelector('input[data-ab-filter-target="#productsTable"]');
+        if (searchInput && gridView) {
+            searchInput.addEventListener('input', function () {
+                var q = this.value.trim().toLowerCase();
+                gridView.querySelectorAll('.prod-card').forEach(function (card) {
+                    var hay = (card.getAttribute('data-search') || '').toLowerCase();
+                    card.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
+                });
+            });
+        }
+
+        // Auto-submit Filter Selects
+        var filterForm = document.getElementById('prodFilterForm');
+        if (filterForm) {
+            filterForm.querySelectorAll('select[data-auto-submit="true"]').forEach(function (sel) {
+                sel.addEventListener('change', function () {
+                    filterForm.submit();
+                });
+            });
+        }
+
+        // Mobile Filter Panel Toggle
+        var filterToggle = document.getElementById('prodFilterToggle');
+        var filtersPanel = document.getElementById('prodFiltersPanel');
+        if (filterToggle && filtersPanel) {
+            filterToggle.addEventListener('click', function () {
+                var isOpen = filtersPanel.classList.toggle('is-open');
+                filterToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+        }
+
+        // Inline Stock Quick-Edit (Simple Products)
+        document.addEventListener('click', function (e) {
+            var trigger = e.target.closest('.prod-inline-stock__trigger');
+            if (!trigger) return;
+            var wrap = trigger.closest('.prod-inline-stock');
+            if (!wrap || wrap.querySelector('.prod-inline-editor')) return;
+
+            var pid = trigger.getAttribute('data-inline-stock');
+            var currentStock = parseInt(trigger.getAttribute('data-stock'), 10) || 0;
+            trigger.setAttribute('hidden', '');
+
+            var editor = document.createElement('div');
+            editor.className = 'prod-inline-editor';
+            editor.innerHTML =
+                '<button type="button" class="prod-stepper-btn prod-inline-minus" aria-label="کاهش">−</button>' +
+                '<input type="number" min="0" class="prod-stepper-input prod-inline-input" value="' + currentStock + '" aria-label="تعداد موجودی">' +
+                '<button type="button" class="prod-stepper-btn prod-inline-plus" aria-label="افزایش">+</button>' +
+                '<button type="button" class="ab-icon-btn ab-icon-btn--sm ab-btn--primary prod-inline-save" title="ذخیره" aria-label="ذخیره">✓</button>' +
+                '<button type="button" class="ab-icon-btn ab-icon-btn--sm prod-inline-cancel" title="انصراف" aria-label="انصراف">✕</button>';
+            wrap.appendChild(editor);
+
+            var inp = editor.querySelector('.prod-inline-input');
+            if (inp) { inp.focus(); inp.select(); }
+
+            function closeInline() {
+                editor.remove();
+                trigger.removeAttribute('hidden');
+            }
+
+            function commitInline() {
+                var newVal = Math.max(0, parseInt(inp.value, 10) || 0);
+                var payload = new FormData();
+                payload.append('action', 'quick_stock');
+                payload.append('id', pid);
+                payload.append('stock', newVal);
+                payload.append('csrf_token', csrfToken);
+                payload.append('ajax', '1');
+
+                var saveBtn = editor.querySelector('.prod-inline-save');
+                if (saveBtn) saveBtn.disabled = true;
+
+                fetch('products.php', {
+                    method: 'POST',
+                    body: payload,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                    .then(function (res) { return res.json(); })
+                    .then(function (data) {
+                        if (data.ok) {
+                            if (productsMap[pid]) productsMap[pid].stock = newVal;
+                            updateStockBadges(pid, newVal);
+                            showToast('موجودی کالا به‌روز شد.', 'success');
+                            closeInline();
+                        } else {
+                            showToast(data.error || 'خطا در ذخیره موجودی.', 'error');
+                            if (saveBtn) saveBtn.disabled = false;
+                        }
+                    })
+                    .catch(function () {
+                        showToast('خطای ارتباط با سرور.', 'error');
+                        if (saveBtn) saveBtn.disabled = false;
+                    });
+            }
+
+            editor.addEventListener('click', function (ev) {
+                if (ev.target.closest('.prod-inline-minus')) {
+                    inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) - 1);
+                } else if (ev.target.closest('.prod-inline-plus')) {
+                    inp.value = (parseInt(inp.value, 10) || 0) + 1;
+                } else if (ev.target.closest('.prod-inline-save')) {
+                    commitInline();
+                } else if (ev.target.closest('.prod-inline-cancel')) {
+                    closeInline();
+                }
+            });
+
+            inp.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Enter') { ev.preventDefault(); commitInline(); }
+                else if (ev.key === 'Escape') { ev.preventDefault(); closeInline(); }
+            });
+        });
     }
 
     if (document.readyState === 'loading') {

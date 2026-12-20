@@ -1338,6 +1338,121 @@ if (!empty($clientRegErrors)) {
     pass("Client-Kit Registers and Skills verified: client-front.json, client-back.json, and all referenced files valid.");
 }
 
+// === 10. AB-Admin-Kit & Register Guard ===
+section("10. AB-Admin-Kit Architecture & Register Guard");
+
+$adminRegErrors = [];
+$adminFrontRegPath = $root . '/docs/registers/admin-front.json';
+$adminBackRegPath = $root . '/docs/registers/admin-back.json';
+
+// 10.1 Check admin-front.json
+if (!file_exists($adminFrontRegPath)) {
+    $adminRegErrors[] = "Missing docs/registers/admin-front.json registry file.";
+} else {
+    $adminFrontData = json_decode(file_get_contents($adminFrontRegPath), true);
+    if (!is_array($adminFrontData)) {
+        $adminRegErrors[] = "Invalid JSON in docs/registers/admin-front.json.";
+    } else {
+        $registeredAdminPages = [];
+        foreach ($adminFrontData['pages'] ?? [] as $page) {
+            $relPage = ltrim($page['path'] ?? '', '/');
+            $registeredAdminPages[$relPage] = true;
+            if (!file_exists($root . '/' . $relPage)) {
+                $adminRegErrors[] = "admin-front.json references missing page file: " . ($page['path'] ?? 'unknown');
+            }
+            if (!empty($page['controller']) && !file_exists($root . '/' . ltrim($page['controller'], '/'))) {
+                $adminRegErrors[] = "admin-front.json references missing controller: " . $page['controller'];
+            }
+            if (!empty($page['partials_dir']) && !is_dir($root . '/' . ltrim($page['partials_dir'], '/'))) {
+                $adminRegErrors[] = "admin-front.json references missing partials_dir: " . $page['partials_dir'];
+            }
+        }
+        foreach (glob($root . '/views/admin/*.php') ?: [] as $adminPageFile) {
+            $relAdminPage = normalizeRelPath($adminPageFile, $root);
+            if (!isset($registeredAdminPages[$relAdminPage])) {
+                $adminRegErrors[] = "Admin page missing from docs/registers/admin-front.json: {$relAdminPage}";
+            }
+        }
+
+        $registeredAdminComponents = [];
+        foreach ($adminFrontData['components'] ?? [] as $comp) {
+            $relComp = ltrim($comp['path'] ?? '', '/');
+            $registeredAdminComponents[$relComp] = true;
+            if (!file_exists($root . '/' . $relComp)) {
+                $adminRegErrors[] = "admin-front.json references missing component file: " . ($comp['path'] ?? 'unknown');
+            }
+        }
+        foreach (glob($root . '/views/admin/components/*.php') ?: [] as $adminCompFile) {
+            $relAdminComp = normalizeRelPath($adminCompFile, $root);
+            if (!isset($registeredAdminComponents[$relAdminComp])) {
+                $adminRegErrors[] = "Admin component missing from docs/registers/admin-front.json: {$relAdminComp}";
+            }
+        }
+
+        foreach ($adminFrontData['primitives'] ?? [] as $prim) {
+            $pPath = $root . '/' . ltrim($prim['path'] ?? '', '/');
+            if (!file_exists($pPath)) {
+                $adminRegErrors[] = "admin-front.json references missing primitive file: " . ($prim['path'] ?? 'unknown');
+            }
+        }
+
+        foreach ($adminFrontData['page_assets'] ?? [] as $asset) {
+            $aPath = $root . '/' . ltrim($asset['path'] ?? '', '/');
+            if (!file_exists($aPath)) {
+                $adminRegErrors[] = "admin-front.json references missing page_asset file: " . ($asset['path'] ?? 'unknown');
+            }
+        }
+    }
+}
+
+// 10.2 Check admin-back.json
+if (!file_exists($adminBackRegPath)) {
+    $adminRegErrors[] = "Missing docs/registers/admin-back.json registry file.";
+} else {
+    $adminBackData = json_decode(file_get_contents($adminBackRegPath), true);
+    if (!is_array($adminBackData)) {
+        $adminRegErrors[] = "Invalid JSON in docs/registers/admin-back.json.";
+    } else {
+        foreach ($adminBackData['services'] ?? [] as $svc) {
+            $relSvc = ltrim($svc['path'] ?? '', '/');
+            $sPath = $root . '/' . $relSvc;
+            if (!file_exists($sPath)) {
+                $adminRegErrors[] = "admin-back.json references missing service file: " . ($svc['path'] ?? 'unknown');
+                continue;
+            }
+            $svcContent = file_get_contents($sPath);
+            foreach ($svc['functions'] ?? [] as $fn) {
+                $fnName = $fn['name'] ?? '';
+                if ($fnName === '' || !preg_match('/\bfunction\s+' . preg_quote($fnName, '/') . '\s*\(/i', $svcContent)) {
+                    $adminRegErrors[] = "admin-back.json function '{$fnName}' not found in {$relSvc}";
+                }
+            }
+        }
+        foreach ($adminBackData['ajax'] ?? [] as $ajaxEp) {
+            $aPath = $root . '/' . ltrim($ajaxEp['path'] ?? '', '/');
+            if (!file_exists($aPath)) {
+                $adminRegErrors[] = "admin-back.json references missing AJAX endpoint file: " . ($ajaxEp['path'] ?? 'unknown');
+            }
+        }
+    }
+}
+
+// 10.3 Check Admin Skills
+foreach (['.agents/skills/ab-socks-ui-kit/SKILL.md', '.agents/skills/ab-socks-admin-page/SKILL.md'] as $adminSkillRel) {
+    if (!file_exists($root . '/' . $adminSkillRel)) {
+        $adminRegErrors[] = "Missing admin skill: {$adminSkillRel}";
+    }
+}
+
+if (!empty($adminRegErrors)) {
+    foreach ($adminRegErrors as $err) {
+        fail($err);
+        $errors++;
+    }
+} else {
+    pass("Admin-Kit Registers and Skills verified: admin-front.json, admin-back.json, all admin pages/components/services valid.");
+}
+
 
 section("Verification Summary");
 echo "Errors:   " . ($errors > 0 ? color((string)$errors, 'red') : color("0", 'green')) . PHP_EOL;

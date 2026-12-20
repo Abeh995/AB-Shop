@@ -92,6 +92,7 @@ $minOrderRemaining = max(0, $minOrderAmount - $subtotal);
                         ? trim((string) ($item['variant']['size'] ?? '') . ' ' . (string) ($item['variant']['color'] ?? ''))
                         : '';
                     $imgLoading = $idx < 2 ? 'eager' : 'lazy';
+                    $cartBg = resolveProductBackgroundStyle($p);
                 ?>
                 <li class="c-cart-card">
                     <div class="c-cart-card__top">
@@ -103,7 +104,7 @@ $minOrderRemaining = max(0, $minOrderAmount - $subtotal);
                                  height="<?= (int) ($cartImgMedia['height'] ?: 84) ?>"
                                  loading="<?= $imgLoading ?>"
                                  decoding="async"
-                                 class="c-cart-card__img">
+                                 class="c-cart-card__img <?= e($cartBg['class']) ?>">
                             <div class="c-cart-card__info">
                                 <span class="c-cart-card__name"><?= e($p['name']) ?></span>
                                 <div class="c-cart-card__badges">

@@ -643,7 +643,25 @@
       "name": "pdp-mobile-bar",
       "selector": "[data-ab-pdp-mobile-bar]",
       "path": "assets/js/client/product.js",
-      "description": "نوار خرید چسبان موبایل هماهنگ با دکمه اصلی و رویداد variant:changed"
+      "description": "نوار خرید چسبان موبایل هماهنگ با دکمه اصلی و رویداد variant:changed (نمایش فقط پس از عبور اسکرول از دکمه اصلی)"
+    },
+    {
+      "name": "product-zoom",
+      "selector": "[data-ab-zoom-stage]",
+      "path": "assets/js/client/product.js",
+      "description": "ذره‌بین تعاملی گالری دسکتاپ با کلیک و حرکت موس روی بافت محصول"
+    },
+    {
+      "name": "product-share",
+      "selector": "[data-ab-share]",
+      "path": "assets/js/client/product.js",
+      "description": "اشتراک‌گذاری بومی لینک محصول یا کپی در کلیپ‌بورد با توست"
+    },
+    {
+      "name": "pdp-tabs",
+      "selector": "[data-ab-pdp-tabs]",
+      "path": "assets/js/client/product.js",
+      "description": "تب‌های تعاملی دسکتاپ (معرفی، راهنمای سایز، پرسش‌ها) و آکاردئون‌های موبایل"
     },
     {
       "name": "shipping-estimate",

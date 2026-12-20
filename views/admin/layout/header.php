@@ -52,6 +52,7 @@ $pageCssMap = [
     'inventory_valuation.php'   => '/assets/css/admin-finance.css',
     'settings.php'              => '/assets/css/admin-settings.css',
     'appearance.php'            => '/assets/css/admin-appearance.css',
+    'product_backgrounds.php'   => '/assets/css/admin-product-backgrounds.css',
     'shipping_methods.php'      => '/assets/css/admin-shipping.css',
     'shipping_method_edit.php'  => '/assets/css/admin-shipping.css',
     'sms_patterns.php'          => '/assets/css/admin-sms.css',

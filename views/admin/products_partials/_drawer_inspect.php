@@ -25,7 +25,7 @@
     <div class="ab-modal__body">
         <div class="ab-stack ab-stack--md">
             <!-- Financial Snapshot -->
-            <div class="ab-grid ab-grid--sm prod-drawer-metrics">
+            <div class="prod-drawer-metrics">
                 <div class="ab-metric-box">
                     <span class="ab-metric-box__title">قیمت فروش</span>
                     <span class="ab-metric-box__value ab-num" id="drawerPrice">—</span>

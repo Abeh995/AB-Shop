@@ -60,6 +60,7 @@ if (!$actionForm) {
 
 $slug = (string) ($product['slug'] ?? '');
 $catSlug = (string) ($product['category_slug'] ?? '');
+$bgResolved = resolveProductBackgroundStyle($product);
 ?>
 <?php if (!$actionForm && $slug !== ''): ?>
 <a href="/product/<?= e($slug) ?>" class="<?= e($cardClasses) ?>" data-cat-slug="<?= e($catSlug) ?>">
@@ -70,7 +71,7 @@ $catSlug = (string) ($product['category_slug'] ?? '');
         <span class="c-badge c-product-card__badge <?= e($badgeClass) ?>"><?= e($badgeLabel) ?></span>
     <?php endif; ?>
 
-    <div class="c-product-card__thumb thumb">
+    <div class="c-product-card__thumb thumb <?= e($bgResolved['class']) ?>">
         <img src="<?= e($imgMedia['src']) ?>"
              <?= $imgMedia['srcset'] !== '' ? 'srcset="' . e($imgMedia['srcset']) . '" sizes="' . e($imgMedia['sizes']) . '"' : '' ?>
              alt="<?= e($product['name'] ?? '') ?>"

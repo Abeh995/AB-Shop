@@ -8,13 +8,14 @@ $tabParams = $_GET;
 unset($tabParams['status'], $tabParams['page']);
 $qStr = !empty($tabParams) ? '&' . http_build_query($tabParams) : '';
 $isFiltered = $search !== '' || $categoryId > 0 || $tagId > 0 || $sort !== 'newest' || $status !== 'all' || $perPage !== 20;
+$activeFilterCount = ($categoryId > 0 ? 1 : 0) + ($tagId > 0 ? 1 : 0) + ($sort !== 'newest' ? 1 : 0) + ($perPage !== 20 ? 1 : 0);
 ?>
-<div class="ab-stack ab-stack--sm">
+<div class="ab-stack ab-stack--sm prod-toolbar-wrap">
 
-    <!-- 1. Status Filter Chips Row -->
-    <div class="ab-toolbar">
-        <div class="ab-toolbar__lead">
-            <div class="ab-cluster ab-cluster--xs">
+    <!-- 1. Status Filter Chips Row + View Switcher -->
+    <div class="ab-toolbar prod-chips-toolbar">
+        <div class="ab-toolbar__lead prod-chips-scroll">
+            <div class="ab-cluster ab-cluster--xs ab-cluster--nowrap prod-chips-list">
                 <a href="products.php?status=all<?= e($qStr) ?>" 
                    class="ab-chip <?= $status === 'all' ? 'is-active' : '' ?>"
                    aria-pressed="<?= $status === 'all' ? 'true' : 'false' ?>">
@@ -55,35 +56,53 @@ $isFiltered = $search !== '' || $categoryId > 0 || $tagId > 0 || $sort !== 'newe
                    aria-pressed="<?= $status === 'discounted' ? 'true' : 'false' ?>"
                    data-tone="purple">
                     <span>دارای تخفیف</span>
+                    <span class="ab-badge ab-badge--sm ab-num"><?= toPersianDigits((string)($stats['discounted_products'] ?? 0)) ?></span>
                 </a>
             </div>
         </div>
 
-        <div class="ab-toolbar__actions">
-            <a href="product_edit.php" class="ab-btn ab-btn--sm ab-btn--primary">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                <span>محصول جدید</span>
-            </a>
+        <div class="ab-toolbar__actions prod-view-switcher-wrap">
+            <div class="prod-view-toggle" id="prodViewToggle" role="group" aria-label="نحوه نمایش کاتالوگ">
+                <button type="button" class="prod-view-btn is-active" data-view-mode="table" aria-pressed="true" title="نمای جدولی">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                    <span>جدول</span>
+                </button>
+                <button type="button" class="prod-view-btn" data-view-mode="grid" aria-pressed="false" title="نمای گرید بصری">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                    <span>گرید</span>
+                </button>
+            </div>
         </div>
     </div>
 
     <!-- 2. Form Filters Row -->
-    <form method="get" action="products.php" class="ab-toolbar">
+    <form method="get" action="products.php" id="prodFilterForm" class="ab-toolbar prod-filter-form">
         <input type="hidden" name="status" value="<?= e($status) ?>">
 
-        <div class="ab-toolbar__lead">
-            <!-- Search Input -->
-            <div class="ab-toolbar__search">
-                <input class="ab-input" type="search" name="q" 
-                       placeholder="جستجوی عنوان محصول، مشخصات یا کد SKU..." 
-                       value="<?= e($search) ?>" autocomplete="off"
-                       data-ab-filter-target="#productsTable">
+        <div class="ab-toolbar__lead prod-filter-lead">
+            <div class="prod-search-row">
+                <!-- Search Input -->
+                <div class="ab-toolbar__search prod-search-box">
+                    <input class="ab-input" type="search" name="q"
+                           placeholder="جستجوی نام محصول، SKU یا دسته‌بندی..."
+                           value="<?= e($search) ?>" autocomplete="off"
+                           data-ab-filter-target="#productsTable">
+                </div>
+
+                <!-- Mobile Filter Drawer Toggle -->
+                <button type="button" class="ab-btn ab-btn--secondary prod-mobile-filters-trigger" id="prodFilterToggle" aria-expanded="false" aria-controls="prodFiltersPanel">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                    <span>فیلترها</span>
+                    <?php if ($activeFilterCount > 0): ?>
+                        <span class="ab-badge ab-badge--sm ab-num" data-tone="purple"><?= toPersianDigits((string)$activeFilterCount) ?></span>
+                    <?php endif; ?>
+                </button>
             </div>
 
-            <!-- Filters Group -->
-            <div class="ab-toolbar__filters">
+            <!-- Filters Group (Always visible on desktop, collapsible on mobile) -->
+            <div class="ab-toolbar__filters prod-filters-panel" id="prodFiltersPanel">
                 <!-- Category Select -->
-                <select class="ab-select ab-select--sm" name="category_id" aria-label="فیلتر دسته‌بندی">
+                <select class="ab-select ab-select--sm" name="category_id" aria-label="فیلتر دسته‌بندی" data-auto-submit="true">
                     <option value="">همه دسته‌بندی‌ها</option>
                     <?php foreach ($categories as $c): ?>
                         <option value="<?= (int)$c['id'] ?>" <?= ($categoryId === (int)$c['id']) ? 'selected' : '' ?>>
@@ -93,7 +112,7 @@ $isFiltered = $search !== '' || $categoryId > 0 || $tagId > 0 || $sort !== 'newe
                 </select>
 
                 <!-- Tag Select -->
-                <select class="ab-select ab-select--sm" name="tag_id" aria-label="فیلتر برچسب">
+                <select class="ab-select ab-select--sm" name="tag_id" aria-label="فیلتر برچسب" data-auto-submit="true">
                     <option value="">همه برچسب‌ها</option>
                     <?php foreach ($allTags as $t): ?>
                         <option value="<?= (int)$t['id'] ?>" <?= ($tagId === (int)$t['id']) ? 'selected' : '' ?>>
@@ -103,7 +122,7 @@ $isFiltered = $search !== '' || $categoryId > 0 || $tagId > 0 || $sort !== 'newe
                 </select>
 
                 <!-- Sort Select -->
-                <select class="ab-select ab-select--sm" name="sort" aria-label="ترتیب نمایش">
+                <select class="ab-select ab-select--sm" name="sort" aria-label="ترتیب نمایش" data-auto-submit="true">
                     <option value="newest" <?= ($sort === 'newest') ? 'selected' : '' ?>>جدیدترین</option>
                     <option value="oldest" <?= ($sort === 'oldest') ? 'selected' : '' ?>>قدیمی‌ترین</option>
                     <option value="price_asc" <?= ($sort === 'price_asc') ? 'selected' : '' ?>>ارزان‌ترین</option>
@@ -114,20 +133,23 @@ $isFiltered = $search !== '' || $categoryId > 0 || $tagId > 0 || $sort !== 'newe
                 </select>
 
                 <!-- Per Page Select -->
-                <select class="ab-select ab-select--sm" name="per_page" aria-label="تعداد در هر صفحه">
+                <select class="ab-select ab-select--sm" name="per_page" aria-label="تعداد در هر صفحه" data-auto-submit="true">
                     <option value="20" <?= ($perPage === 20) ? 'selected' : '' ?>>۲۰ در صفحه</option>
                     <option value="50" <?= ($perPage === 50) ? 'selected' : '' ?>>۵۰ در صفحه</option>
                     <option value="100" <?= ($perPage === 100) ? 'selected' : '' ?>>۱۰۰ در صفحه</option>
                 </select>
+
+                <?php if ($isFiltered): ?>
+                    <a href="products.php" class="ab-btn ab-btn--sm ab-btn--ghost prod-clear-filters" title="حذف تمام فیلترها">✕ پاک‌سازی فیلترها</a>
+                <?php endif; ?>
             </div>
         </div>
 
-        <div class="ab-toolbar__actions">
-            <button class="ab-btn ab-btn--sm ab-btn--secondary" type="submit">اعمال فیلتر</button>
-            <?php if ($isFiltered): ?>
-                <a href="products.php" class="ab-btn ab-btn--sm ab-btn--ghost" title="حذف تمام فیلترها">✕ پاک‌سازی</a>
-            <?php endif; ?>
-        </div>
+        <noscript>
+            <div class="ab-toolbar__actions">
+                <button class="ab-btn ab-btn--sm ab-btn--secondary" type="submit">اعمال فیلتر</button>
+            </div>
+        </noscript>
     </form>
 
     <!-- 3. Active Tag Filter Banner -->
