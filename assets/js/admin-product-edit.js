@@ -832,10 +832,34 @@
         });
     }
 
+    var initBrandPicker = function () {
+        var input = document.getElementById('brandNameInput');
+        var chips = document.querySelectorAll('[data-ab-brand-chip]');
+        if (!input || !chips.length) return;
+
+        var syncActive = function () {
+            var val = (input.value || '').trim();
+            chips.forEach(function (chip) {
+                chip.classList.toggle('is-active', chip.getAttribute('data-ab-brand-chip') === val);
+            });
+        };
+
+        chips.forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                input.value = chip.getAttribute('data-ab-brand-chip') || '';
+                syncActive();
+                input.focus();
+            });
+        });
+
+        input.addEventListener('input', syncActive);
+    };
+
     var bootProductEdit = function () {
         initVariantManagement();
         initProfitMarginCalculator();
         initTagTokenizer();
+        initBrandPicker();
         initGeminiProductAssistant(function () {
             return tagTokenizerInstance;
         });

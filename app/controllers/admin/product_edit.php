@@ -50,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = $product && !empty($product['id']) ? 'ویرایش محصول: ' . $product['name'] : 'محصول جدید';
 $categories = getCategoriesForDropdown();
 $allTags = getAllTags();
+$existingBrands = getDistinctProductBrands(false);
 $specPresets = getProductSpecPresets();
 $geminiStatus = getGeminiConfigurationStatus();
 $geminiConfigured = $geminiStatus['configured'];
@@ -64,6 +65,7 @@ renderView('admin/product_edit', compact(
     'galleryImages',
     'categories',
     'allTags',
+    'existingBrands',
     'productTagIds',
     'priceHistory',
     'hasVariantsInitial',

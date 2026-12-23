@@ -110,6 +110,7 @@
       "functions": [
         { "name": "getProductCatalogStats", "params": [], "returns": "array" },
         { "name": "getProductsCatalog", "params": ["array $filters = []", "int $page = 1", "int $perPage = 20"], "returns": "array" },
+        { "name": "getDistinctProductBrands", "params": ["bool $onlyActive = false"], "returns": "array" },
         { "name": "getProductForEdit", "params": ["int $id"], "returns": "?array" },
         { "name": "saveProduct", "params": ["array $data", "array $files", "int $adminId"], "returns": "array" },
         { "name": "deleteProduct", "params": ["int $id"], "returns": "array" },

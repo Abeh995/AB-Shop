@@ -7,6 +7,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.53.0 — 2026-12-24
+
+### Brand System Enhancement & Admin Nav/Pricing Polish
+
+- **Brand Helpers & Filters (`app/services/ProductService.php`, `app/services/PricingService.php`, `app/services/StorefrontService.php`)**:
+  - Added `getDistinctProductBrands()` and `brand` query filtering across admin product catalog, bulk pricing candidates, and storefront search catalog.
+- **Admin Product Edit, Bulk Pricing & Catalog (`views/admin/product_edit.php`, `assets/js/admin-product-edit.js`, `views/admin/pricing.php`, `views/admin/products_partials/_toolbar.php`)**:
+  - Upgraded `brand_name` input with `<datalist>` and clickable quick-select brand chips (`initBrandPicker`).
+  - Added brand filter dropdowns to Bulk Pricing (`pricing.php`) and Admin Products toolbar (`products.php`).
+- **Storefront Brand Discovery (`views/site/product.php`, `assets/css/client-product.css`, `views/site/search.php`, `views/site/components/search_workspace.php`, `views/site/category.php`)**:
+  - Displayed clickable brand badge on Product Detail Pages linking to `/search?brand=...`, and added brand filtering to Search and Category pages.
+- **Admin Navigation & Pricing CSS (`views/admin/layout/nav_config.php`, `assets/css/admin-pricing.css`)**:
+  - Included admin navigation config cleanup and pricing workstation CSS refinements.
+
+---
+
 ## 1.52.0 — 2026-12-24
 
 ### Back-in-Stock Notification System (Waitlist & SMS/Email Events)

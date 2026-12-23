@@ -466,6 +466,8 @@ function searchStorefrontCatalog(array $rawParams, int $perPage = 12): array
         $selectedTag = $tagStmt->fetch() ?: null;
     }
 
+    $selectedBrand = mb_substr(strip_tags(trim((string) ($rawParams['brand'] ?? ''))), 0, 120);
+
     $onlyAvailable = !empty($rawParams['available']);
     $onlyDiscount = !empty($rawParams['discount']);
     $minPrice = parseSearchPriceInput($rawParams['min_price'] ?? null);
@@ -483,6 +485,7 @@ function searchStorefrontCatalog(array $rawParams, int $perPage = 12): array
     $hasSearchCriteria = ($normalizedQuery !== '')
         || ($selectedCategory !== null)
         || ($selectedTag !== null)
+        || ($selectedBrand !== '')
         || $onlyAvailable
         || $onlyDiscount
         || ($minPrice !== null)
@@ -498,6 +501,9 @@ function searchStorefrontCatalog(array $rawParams, int $perPage = 12): array
     }
     if ($selectedTag) {
         $filterParams['tag'] = $selectedTag['slug'];
+    }
+    if ($selectedBrand !== '') {
+        $filterParams['brand'] = $selectedBrand;
     }
     if ($onlyAvailable) {
         $filterParams['available'] = '1';
@@ -544,6 +550,10 @@ function searchStorefrontCatalog(array $rawParams, int $perPage = 12): array
         if ($selectedTag) {
             $whereParts[] = 'EXISTS (SELECT 1 FROM product_tags pt_f WHERE pt_f.product_id = p.id AND pt_f.tag_id = ?)';
             $params[] = (int) $selectedTag['id'];
+        }
+        if ($selectedBrand !== '') {
+            $whereParts[] = 'TRIM(p.brand_name) = ?';
+            $params[] = $selectedBrand;
         }
         if ($onlyAvailable) {
             $whereParts[] = "$stockSql > 0";
@@ -613,6 +623,7 @@ function searchStorefrontCatalog(array $rawParams, int $perPage = 12): array
         'normalizedQuery' => $normalizedQuery,
         'selectedCategory' => $selectedCategory,
         'selectedTag' => $selectedTag,
+        'selectedBrand' => $selectedBrand,
         'onlyAvailable' => $onlyAvailable,
         'onlyDiscount' => $onlyDiscount,
         'minPrice' => $minPrice,

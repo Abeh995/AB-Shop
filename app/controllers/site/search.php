@@ -9,9 +9,13 @@ $discovery = getSearchHubDiscoveryData();
 $query = $searchData['query'];
 $selectedCategory = $searchData['selectedCategory'];
 $selectedTag = $searchData['selectedTag'];
+$selectedBrand = $searchData['selectedBrand'] ?? '';
+$brandsList = getDistinctProductBrands(true);
 
 if ($query !== '') {
     $pageTitle = 'نتایج جستجو برای «' . $query . '»';
+} elseif ($selectedBrand !== '') {
+    $pageTitle = 'محصولات برند «' . $selectedBrand . '»';
 } elseif ($selectedCategory) {
     $pageTitle = 'جستجو در ' . $selectedCategory['name'];
 } elseif ($selectedTag) {
@@ -41,6 +45,7 @@ renderView('site/search', array_merge($searchData, [
     'breadcrumbs'     => $breadcrumbs,
     'jsonLd'          => $jsonLd,
     'discovery'       => $discovery,
+    'brandsList'      => $brandsList,
     'pageStylesheets' => $pageStylesheets,
     'pageScripts'     => $pageScripts,
 ]));

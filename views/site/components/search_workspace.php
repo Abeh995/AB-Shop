@@ -8,6 +8,8 @@
 $query = (string) ($query ?? '');
 $selectedCategory = is_array($selectedCategory ?? null) ? $selectedCategory : null;
 $selectedTag = is_array($selectedTag ?? null) ? $selectedTag : null;
+$selectedBrand = trim((string) ($selectedBrand ?? ''));
+$brandsList = is_array($brandsList ?? null) ? $brandsList : [];
 $onlyAvailable = !empty($onlyAvailable);
 $onlyDiscount = !empty($onlyDiscount);
 $minPrice = isset($minPrice) && $minPrice !== null ? (int) $minPrice : null;
@@ -31,6 +33,7 @@ $priceBounds = is_array($discovery['priceBounds'] ?? null) ? $discovery['priceBo
 $activeFilterCount = 0;
 if ($selectedCategory) $activeFilterCount++;
 if ($selectedTag) $activeFilterCount++;
+if ($selectedBrand !== '') $activeFilterCount++;
 if ($onlyAvailable) $activeFilterCount++;
 if ($onlyDiscount) $activeFilterCount++;
 if ($minPrice !== null || $maxPrice !== null) $activeFilterCount++;
@@ -56,6 +59,9 @@ if ($selectedCategory) {
 }
 if ($selectedTag) {
     $activeChips[] = ['key' => 'tag', 'label' => 'برچسب: ' . $selectedTag['name'], 'url' => $buildWithoutUrl(['tag'])];
+}
+if ($selectedBrand !== '') {
+    $activeChips[] = ['key' => 'brand', 'label' => 'برند: ' . $selectedBrand, 'url' => $buildWithoutUrl(['brand'])];
 }
 if ($onlyAvailable) {
     $activeChips[] = ['key' => 'available', 'label' => 'فقط کالاهای موجود', 'url' => $buildWithoutUrl(['available'])];
@@ -195,6 +201,26 @@ $pricePresets = [
                             <?php endif; ?>
                         </select>
                     </div>
+
+                    <?php if (!empty($brandsList) || $selectedBrand !== ''): ?>
+                    <div class="search-filter-field">
+                        <label for="searchFilterBrand">برند</label>
+                        <select id="searchFilterBrand" name="brand" form="searchHubForm" class="c-form-control" data-ab-filter-control>
+                            <option value="">همه برندها</option>
+                            <?php
+                            $brandInList = false;
+                            foreach ($brandsList as $bName):
+                                $isBSel = ($selectedBrand !== '' && $selectedBrand === $bName);
+                                if ($isBSel) $brandInList = true;
+                            ?>
+                                <option value="<?= e($bName) ?>" <?= $isBSel ? 'selected' : '' ?>><?= e($bName) ?></option>
+                            <?php endforeach; ?>
+                            <?php if ($selectedBrand !== '' && !$brandInList): ?>
+                                <option value="<?= e($selectedBrand) ?>" selected><?= e($selectedBrand) ?></option>
+                            <?php endif; ?>
+                        </select>
+                    </div>
+                    <?php endif; ?>
 
                     <div class="search-filter-field">
                         <label for="searchFilterSort">مرتب‌سازی</label>

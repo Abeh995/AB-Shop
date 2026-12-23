@@ -47,8 +47,17 @@ $offset = ($page - 1) * $perPage;
 $where = "category_id IN ($placeholders) AND is_active = 1";
 $params = $categoryIds;
 $stockSql = effectiveStockSqlFragment('products');
+$selectedBrand = mb_substr(strip_tags(trim((string) ($_GET['brand'] ?? ''))), 0, 120);
+$brandStmt = db()->prepare("SELECT DISTINCT TRIM(brand_name) AS brand FROM products WHERE category_id IN ($placeholders) AND is_active = 1 AND brand_name IS NOT NULL AND TRIM(brand_name) != '' ORDER BY brand ASC");
+$brandStmt->execute($categoryIds);
+$categoryBrands = $brandStmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
 if ($onlyAvailable) {
     $where .= " AND $stockSql > 0";
+}
+if ($selectedBrand !== '') {
+    $where .= " AND TRIM(brand_name) = ?";
+    $params[] = $selectedBrand;
 }
 
 $countStmt = db()->prepare("SELECT COUNT(*) FROM products WHERE $where");
@@ -76,7 +85,7 @@ $jsonLd = array_filter([
 $pageStylesheets = ['/assets/css/client-category.css'];
 
 renderView('site/category', compact(
-    'pageTitle', 'metaDescription', 'canonicalUrl', 'category', 'slug', 'sort', 'onlyAvailable',
+    'pageTitle', 'metaDescription', 'canonicalUrl', 'category', 'slug', 'sort', 'onlyAvailable', 'selectedBrand', 'categoryBrands',
     'products', 'total', 'totalPages', 'page', 'subCategories', 'breadcrumbs', 'faqItems', 'jsonLd',
     'pageStylesheets'
 ));

@@ -42,6 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $search = trim($_GET['q'] ?? '');
 $categoryId = (int) ($_GET['category_id'] ?? 0);
 $tagId = (int) ($_GET['tag_id'] ?? 0);
+$brand = trim($_GET['brand'] ?? '');
 $status = trim($_GET['status'] ?? '');
 if ($status === '' && isset($_GET['featured'])) $status = 'featured';
 $status = $status === '' ? 'all' : $status;
@@ -50,16 +51,17 @@ $pagination = getPaginationParams([20, 50, 100], 20);
 $page = $pagination['page'];
 $perPage = $pagination['per_page'];
 
-$filters = ['q' => $search, 'category_id' => $categoryId, 'tag_id' => $tagId, 'status' => $status, 'sort' => $sort];
+$filters = ['q' => $search, 'category_id' => $categoryId, 'tag_id' => $tagId, 'brand' => $brand, 'status' => $status, 'sort' => $sort];
 
 // Delegate to service
 $catalog = getProductsCatalog($filters, $page, $perPage);
 $stats = getProductCatalogStats();
 $categories = getCategoriesForDropdown();
 $allTags = getAllTags();
+$brands = getDistinctProductBrands(false);
 $activeTag = $tagId > 0 ? TagService::getById($tagId) : null;
 
 renderView('admin/products', compact(
-    'pageTitle', 'search', 'categoryId', 'tagId', 'activeTag', 'allTags',
+    'pageTitle', 'search', 'categoryId', 'tagId', 'brand', 'brands', 'activeTag', 'allTags',
     'status', 'sort', 'catalog', 'stats', 'categories', 'perPage'
 ));

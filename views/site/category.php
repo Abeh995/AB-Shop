@@ -56,7 +56,7 @@
         </nav>
         <?php endif; ?>
 
-        <?php if (($total ?? count($products)) > 0 || $onlyAvailable): ?>
+        <?php if (($total ?? count($products)) > 0 || $onlyAvailable || !empty($selectedBrand)): ?>
         <form class="category-toolbar" method="get" action="/category/<?= e($slug) ?>">
             <div class="category-toolbar-start">
                 <label class="category-toggle-pill">
@@ -64,6 +64,14 @@
                     <span class="category-toggle-track" aria-hidden="true"></span>
                     <span>فقط کالاهای موجود</span>
                 </label>
+                <?php if (!empty($categoryBrands)): ?>
+                <select name="brand" class="category-sort-select" data-ab-auto-submit aria-label="فیلتر برند">
+                    <option value="">همه برندها</option>
+                    <?php foreach ($categoryBrands as $cb): ?>
+                        <option value="<?= e($cb) ?>" <?= (($selectedBrand ?? '') === $cb) ? 'selected' : '' ?>>برند: <?= e($cb) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <?php endif; ?>
             </div>
             <div class="category-toolbar-end">
                 <span class="category-result-count c-num">نمایش <?= toPersianDigits((string) count($products)) ?> از <?= toPersianDigits((string) ($total ?? count($products))) ?> کالا</span>
@@ -87,6 +95,7 @@
             <?php
             $paginationParams = ['sort' => $sort];
             if ($onlyAvailable) $paginationParams['available'] = '1';
+            if (!empty($selectedBrand)) $paginationParams['brand'] = $selectedBrand;
             site_component('pagination', [
                 'page' => $page,
                 'totalPages' => $totalPages,

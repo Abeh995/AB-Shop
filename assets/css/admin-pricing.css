@@ -6,16 +6,18 @@
 /* ---------- 1. Top KPI Metrics Deck ---------- */
 .pricing-kpi-deck {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 16px;
-    margin-bottom: 24px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: clamp(10px, 1.5vw, 16px);
+    margin-bottom: clamp(16px, 2vw, 24px);
 }
 
 .pricing-kpi-card {
     background: var(--color-surface, #ffffff);
     border: 1px solid var(--color-border, #e5e7eb);
     border-radius: var(--radius-lg, 14px);
-    padding: 18px 20px;
+    padding: clamp(10px, 1.8vw, 18px) clamp(12px, 2vw, 20px);
+    min-width: 0;
+    gap: 8px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -42,7 +44,7 @@
 }
 
 .pricing-kpi-val {
-    font-size: 1.45rem;
+    font-size: clamp(1.05rem, 1rem + 0.6vw, 1.45rem);
     font-weight: 800;
     color: var(--color-text, #111827);
     line-height: 1.2;
@@ -82,17 +84,19 @@
 
 /* ---------- 2. Dual-Pane Workbench Grid ---------- */
 .pricing-workstation {
-    display: grid;
-    grid-template-columns: 1fr 380px;
-    gap: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(16px, 2vw, 24px);
     align-items: start;
     margin-bottom: 32px;
 }
 
 /* ---------- 3. Right Sticky Formula & Control Rail ---------- */
 .pricing-sidebar-card {
+    flex: 1 1 340px;
+    min-width: 0;
     position: sticky;
-    top: 20px;
+    top: 72px;
     background: var(--color-surface, #ffffff);
     border: 1px solid var(--color-border, #e5e7eb);
     border-radius: var(--radius-lg, 16px);
@@ -390,6 +394,8 @@
 
 /* ---------- 4. Main Left Products Table & Matrix ---------- */
 .pricing-matrix-card {
+    flex: 999 1 520px;
+    min-width: 0;
     background: var(--color-surface, #ffffff);
     border: 1px solid var(--color-border, #e5e7eb);
     border-radius: var(--radius-lg, 16px);
@@ -485,6 +491,8 @@
 .pricing-table-container {
     max-height: 640px;
     overflow-y: auto;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     position: relative;
 }
 
@@ -709,7 +717,7 @@
 
 .pricing-modal-stat-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
     gap: 12px;
 }
 

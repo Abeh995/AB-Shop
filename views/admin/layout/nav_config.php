@@ -218,7 +218,6 @@ if (!function_exists('shouldShowAdminBottomNav')) {
             'order_detail.php',
             'card_to_card_payments.php',
             'email_compose.php',
-            'pricing.php',
         ];
 
         return !in_array($currentPage, $stickyActionPages, true);

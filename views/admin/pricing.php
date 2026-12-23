@@ -77,6 +77,15 @@ require APP_ROOT . '/views/admin/layout/header.php';
                         <?php endforeach; ?>
                     </select>
 
+                    <select name="brand" id="pricingBrandFilter" class="pricing-filter-select" onchange="this.form.submit()">
+                        <option value="">همه برندها</option>
+                        <?php foreach ($brands as $b): ?>
+                            <option value="<?= e($b) ?>" <?= (($filters['brand'] ?? '') === $b) ? 'selected' : '' ?>>
+                                <?= e($b) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+
                     <select name="cost_status" class="pricing-filter-select" onchange="this.form.submit()">
                         <option value="">همه وضعیت‌های بهای خرید</option>
                         <option value="has_cost" <?= ($filters['cost_status'] === 'has_cost') ? 'selected' : '' ?>>دارای بهای تمام‌شده</option>
@@ -85,7 +94,7 @@ require APP_ROOT . '/views/admin/layout/header.php';
 
                     <input type="text" name="q" value="<?= e($filters['search']) ?>" class="pricing-search-input" placeholder="جستجوی نام یا SKU کالا...">
                     <button type="submit" class="btn btn-outline" style="padding: 7px 14px;">فیلتر</button>
-                    <?php if ($filters['search'] !== '' || !empty($filters['category_id']) || $filters['cost_status'] !== ''): ?>
+                    <?php if ($filters['search'] !== '' || !empty($filters['category_id']) || ($filters['brand'] ?? '') !== '' || $filters['cost_status'] !== ''): ?>
                         <a href="pricing.php" class="btn btn-sm btn-outline" style="padding: 6px 10px; display: inline-flex; align-items: center;">حذف فیلترها</a>
                     <?php endif; ?>
                 </div>

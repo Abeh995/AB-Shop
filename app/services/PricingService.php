@@ -301,6 +301,7 @@ function getBulkPricingCandidates(array|string $filters = []): array
 
     $search = trim($filters['search'] ?? '');
     $categoryId = !empty($filters['category_id']) ? (int) $filters['category_id'] : null;
+    $brand = trim((string) ($filters['brand'] ?? ''));
     $costStatus = trim($filters['cost_status'] ?? '');
 
     $where = 'p.is_active = 1';
@@ -323,6 +324,11 @@ function getBulkPricingCandidates(array|string $filters = []): array
         }
     }
 
+    if ($brand !== '') {
+        $where .= ' AND TRIM(p.brand_name) = ?';
+        $params[] = $brand;
+    }
+
     if ($costStatus === 'missing') {
         $where .= ' AND (p.cost_price IS NULL OR p.cost_price = 0)';
     } elseif ($costStatus === 'has_cost') {
@@ -330,7 +336,7 @@ function getBulkPricingCandidates(array|string $filters = []): array
     }
 
     $stmt = db()->prepare("
-        SELECT p.id, p.name, p.sku, p.price, p.cost_price, p.image, c.name AS category_name, c.id AS category_id
+        SELECT p.id, p.name, p.sku, p.brand_name, p.price, p.cost_price, p.image, c.name AS category_name, c.id AS category_id
         FROM products p 
         LEFT JOIN categories c ON c.id = p.category_id
         WHERE $where 

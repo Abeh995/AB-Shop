@@ -166,9 +166,16 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
 
         <!-- Elevated Buy Box -->
         <div class="pdp-buybox">
-            <a href="/category/<?= e($product['category_slug']) ?>" class="pdp-cat-link">
-                <?= e($product['category_name']) ?>
-            </a>
+            <div class="pdp-meta-links">
+                <a href="/category/<?= e($product['category_slug']) ?>" class="pdp-cat-link">
+                    <?= e($product['category_name']) ?>
+                </a>
+                <?php if (!empty($product['brand_name'])): ?>
+                    <a href="/search?brand=<?= urlencode((string) $product['brand_name']) ?>" class="pdp-brand-link">
+                        برند: <?= e($product['brand_name']) ?>
+                    </a>
+                <?php endif; ?>
+            </div>
 
             <h1 class="pdp-title"><?= e($product['name']) ?></h1>
 

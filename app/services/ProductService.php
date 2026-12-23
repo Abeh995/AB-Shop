@@ -73,6 +73,21 @@ function getProductCatalogStats(): array
 }
 
 /**
+ * Return distinct non-empty product brand names sorted alphabetically.
+ *
+ * @return string[]
+ */
+function getDistinctProductBrands(bool $onlyActive = false): array
+{
+    $where = "brand_name IS NOT NULL AND TRIM(brand_name) != ''";
+    if ($onlyActive) {
+        $where .= " AND is_active = 1";
+    }
+    return db()->query("SELECT DISTINCT TRIM(brand_name) AS brand FROM products WHERE {$where} ORDER BY brand ASC")
+        ->fetchAll(PDO::FETCH_COLUMN) ?: [];
+}
+
+/**
  * Fetch paginated and filtered product catalog list for admin panel.
  *
  * @param array $filters ['q' => string, 'category_id' => int, 'status' => string, 'sort' => string]
@@ -118,6 +133,13 @@ function getProductsCatalog(array $filters = [], int $page = 1, int $perPage = 2
         $placeholders = implode(',', array_fill(0, count($childIds), '?'));
         $where[] = "p.category_id IN ($placeholders)";
         $params = array_merge($params, $childIds);
+    }
+
+    // Brand filter
+    $brand = trim((string) ($filters['brand'] ?? ''));
+    if ($brand !== '') {
+        $where[] = 'TRIM(p.brand_name) = ?';
+        $params[] = $brand;
     }
 
     // Status filter

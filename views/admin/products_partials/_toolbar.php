@@ -126,6 +126,18 @@ $activeFilterCount = ($categoryId > 0 ? 1 : 0) + ($tagId > 0 ? 1 : 0) + ($sort !
                     <?php endforeach; ?>
                 </select>
 
+                <?php if (!empty($brands)): ?>
+                <!-- Brand Select -->
+                <select class="ab-select ab-select--sm" name="brand" aria-label="فیلتر برند" data-auto-submit="true">
+                    <option value="">همه برندها</option>
+                    <?php foreach ($brands as $b): ?>
+                        <option value="<?= e($b) ?>" <?= (($brand ?? '') === $b) ? 'selected' : '' ?>>
+                            <?= e($b) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <?php endif; ?>
+
                 <!-- Sort Select -->
                 <select class="ab-select ab-select--sm" name="sort" aria-label="ترتیب نمایش" data-auto-submit="true">
                     <option value="newest" <?= ($sort === 'newest') ? 'selected' : '' ?>>جدیدترین</option>

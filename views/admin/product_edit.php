@@ -81,9 +81,23 @@
                         <p class="form-hint">شناسه تولیدی کارگاه برای قطعه یا مدل جوراب.</p>
                     </div>
                     <div class="form-group">
-                        <label>برند یا کارگاه تولیدی</label>
-                        <input class="form-control" type="text" name="brand_name" value="<?= e($product['brand_name'] ?? '') ?>" placeholder="پیش‌فرض: <?= e(SITE_NAME) ?>">
-                        <p class="form-hint">در صورت خالی بودن، نام فروشگاه به عنوان برند ثبت می‌شود.</p>
+                        <label for="brandNameInput">برند یا کارگاه تولیدی</label>
+                        <input class="form-control" type="text" id="brandNameInput" name="brand_name" list="brandSuggestions" value="<?= e($product['brand_name'] ?? '') ?>" placeholder="پیش‌فرض: <?= e(SITE_NAME) ?>">
+                        <?php if (!empty($existingBrands)): ?>
+                            <datalist id="brandSuggestions">
+                                <?php foreach ($existingBrands as $eb): ?>
+                                    <option value="<?= e($eb) ?>">
+                                <?php endforeach; ?>
+                            </datalist>
+                            <div class="tag-suggestions-row" id="brandChipsRow">
+                                <?php foreach ($existingBrands as $eb):
+                                    $isCurBrand = trim((string) ($product['brand_name'] ?? '')) === $eb;
+                                ?>
+                                    <button type="button" class="tag-suggestion-chip <?= $isCurBrand ? 'is-active' : '' ?>" data-ab-brand-chip="<?= e($eb) ?>"><?= e($eb) ?></button>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                        <p class="form-hint">برند قبلی را انتخاب کنید یا برند جدید بنویسید. در صورت خالی بودن، نام فروشگاه ثبت می‌شود.</p>
                     </div>
                 </div>
 

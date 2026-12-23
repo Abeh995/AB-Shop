@@ -49,11 +49,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $filters = [
     'search' => trim($_GET['q'] ?? ''),
     'category_id' => !empty($_GET['category_id']) ? (int) $_GET['category_id'] : null,
+    'brand' => trim($_GET['brand'] ?? ''),
     'cost_status' => trim($_GET['cost_status'] ?? ''),
 ];
 
 $products = getBulkPricingCandidates($filters);
 $categories = getAllCategoriesWithHierarchy();
+$brands = getDistinctProductBrands(true);
 $metrics = getCatalogPricingMetrics();
 $recentOps = getRecentBulkPriceOperations(10);
 
@@ -62,6 +64,7 @@ renderView('admin/pricing', compact(
     'filters',
     'products',
     'categories',
+    'brands',
     'metrics',
     'recentOps'
 ));
