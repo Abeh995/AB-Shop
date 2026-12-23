@@ -7,6 +7,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.51.2 — 2026-12-24
+
+### Admin All Products Page Dual-Viewport UI/UX Redesign
+
+- **Desktop View Enhancements (`views/admin/products_partials/*`, `assets/css/admin-products.css`, `assets/js/admin-products.js`)**:
+  - Added active KPI card highlight (`is-active-kpi`) matching the active status filter, `/` keyboard shortcut hint on catalog search (`Esc` to close drawer/filters or clear selection), non-button `<progress>` profit margin meter (`prod-margin-meter`), and temporary `is-copied` visual feedback on SKU chips.
+  - Redesigned Visual Grid cards (`_grid.php`) with hover quick-actions overlay, margin percentage, `<progress>` stock level bar, and labeled publish switch.
+  - Enhanced Quick Inspect Drawer (`_drawer_inspect.php`, `products.php`) with category badge, synced `is_active` / `is_featured` toggles, and direct storefront product link.
+- **Mobile View Fixes & Ergonomics (`assets/css/admin-products.css`, `views/admin/products_partials/_table.php`, `_toolbar.php`)**:
+  - Fixed mobile stacked card CSS selectors from `td[data-col=...]` to `td[data-label=...]` to match `data_table.php` output, added explicit `ویژه` and `انتشار` switch labels, prevented price wrapping, and enforced `44px+` touch targets on card actions and checkboxes.
+  - Enabled mobile 2-column Grid View toggle, added scroll-fade mask to status chips, structured `#prodFiltersPanel` with a close header, and adjusted `.prod-bulk-bar` bottom offset (`5.75rem`) above the mobile dock.
+
+---
+
 ## 1.51.1 — 2026-12-24
 
 ### Admin Image Optimizer UI/UX Redesign & 99% WebP Default Quality

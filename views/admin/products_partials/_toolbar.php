@@ -83,10 +83,11 @@ $activeFilterCount = ($categoryId > 0 ? 1 : 0) + ($tagId > 0 ? 1 : 0) + ($sort !
             <div class="prod-search-row">
                 <!-- Search Input -->
                 <div class="ab-toolbar__search prod-search-box">
-                    <input class="ab-input" type="search" name="q"
-                           placeholder="جستجوی نام محصول، SKU یا دسته‌بندی..."
+                    <input class="ab-input" type="search" name="q" id="prodSearchInput"
+                           placeholder="جستجوی نام، SKU یا دسته..."
                            value="<?= e($search) ?>" autocomplete="off"
                            data-ab-filter-target="#productsTable">
+                    <kbd class="prod-kbd-hint" aria-hidden="true" title="کلید میانبر جستجو">/</kbd>
                 </div>
 
                 <!-- Mobile Filter Drawer Toggle -->
@@ -99,8 +100,12 @@ $activeFilterCount = ($categoryId > 0 ? 1 : 0) + ($tagId > 0 ? 1 : 0) + ($sort !
                 </button>
             </div>
 
-            <!-- Filters Group (Always visible on desktop, collapsible on mobile) -->
+            <!-- Filters Group (Always visible on desktop, collapsible panel on mobile) -->
             <div class="ab-toolbar__filters prod-filters-panel" id="prodFiltersPanel">
+                <div class="prod-filters-panel__head">
+                    <span class="ab-text-xs ab-font-bold">فیلترها و مرتب‌سازی</span>
+                    <button type="button" class="ab-btn ab-btn--xs ab-btn--ghost" id="prodFilterClose">بستن ✕</button>
+                </div>
                 <!-- Category Select -->
                 <select class="ab-select ab-select--sm" name="category_id" aria-label="فیلتر دسته‌بندی" data-auto-submit="true">
                     <option value="">همه دسته‌بندی‌ها</option>

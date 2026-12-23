@@ -95,11 +95,17 @@ component('data_table', [
             $marginPct = ($actualSalePrice > 0 && $costVal > 0) ? (int)round((($actualSalePrice - $costVal) / $actualSalePrice) * 100) : null;
 
             if ($costVal > 0) {
-                $costHtml = '<span class="ab-text-sm ab-num">' . formatPrice($costVal) . '</span>';
+                $costHtml = '<span class="ab-text-sm ab-num prod-cost-val"><span class="prod-mobile-only-label">خرید: </span>' . formatPrice($costVal) . '</span>';
                 $marginHtml = '';
                 if ($marginPct !== null) {
-                    $tone = $marginPct > 0 ? 'emerald' : 'slate';
-                    $marginHtml = '<span class="ab-badge ab-badge--sm" data-tone="' . $tone . '">' . toPersianDigits((string)$marginPct) . '٪ سود</span>';
+                    $clampedPct = max(0, min(100, $marginPct));
+                    $tone = $marginPct >= 30 ? 'emerald' : ($marginPct > 0 ? 'amber' : 'rose');
+                    $marginHtml = '<div class="prod-margin-meter" data-tone="' . $tone . '">'
+                        . '<div class="prod-margin-meter__head">'
+                        . '<span class="prod-margin-meter__pct ab-num">' . toPersianDigits((string)$marginPct) . '٪ سود</span>'
+                        . '</div>'
+                        . '<progress class="prod-margin-meter__progress" max="100" value="' . $clampedPct . '" aria-hidden="true"></progress>'
+                        . '</div>';
                 }
                 return '<div class="ab-stack ab-stack--xs">' . $costHtml . $marginHtml . '</div>';
             }
@@ -134,7 +140,8 @@ component('data_table', [
 
         'is_featured' => function($p) {
             $pid = (int)$p['id'];
-            return '<label class="ab-switch" data-tone="amber" title="سوییچ پیشنهاد ویژه">'
+            return '<label class="ab-switch prod-switch-labeled" data-tone="amber" title="سوییچ پیشنهاد ویژه">'
+                . '<span class="prod-switch-label">ویژه</span>'
                 . '<input type="checkbox" data-id="' . $pid . '" data-field="is_featured" ' . (!empty($p['is_featured']) ? 'checked' : '') . ' aria-label="پیشنهاد ویژه">'
                 . '<span class="ab-switch__track"><span class="ab-switch__thumb"></span></span>'
                 . '</label>';
@@ -142,7 +149,8 @@ component('data_table', [
 
         'is_active' => function($p) {
             $pid = (int)$p['id'];
-            return '<label class="ab-switch" data-tone="emerald" title="سوییچ انتشار محصول">'
+            return '<label class="ab-switch prod-switch-labeled" data-tone="emerald" title="سوییچ انتشار محصول">'
+                . '<span class="prod-switch-label">انتشار</span>'
                 . '<input type="checkbox" data-id="' . $pid . '" data-field="is_active" ' . (!empty($p['is_active']) ? 'checked' : '') . ' aria-label="انتشار محصول">'
                 . '<span class="ab-switch__track"><span class="ab-switch__thumb"></span></span>'
                 . '</label>';

@@ -61,6 +61,38 @@
         var skuEl = document.getElementById('drawerSku');
         if (skuEl) skuEl.textContent = p.sku ? 'کد SKU: ' + p.sku : 'بدون SKU';
 
+        var catEl = document.getElementById('drawerCategory');
+        if (catEl) {
+            if (p.category_name) {
+                catEl.textContent = p.category_name;
+                catEl.removeAttribute('hidden');
+            } else {
+                catEl.setAttribute('hidden', '');
+            }
+        }
+
+        var activeSw = document.getElementById('drawerActiveSwitch');
+        if (activeSw) {
+            activeSw.setAttribute('data-id', id);
+            activeSw.checked = !!p.is_active;
+        }
+
+        var featuredSw = document.getElementById('drawerFeaturedSwitch');
+        if (featuredSw) {
+            featuredSw.setAttribute('data-id', id);
+            featuredSw.checked = !!p.is_featured;
+        }
+
+        var storeLink = document.getElementById('drawerStoreLink');
+        if (storeLink) {
+            if (p.slug) {
+                storeLink.href = '/product/' + encodeURIComponent(p.slug);
+                storeLink.removeAttribute('hidden');
+            } else {
+                storeLink.setAttribute('hidden', '');
+            }
+        }
+
         var fullEditBtn = document.getElementById('drawerFullEdit');
         if (fullEditBtn) fullEditBtn.href = 'product_edit.php?id=' + id;
 
@@ -439,10 +471,16 @@
         // SKU Copy Click
         document.querySelectorAll('.prod-sku-chip, [data-sku]').forEach(function (chip) {
             chip.addEventListener('click', function () {
-                var sku = this.getAttribute('data-sku') || this.textContent.trim();
+                var el = this;
+                var sku = el.getAttribute('data-sku') || el.textContent.trim();
                 if (!sku) return;
+                var markCopied = function () {
+                    el.classList.add('is-copied');
+                    setTimeout(function () { el.classList.remove('is-copied'); }, 1400);
+                };
                 if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
                     navigator.clipboard.writeText(sku).then(function () {
+                        markCopied();
                         showToast('کد SKU کپی شد: ' + sku, 'info');
                     }).catch(function () {
                         showToast('کد SKU: ' + sku, 'info');
@@ -558,7 +596,7 @@
 
         function setCatalogView(mode) {
             if (!tableWrap || !gridView || !catalogView) return;
-            var isGrid = mode === 'grid' && window.innerWidth >= 768;
+            var isGrid = mode === 'grid';
             catalogView.setAttribute('data-view', isGrid ? 'grid' : 'table');
             if (isGrid) {
                 tableWrap.setAttribute('hidden', '');
@@ -622,15 +660,53 @@
             });
         }
 
-        // Mobile Filter Panel Toggle
+        // Mobile Filter Panel Toggle & Close
         var filterToggle = document.getElementById('prodFilterToggle');
         var filtersPanel = document.getElementById('prodFiltersPanel');
+        var filterClose = document.getElementById('prodFilterClose');
         if (filterToggle && filtersPanel) {
             filterToggle.addEventListener('click', function () {
                 var isOpen = filtersPanel.classList.toggle('is-open');
                 filterToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             });
+            if (filterClose) {
+                filterClose.addEventListener('click', function () {
+                    filtersPanel.classList.remove('is-open');
+                    filterToggle.setAttribute('aria-expanded', 'false');
+                });
+            }
         }
+
+        // Desktop Keyboard Shortcuts (/ to focus search, Esc to close/clear)
+        document.addEventListener('keydown', function (e) {
+            var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+            var isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+
+            if (e.key === '/' && !isTyping && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                var sInput = document.getElementById('prodSearchInput');
+                if (sInput) {
+                    e.preventDefault();
+                    sInput.focus();
+                    sInput.select();
+                }
+            } else if (e.key === 'Escape') {
+                var drawerEl = document.getElementById('prodDrawer');
+                if (drawerEl && drawerEl.hasAttribute('open')) {
+                    closeDrawer();
+                    return;
+                }
+                if (filtersPanel && filtersPanel.classList.contains('is-open')) {
+                    filtersPanel.classList.remove('is-open');
+                    if (filterToggle) filterToggle.setAttribute('aria-expanded', 'false');
+                    return;
+                }
+                if (getSelectedIds().length > 0) {
+                    getRowCheckboxes().forEach(function (cb) { cb.checked = false; });
+                    if (checkAll) checkAll.checked = false;
+                    updateBulkBar();
+                }
+            }
+        });
 
         // Inline Stock Quick-Edit (Simple Products)
         document.addEventListener('click', function (e) {

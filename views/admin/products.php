@@ -27,6 +27,7 @@ foreach ($catalog['items'] as $item) {
     $productsJsonMap[(int)$item['id']] = [
         'id'             => (int)$item['id'],
         'name'           => $item['name'],
+        'slug'           => $item['slug'] ?? '',
         'sku'            => $item['sku'] ?? '',
         'category_name'  => $item['category_name'] ?? '',
         'price'          => (int)$item['price'],
