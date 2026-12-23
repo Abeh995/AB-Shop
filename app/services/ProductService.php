@@ -1133,6 +1133,25 @@ function quickToggleCategoryActive(int $id): array
 }
 
 /**
+ * Fast inline update for category sort_order.
+ */
+function quickUpdateCategorySortOrder(int $id, int $sortOrder): array
+{
+    if ($id <= 0) {
+        return ['ok' => false, 'error' => 'شناسه دسته‌بندی نامعتبر است.'];
+    }
+    $pdo = db();
+    $stmt = $pdo->prepare("SELECT id FROM categories WHERE id = ?");
+    $stmt->execute([$id]);
+    if (!$stmt->fetchColumn()) {
+        return ['ok' => false, 'error' => 'دسته‌بندی یافت نشد.'];
+    }
+
+    $pdo->prepare("UPDATE categories SET sort_order = ? WHERE id = ?")->execute([$sortOrder, $id]);
+    return ['ok' => true, 'sort_order' => $sortOrder];
+}
+
+/**
  * Resolve the default product variant to display based on product and global store strategy.
  *
  * Invariants:

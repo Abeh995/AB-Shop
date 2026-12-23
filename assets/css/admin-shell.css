@@ -1486,6 +1486,18 @@
 
     .admin-subnav-container {
       padding: 0 var(--space-3);
+      position: relative;
+    }
+
+    /* Visual scroll-fade cue on the trailing (left in RTL) edge */
+    .admin-subnav-container::after {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: 0;
+      width: 28px;
+      pointer-events: none;
+      background: linear-gradient(to left, transparent, var(--surface) 88%);
     }
 
     .admin-subnav-strip {
@@ -1493,6 +1505,7 @@
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
       gap: var(--space-3);
+      padding-inline-end: var(--space-4);
     }
 
     .admin-subnav-strip::-webkit-scrollbar {

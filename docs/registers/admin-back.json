@@ -124,6 +124,7 @@
         { "name": "deleteCategory", "params": ["int $id"], "returns": "array" },
         { "name": "getCategoryCatalogStats", "params": [], "returns": "array" },
         { "name": "quickToggleCategoryActive", "params": ["int $id"], "returns": "array" },
+        { "name": "quickUpdateCategorySortOrder", "params": ["int $id", "int $sortOrder"], "returns": "array" },
         { "name": "getProductSpecPresets", "params": ["?string $specKey = null"], "returns": "array" }
       ]
     },

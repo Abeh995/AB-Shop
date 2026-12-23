@@ -84,10 +84,11 @@
       "slug": "categories",
       "path": "views/admin/categories.php",
       "controller": "app/controllers/admin/categories.php",
-      "status": "legacy",
+      "partials_dir": "views/admin/categories_partials",
+      "status": "v2",
       "css": ["assets/css/admin-categories.css"],
       "js": ["assets/js/admin-categories.js"],
-      "description": "مدیریت دسته‌بندی‌های درختی و تصویر/سئوی دسته‌ها"
+      "description": "مدیریت دسته‌بندی‌های درختی با کشوی ویرایشگر دو تب و پیش‌نمایش زنده"
     },
     {
       "slug": "tags",

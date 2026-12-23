@@ -17,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'create' => saveCategory($_POST, $_FILES['image'] ?? null),
         'update' => saveCategory($_POST, $_FILES['image'] ?? null),
         'toggle' => $id > 0 ? quickToggleCategoryActive($id) : ['ok' => false, 'error' => 'شناسه نامعتبر است.'],
+        'update_sort' => $id > 0 ? quickUpdateCategorySortOrder($id, (int) ($_POST['sort_order'] ?? 0)) : ['ok' => false, 'error' => 'شناسه نامعتبر است.'],
         'delete' => $id > 0 ? deleteCategory($id) : ['ok' => false, 'error' => 'شناسه نامعتبر است.'],
         default => ['ok' => false, 'error' => 'عملیات نامعتبر است.'],
     };
@@ -45,10 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $categories = getAllCategoriesWithHierarchy();
 $topLevelCategories = array_values(array_filter($categories, fn($c) => $c['parent_id'] === null));
 $stats = getCategoryCatalogStats();
+$siteHost = parse_url(SITE_URL, PHP_URL_HOST) ?: 'absocks.ir';
 
 renderView('admin/categories', compact(
     'pageTitle',
     'categories',
     'topLevelCategories',
-    'stats'
+    'stats',
+    'siteHost'
 ));

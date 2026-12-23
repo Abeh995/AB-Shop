@@ -7,6 +7,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.53.1 — 2026-12-24
+
+### Admin Categories ABKit v2 Dual-Viewport UI/UX Redesign
+
+- **ABKit v2 Migration & Partials (`views/admin/categories.php`, `views/admin/categories_partials/*`, `docs/registers/admin-front.json`)**:
+  - Migrated `categories` from `legacy` split-view monolith to `.ab-page` with `page_header`, `kpi_grid`, and decomposed partials (`_kpis.php`, `_tree_workspace.php`, `_editor_drawer.php`).
+  - Replaced the 1800px sticky form column with a 2-tab Slide-Over Drawer (`اطلاعات پایه و تصویر` / `سئو و راهنمای خرید`) featuring live Storefront Card and Google SERP previews, and fixed the double `+ +` submit icon and hardcoded `ab-socks.ir` slug preview domain.
+- **Desktop Tree & Mobile Touch Cards (`assets/css/admin-categories.css`, `assets/js/admin-categories.js`, `assets/css/admin-shell.css`)**:
+  - Added full-width desktop tree table with expand/collapse branches, quick `+ زیردسته` action, clickable KPI filters, and inline AJAX sort-order stepper.
+  - Added dedicated mobile touch cards (`<= 768px`) with `44px+` tap targets, non-clipping KPI subtitles, single-line mobile SEO counters, and a trailing scroll-fade cue on `.admin-subnav-container`.
+  - Removed custom `:root` block from `admin-categories.css` in favor of `admin-tokens.css` variables.
+- **Backend Inline Sort Endpoint (`app/services/ProductService.php`, `app/controllers/admin/categories.php`, `docs/registers/admin-back.json`)**:
+  - Added `quickUpdateCategorySortOrder()` and controller `update_sort` AJAX action.
+
+---
+
 ## 1.53.0 — 2026-12-24
 
 ### Brand System Enhancement & Admin Nav/Pricing Polish
