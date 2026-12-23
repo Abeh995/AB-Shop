@@ -319,14 +319,17 @@
             if (isMobileView()) {
                 document.documentElement.classList.remove('sidebar-collapsed');
                 document.body.classList.remove('sidebar-collapsed');
+                if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
                 return;
             }
             if (collapsed) {
                 document.documentElement.classList.add('sidebar-collapsed');
                 document.body.classList.add('sidebar-collapsed');
+                if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
             } else {
                 document.documentElement.classList.remove('sidebar-collapsed');
                 document.body.classList.remove('sidebar-collapsed');
+                if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
             }
         }
 
@@ -397,14 +400,15 @@
             var toggle = groupEl.querySelector('.nav-group-toggle');
             var isActiveGroup = groupEl.classList.contains('active-group');
 
-            // Contextual Rule: If group contains the active page, it must ALWAYS open initially
+            // Contextual Rule: If group contains the active page, it must ALWAYS open initially.
+            // Otherwise, respect explicit user preference; default to closed to keep sidebar scannable.
             if (isActiveGroup) {
                 groupEl.classList.add('open');
                 if (toggle) toggle.setAttribute('aria-expanded', 'true');
             } else if (groupKey && groupStates[groupKey] === true) {
                 groupEl.classList.add('open');
                 if (toggle) toggle.setAttribute('aria-expanded', 'true');
-            } else if (groupKey && groupStates[groupKey] === false) {
+            } else {
                 groupEl.classList.remove('open');
                 if (toggle) toggle.setAttribute('aria-expanded', 'false');
             }

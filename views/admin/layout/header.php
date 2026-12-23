@@ -110,7 +110,7 @@ $pageTone = $pageTone ?? 'brand';
 ?>
 
 <div class="admin-wrap">
-    <aside class="admin-sidebar" id="adminSidebar" aria-label="ناوبری اصلی پنل مدیریت">
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="ناوبری اصلی پنل مدیریت" data-tone="<?= e($pageTone) ?>">
         <div class="admin-sidebar-header">
             <a href="index.php" class="admin-logo" id="adminSidebarLogo" title="پیشخوان مدیریت <?= e(SITE_NAME) ?>" data-nav-tooltip="باز کردن منو ( [ )">
                 <span class="logo-mark">AB</span>
@@ -119,7 +119,7 @@ $pageTone = $pageTone ?? 'brand';
                     <span class="logo-subtitle">پنل مدیریت</span>
                 </div>
             </a>
-            <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" title="تغییر وضعیت سایدبار (کلید میانبر: [ )" aria-label="جمع کردن یا باز کردن سایدبار">
+            <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" title="تغییر وضعیت سایدبار (کلید میانبر: [ )" aria-label="جمع کردن یا باز کردن سایدبار" aria-expanded="true">
                 <svg class="toggle-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
             </button>
             <button type="button" class="admin-sidebar-close" id="adminSidebarCloseBtn" title="بستن منو" aria-label="بستن منوی ناوبری">
@@ -127,20 +127,38 @@ $pageTone = $pageTone ?? 'brand';
             </button>
         </div>
 
+        <div class="admin-sidebar-pulse" aria-label="وضعیت لحظه‌ای و میانبرهای سریع">
+            <a href="orders.php?status=pending" class="sidebar-pulse-chip <?= $pendingOrdersCount > 0 ? 'has-pending' : '' ?>" data-nav-tooltip="سفارش‌های در انتظار: <?= (int) $pendingOrdersCount ?>">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span class="pulse-label">سفارش باز</span>
+                <span class="pulse-count"><?= function_exists('toPersianDigits') ? toPersianDigits((string) $pendingOrdersCount) : (int) $pendingOrdersCount ?></span>
+            </a>
+            <a href="card_to_card_payments.php" class="sidebar-pulse-chip <?= $pendingC2CCount > 0 ? 'has-pending' : '' ?>" data-nav-tooltip="فیش‌های در انتظار: <?= (int) $pendingC2CCount ?>">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span class="pulse-label">فیش واریزی</span>
+                <span class="pulse-count"><?= function_exists('toPersianDigits') ? toPersianDigits((string) $pendingC2CCount) : (int) $pendingC2CCount ?></span>
+            </a>
+            <a href="product_edit.php" class="sidebar-pulse-action" data-nav-tooltip="افزودن محصول جدید">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                <span class="pulse-action-label">محصول جدید</span>
+            </a>
+        </div>
+
         <nav class="admin-sidebar-nav" id="adminSidebarNav">
             <?php foreach ($adminNav as $groupKey => $group): ?>
+                <?php $groupTone = $group['tone'] ?? 'brand'; ?>
                 <?php if (empty($group['sub_items'])): ?>
-                    <div class="nav-item-wrap">
+                    <div class="nav-item-wrap" data-tone="<?= e($groupTone) ?>">
                         <a href="<?= e($group['url']) ?>" class="nav-item-single <?= $group['active'] ? 'active' : '' ?>" data-nav-tooltip="<?= e($group['label']) ?>">
                             <span class="nav-icon-box"><?= $group['icon'] ?></span>
                             <span class="nav-item-label"><?= e($group['label']) ?></span>
                             <?php if (!empty($group['badge']) && $group['badge'] > 0): ?>
-                                <span class="admin-badge-count"><?= (int) $group['badge'] ?></span>
+                                <span class="admin-badge-count"><?= function_exists('toPersianDigits') ? toPersianDigits((string) $group['badge']) : (int) $group['badge'] ?></span>
                             <?php endif; ?>
                         </a>
                     </div>
                 <?php else: ?>
-                    <div class="nav-group <?= $group['active'] ? 'active-group open' : '' ?>" data-group="<?= e($groupKey) ?>">
+                    <div class="nav-group <?= $group['active'] ? 'active-group open' : '' ?>" data-group="<?= e($groupKey) ?>" data-tone="<?= e($groupTone) ?>">
                         <button type="button" class="nav-group-toggle <?= $group['active'] ? 'active' : '' ?>" aria-expanded="<?= $group['active'] ? 'true' : 'false' ?>" data-nav-tooltip="<?= e($group['label']) ?>">
                             <div class="nav-group-lead">
                                 <span class="nav-icon-box"><?= $group['icon'] ?></span>
@@ -148,7 +166,7 @@ $pageTone = $pageTone ?? 'brand';
                             </div>
                             <div class="nav-group-meta">
                                 <?php if (!empty($group['badge']) && $group['badge'] > 0): ?>
-                                    <span class="admin-badge-count"><?= (int) $group['badge'] ?></span>
+                                    <span class="admin-badge-count"><?= function_exists('toPersianDigits') ? toPersianDigits((string) $group['badge']) : (int) $group['badge'] ?></span>
                                 <?php endif; ?>
                                 <svg class="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                             </div>
@@ -159,6 +177,9 @@ $pageTone = $pageTone ?? 'brand';
                                 <a href="<?= e($sub['url']) ?>" class="nav-sub-item <?= $sub['active'] ? 'active' : '' ?>">
                                     <span class="sub-indicator"></span>
                                     <span class="sub-label"><?= e($sub['label']) ?></span>
+                                    <?php if (!empty($sub['badge']) && $sub['badge'] > 0): ?>
+                                        <span class="admin-sub-badge"><?= function_exists('toPersianDigits') ? toPersianDigits((string) $sub['badge']) : (int) $sub['badge'] ?></span>
+                                    <?php endif; ?>
                                 </a>
                             <?php endforeach; ?>
                         </div>
@@ -167,19 +188,33 @@ $pageTone = $pageTone ?? 'brand';
             <?php endforeach; ?>
         </nav>
 
+        <?php
+        $adminUser = (string) ($_SESSION['admin_username'] ?? 'مدیر');
+        $adminRoleLabel = (function_exists('isSuperAdmin') && isSuperAdmin()) ? 'مدیر کل' : 'ادمین';
+        $adminInitial = mb_strtoupper(mb_substr($adminUser, 0, 1, 'UTF-8'), 'UTF-8') ?: 'م';
+        ?>
         <div class="admin-sidebar-footer">
-            <a href="/" target="_blank" class="sidebar-footer-link" data-nav-tooltip="مشاهده فروشگاه ↗">
-                <span class="nav-icon-box">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                </span>
-                <span class="footer-link-text">مشاهده فروشگاه</span>
-            </a>
-            <a href="logout.php" class="sidebar-footer-link logout-link" data-nav-tooltip="خروج از حساب">
-                <span class="nav-icon-box">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                </span>
-                <span class="footer-link-text">خروج</span>
-            </a>
+            <div class="sidebar-admin-card" data-nav-tooltip="<?= e($adminUser) ?> (<?= e($adminRoleLabel) ?>)">
+                <span class="sidebar-admin-avatar" aria-hidden="true"><?= e($adminInitial) ?></span>
+                <div class="sidebar-admin-meta">
+                    <span class="sidebar-admin-name"><?= e($adminUser) ?></span>
+                    <span class="sidebar-admin-role"><?= e($adminRoleLabel) ?></span>
+                </div>
+            </div>
+            <div class="sidebar-footer-actions">
+                <a href="/" target="_blank" class="sidebar-footer-link" data-nav-tooltip="مشاهده فروشگاه ↗">
+                    <span class="nav-icon-box">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    </span>
+                    <span class="footer-link-text">مشاهده فروشگاه</span>
+                </a>
+                <a href="logout.php" class="sidebar-footer-link logout-link" data-nav-tooltip="خروج از حساب">
+                    <span class="nav-icon-box">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    </span>
+                    <span class="footer-link-text">خروج</span>
+                </a>
+            </div>
         </div>
     </aside>
     <div class="admin-sidebar-backdrop" id="adminSidebarBackdrop" aria-hidden="true"></div>
@@ -188,7 +223,7 @@ $pageTone = $pageTone ?? 'brand';
         <!-- Unified Modern Admin Topbar (Global across all tabs) -->
         <header class="dash-topbar" id="adminGlobalTopbar">
             <div class="dash-topbar-right">
-                <button type="button" class="admin-mobile-menu-btn" id="adminMobileMenuBtn" aria-label="منوی ناوبری پنل مدیریت" aria-expanded="false" aria-controls="adminSidebar" data-ab-sidebar-toggle>
+                <button type="button" class="admin-mobile-menu-btn" id="adminMobileMenuBtn" aria-label="منوی ناوبری پنل مدیریت" aria-expanded="false" aria-controls="adminSidebar">
                     <svg class="admin-menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
                 </button>
 

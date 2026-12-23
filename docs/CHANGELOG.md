@@ -7,6 +7,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.50.1 — 2026-12-24
+
+### Admin Fixed Navbar UI/UX Redesign (Desktop Sidebar & Mobile Bottom Dock)
+
+- **Admin Shell & Rich Status (`views/admin/layout/header.php`, `views/admin/layout/footer.php`)**:
+  - Added the live operations strip (`.admin-sidebar-pulse`) with pending orders counter, pending card-to-card receipt counter, and `+ محصول جدید` quick shortcut without adding DB queries.
+  - Added the admin identity card (`.sidebar-admin-card`) in the sidebar footer, wired domain `data-tone` attributes across sidebar groups and bottom-nav items, and removed the duplicate `data-ab-sidebar-toggle` attribute on `#adminMobileMenuBtn` that caused a double-toggle bug.
+- **Desktop & Mobile Styles (`assets/css/admin-shell.css`)**:
+  - Fixed button reset specificity via `:where(.admin-sidebar button)` so group headers maintain `40px` height, added domain `--tone` active indicator bars, improved sub-item contrast, and kept `#sidebarToggleBtn` visible with a rotated icon in collapsed rail mode (`72px`).
+  - Converted the mobile floating bottom dock (`.admin-bottom-nav`) to a 5-column equal CSS Grid (`min-height: 48px` touch targets), added `env(safe-area-inset-bottom)` support, and added a contrasting badge border.
+- **Sidebar Behavior (`assets/js/admin.js`)**:
+  - Synced `aria-expanded` on `#sidebarToggleBtn` and defaulted non-active accordion groups to closed unless explicitly opened by the user.
+
+---
+
 ## 1.50.0 — 2026-12-20
 
 ### Admin Products Catalog UI/UX Redesign, Product Backgrounds & AB-Admin-Kit Registers
