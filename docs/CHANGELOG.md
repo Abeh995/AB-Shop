@@ -7,6 +7,19 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.51.1 — 2026-12-24
+
+### Admin Image Optimizer UI/UX Redesign & 99% WebP Default Quality
+
+- **Default 99% WebP Quality (`assets/js/admin-image-optimizer.js`, `views/admin/*`)**:
+  - Set `0.99` (99% max-quality WebP with EXIF stripping) as the default compression quality across `admin-image-optimizer.js` and all 9 `data-optimize-image` inputs (`product_edit.php`, `product_backgrounds.php`, `gift_item_edit.php`, `gift_items_partials/_studio.php`, `appearance_partials/_tab_hero.php`, `appearance_partials/_tab_branding.php`, `categories.php`).
+- **Card, Modal & Mobile Layout Redesign (`assets/js/admin-image-optimizer.js`, `assets/css/admin.css`, `assets/css/admin-patterns.css`)**:
+  - Replaced emoji glyphs with crisp SVG icons, separated `حجم` and `ابعاد` into a non-overlapping 2-row stats block on `.aio-card`, and rewrote `.aio-*` styles using `admin-tokens.css` variables (zero raw hex colors).
+  - Refactored `FullscreenInspector` into a Studio layout with a compact topbar and bottom-docked `.aio-inspector-controls` (`44px+` touch targets, high-contrast metadata, and visible touch-hold `نگه‌داشتن: عکس اصلی` compare button on mobile).
+  - Replaced the inline 2-column grid in `product_edit.php` with `.pe-edit-layout` in `admin-patterns.css` so mobile viewports collapse cleanly to 1 column without horizontal clipping.
+
+---
+
 ## 1.51.0 — 2026-12-24
 
 ### Unified Admin Price Input Formatting (`AB.priceInput`) & Card-to-Card Rial Default

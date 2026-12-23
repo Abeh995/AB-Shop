@@ -39,7 +39,7 @@ $faviconUrl = siteFaviconUrl();
                     </div>
 
                     <div>
-                        <input class="form-control" type="file" name="site_logo" accept="image/*,.heic,.heif,.svg" data-optimize-image="logo" data-layout="compact" data-allow-svg="true" data-max-dimension="1000" data-default-quality="0.82">
+                        <input class="form-control" type="file" name="site_logo" accept="image/*,.heic,.heif,.svg" data-optimize-image="logo" data-layout="compact" data-allow-svg="true" data-max-dimension="1000" data-default-quality="0.99">
                         <small style="display:block; color:var(--appr-text-muted); margin-top:6px; font-size:0.75rem;">
                             فرمت‌های مجاز: PNG شفاف، WEBP، JPG، HEIC یا SVG (حداکثر ۲ مگابایت).
                         </small>

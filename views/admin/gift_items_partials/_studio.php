@@ -40,7 +40,7 @@
             <?php else: ?>
                 <img src="/assets/img/placeholder-sock.svg" id="studioPreviewImg" style="display:none;" alt="">
             <?php endif; ?>
-            <input type="file" name="image" id="studioImageInput" accept="image/*,.heic,.heif" data-optimize-image="giftitem" data-layout="compact" data-max-dimension="1600" data-default-quality="0.85" onchange="handleStudioImagePreview(this)">
+            <input type="file" name="image" id="studioImageInput" accept="image/*,.heic,.heif" data-optimize-image="giftitem" data-layout="compact" data-max-dimension="1600" data-default-quality="0.99" onchange="handleStudioImagePreview(this)">
         </div>
 
         <!-- Name / Title Input -->

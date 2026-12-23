@@ -117,7 +117,7 @@ $studioSwatches = [
                     <div id="bgPanelImage" hidden>
                         <div class="bg-field">
                             <label for="bgImageInput">آپلود تصویر پس‌زمینه (تبدیل خودکار به WebP)</label>
-                            <input type="file" id="bgImageInput" name="bg_image" class="bg-input" accept="image/jpeg,image/png,image/webp" data-optimize-image="product" data-max-dimension="1280" data-default-quality="0.80">
+                            <input type="file" id="bgImageInput" name="bg_image" class="bg-input" accept="image/jpeg,image/png,image/webp" data-optimize-image="product" data-max-dimension="1280" data-default-quality="0.99">
                         </div>
                     </div>
 

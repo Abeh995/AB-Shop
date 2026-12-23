@@ -94,4 +94,18 @@
     min-height: calc(100dvh - 9rem);
   }
 
+  .pe-edit-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  @media (width < 64rem) {
+    .pe-edit-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+  }
+
 }

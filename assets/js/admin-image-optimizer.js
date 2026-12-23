@@ -20,6 +20,16 @@
         return (window.AB && window.AB.fmt) ? window.AB.fmt.bytes(bytes) : String(bytes ?? '');
     };
 
+    const ICONS = {
+        upload: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
+        zoom: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>',
+        eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+        check: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+        close: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+        minus: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+        plus: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>'
+    };
+
     // Dynamically load heic2any if a HEIC/HEIF file is encountered
     let heicPromise = null;
     function loadHeicLibrary() {
@@ -79,38 +89,12 @@
                     <div class="aio-inspector-topbar">
                         <div class="aio-inspector-meta">
                             <span class="aio-inspector-filename"></span>
+                            <span class="aio-inspector-mode-badge">نسخه بهینه‌شده WebP</span>
                             <span class="aio-badge aio-badge-primary aio-inspector-savings-badge"></span>
                             <span class="aio-inspector-dims"></span>
                             <span class="aio-inspector-sizes"></span>
-                            <span class="aio-inspector-mode-badge">نسخه بهینه‌شده WebP</span>
                         </div>
-                        
-                        <div class="aio-inspector-actions">
-                            <div class="aio-inspector-slider-wrap">
-                                <span>کیفیت: <strong class="aio-inspector-qval">۸۵٪</strong></span>
-                                <button type="button" class="aio-step-btn aio-inspector-step-minus" title="کاهش ۱٪ کیفیت">−</button>
-                                <input type="range" class="aio-inspector-slider" min="1" max="100" step="1" value="85">
-                                <button type="button" class="aio-step-btn aio-inspector-step-plus" title="افزایش ۱٪ کیفیت">+</button>
-                            </div>
-
-                            <button type="button" class="aio-inspector-btn aio-inspector-compare-btn" title="نگه دارید تا عکس خام نمایش یابد">
-                                👁️ <span class="aio-compare-label">نگه دارید برای عکس اصلی</span>
-                            </button>
-
-                            <div class="aio-inspector-zoom-group">
-                                <button type="button" class="aio-zoom-btn aio-zoom-out" title="کوچک‌نمایی (−)">−</button>
-                                <span class="aio-zoom-val">۱۰۰٪</span>
-                                <button type="button" class="aio-zoom-btn aio-zoom-in" title="بزرگ‌نمایی (+)">+</button>
-                                <button type="button" class="aio-zoom-btn aio-zoom-fit" title="انطباق با پنجره">Fit</button>
-                                <button type="button" class="aio-zoom-btn aio-zoom-100" title="اندازه واقعی">1:1</button>
-                            </div>
-
-                            <button type="button" class="aio-inspector-btn aio-inspector-confirm-btn" title="تایید یا لغو تصویر">
-                                <span class="aio-inspector-confirm-label">✓ تایید کیفیت تصویر</span>
-                            </button>
-
-                            <button type="button" class="aio-inspector-btn-close" title="بستن (Esc)">✕</button>
-                        </div>
+                        <button type="button" class="aio-inspector-btn-close" title="بستن (Esc)" aria-label="بستن">${ICONS.close}</button>
                     </div>
 
                     <div class="aio-inspector-stage">
@@ -118,7 +102,36 @@
                             <img class="aio-inspector-image" src="" alt="Full preview" draggable="false">
                         </div>
                         <div class="aio-inspector-hint-bar">
-                            💡 با غلتک ماوس یا دکمه‌های + و - زوم کنید • با کشیدن ماوس تصویر را جابجا کنید • دکمه «عکس اصلی» را نگه دارید تا مقایسه شود.
+                            با غلتک ماوس یا دکمه‌های + و − زوم کنید • با کشیدن تصویر را جابجا کنید • دکمه «عکس اصلی» را نگه دارید تا مقایسه شود
+                        </div>
+                    </div>
+
+                    <div class="aio-inspector-controls">
+                        <div class="aio-inspector-slider-wrap">
+                            <span class="aio-inspector-qlabel">کیفیت: <strong class="aio-inspector-qval">۹۹٪</strong></span>
+                            <button type="button" class="aio-step-btn aio-inspector-step-minus" title="کاهش ۱٪ کیفیت" aria-label="کاهش ۱٪ کیفیت">${ICONS.minus}</button>
+                            <input type="range" class="aio-inspector-slider" min="1" max="100" step="1" value="99" aria-label="درصد کیفیت تصویر">
+                            <button type="button" class="aio-step-btn aio-inspector-step-plus" title="افزایش ۱٪ کیفیت" aria-label="افزایش ۱٪ کیفیت">${ICONS.plus}</button>
+                        </div>
+
+                        <div class="aio-inspector-actions-row">
+                            <button type="button" class="aio-inspector-btn aio-inspector-compare-btn" title="نگه دارید تا عکس خام نمایش یابد">
+                                ${ICONS.eye}
+                                <span class="aio-compare-label">نگه‌داشتن: عکس اصلی</span>
+                            </button>
+
+                            <div class="aio-inspector-zoom-group">
+                                <button type="button" class="aio-zoom-btn aio-zoom-out" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">${ICONS.minus}</button>
+                                <span class="aio-zoom-val">۱۰۰٪</span>
+                                <button type="button" class="aio-zoom-btn aio-zoom-in" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">${ICONS.plus}</button>
+                                <button type="button" class="aio-zoom-btn aio-zoom-fit" title="انطباق با پنجره">Fit</button>
+                                <button type="button" class="aio-zoom-btn aio-zoom-100" title="اندازه واقعی">1:1</button>
+                            </div>
+
+                            <button type="button" class="aio-inspector-btn aio-inspector-confirm-btn" title="تایید یا لغو تصویر">
+                                ${ICONS.check}
+                                <span class="aio-inspector-confirm-label">تایید تصویر</span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -249,7 +262,7 @@
             // 1% Step Buttons in Inspector
             if (this.stepMinus) {
                 this.stepMinus.addEventListener('click', function () {
-                    const currentVal = parseInt(self.slider.value, 10) || 85;
+                    const currentVal = parseInt(self.slider.value, 10) || 99;
                     const newVal = Math.max(1, currentVal - 1);
                     self.slider.value = newVal;
                     self.slider.dispatchEvent(new Event('input'));
@@ -257,14 +270,14 @@
             }
             if (this.stepPlus) {
                 this.stepPlus.addEventListener('click', function () {
-                    const currentVal = parseInt(self.slider.value, 10) || 85;
+                    const currentVal = parseInt(self.slider.value, 10) || 99;
                     const newVal = Math.min(100, currentVal + 1);
                     self.slider.value = newVal;
                     self.slider.dispatchEvent(new Event('input'));
                 });
             }
 
-            // Compare with Original: Hold or Click
+            // Compare with Original: Hold (mouse & touch)
             const startCompare = function () {
                 if (!self.activeItem || self.activeItem.isSvg) return;
                 self.isComparingOriginal = true;
@@ -272,6 +285,7 @@
                     self.origObjectUrl = URL.createObjectURL(self.activeItem.originalFile);
                 }
                 self.img.src = self.origObjectUrl;
+                self.compareBtn.classList.add('is-comparing');
                 self.modeBadge.textContent = 'در حال نمایش: تصویر اصلی خام';
                 self.modeBadge.className = 'aio-inspector-mode-badge aio-mode-original';
             };
@@ -280,6 +294,7 @@
                 if (!self.activeItem || !self.isComparingOriginal) return;
                 self.isComparingOriginal = false;
                 self.img.src = self.activeItem.previewUrl;
+                self.compareBtn.classList.remove('is-comparing');
                 self.modeBadge.textContent = 'در حال نمایش: نسخه بهینه‌شده WebP';
                 self.modeBadge.className = 'aio-inspector-mode-badge';
             };
@@ -287,8 +302,9 @@
             this.compareBtn.addEventListener('mousedown', startCompare);
             this.compareBtn.addEventListener('mouseup', endCompare);
             this.compareBtn.addEventListener('mouseleave', endCompare);
-            this.compareBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startCompare(); });
+            this.compareBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startCompare(); }, { passive: false });
             this.compareBtn.addEventListener('touchend', endCompare);
+            this.compareBtn.addEventListener('touchcancel', endCompare);
 
             // Confirm toggle inside inspector
             if (this.confirmBtn) {
@@ -357,10 +373,10 @@
             if (this.confirmBtn && this.confirmLabel) {
                 if (item.confirmed) {
                     this.confirmBtn.className = 'aio-inspector-btn aio-inspector-cancel-btn';
-                    this.confirmLabel.textContent = 'لغو تایید ❌';
+                    this.confirmLabel.textContent = 'لغو تایید';
                 } else {
                     this.confirmBtn.className = 'aio-inspector-btn aio-inspector-confirm-btn';
-                    this.confirmLabel.textContent = '✓ تایید کیفیت تصویر';
+                    this.confirmLabel.textContent = 'تایید تصویر';
                 }
             }
         }
@@ -417,7 +433,7 @@
             this.form = inputEl.closest('form');
             this.isMultiple = inputEl.hasAttribute('multiple');
             this.maxDimension = parseInt(inputEl.dataset.maxDimension || '1600', 10);
-            this.defaultQuality = parseFloat(inputEl.dataset.defaultQuality || '0.85');
+            this.defaultQuality = parseFloat(inputEl.dataset.defaultQuality || '0.99');
             this.allowSvg = inputEl.dataset.allowSvg === 'true';
             this.role = inputEl.dataset.optimizeImage || 'image';
             this.isCompact = inputEl.dataset.layout === 'compact';
@@ -445,7 +461,7 @@
             this.dropzone = document.createElement('div');
             this.dropzone.className = this.isCompact ? 'aio-dropzone aio-dropzone-compact' : 'aio-dropzone';
             this.dropzone.innerHTML = `
-                <div class="aio-dropzone-icon">📷</div>
+                <div class="aio-dropzone-icon">${ICONS.upload}</div>
                 <div class="aio-dropzone-content">
                     <div class="aio-dropzone-text">
                         <strong>برای انتخاب ${this.isMultiple ? 'تصاویر' : 'تصویر'} کلیک کنید</strong> یا فایل را اینجا بکشید
@@ -777,7 +793,7 @@
                 if (statsRow) {
                     statsRow.innerHTML = `
                         <div class="aio-stat">
-                            <span class="aio-stat-label">حجم:</span>
+                            <span class="aio-stat-label">حجم</span>
                             <span class="aio-stat-values">
                                 ${item.isOriginal ? `<strong class="aio-stat-new">${formatBytes(item.origSize)}</strong>` : `
                                     <span class="aio-stat-old">${formatBytes(item.origSize)}</span>
@@ -787,7 +803,7 @@
                             </span>
                         </div>
                         <div class="aio-stat">
-                            <span class="aio-stat-label">ابعاد:</span>
+                            <span class="aio-stat-label">ابعاد</span>
                             <span class="aio-stat-values">
                                 ${item.isOriginal ? `<strong class="aio-stat-new aio-dims-new">${toPersianDigits(item.origW)}×${toPersianDigits(item.origH)}</strong>` : `
                                     <span class="aio-stat-old">${toPersianDigits(item.origW)}×${toPersianDigits(item.origH)}</span>
@@ -870,15 +886,15 @@
                         <div class="aio-batch-status-text">
                             <strong>تصاویر جدید گالری (${toPersianDigits(totalCount)} تصویر):</strong>
                             <span class="aio-badge ${allConfirmed ? 'aio-badge-success' : 'aio-badge-warning'}">
-                                ${allConfirmed ? '✓ همه تصاویر تایید شده‌اند' : (toPersianDigits(confirmedCount) + ' از ' + toPersianDigits(totalCount) + ' تصویر تایید شده')}
+                                ${allConfirmed ? 'همه تایید شده‌اند' : (toPersianDigits(confirmedCount) + ' از ' + toPersianDigits(totalCount) + ' تایید شده')}
                             </span>
                         </div>
                         <div class="aio-batch-actions">
                             <button type="button" class="btn btn-sm ${allConfirmed ? 'btn-outline' : 'btn-primary'} aio-btn-confirm-all">
-                                ${allConfirmed ? '✓ همه تایید شده‌اند' : '✓ تایید همه تصاویر'}
+                                ${ICONS.check} ${allConfirmed ? 'همه تایید شده‌اند' : 'تایید همه تصاویر'}
                             </button>
-                            <button type="button" class="btn btn-sm btn-outline aio-btn-remove-all" style="color: var(--color-danger); border-color: var(--color-danger);">
-                                ✕ حذف همه
+                            <button type="button" class="btn btn-sm btn-outline aio-btn-remove-all">
+                                ${ICONS.close} حذف همه
                             </button>
                         </div>
                     `;
@@ -912,22 +928,22 @@
                         <div class="aio-card-info">
                             <div class="aio-card-header">
                                 <span class="aio-card-filename" title="${item.originalFile.name}">${item.originalFile.name}</span>
-                                <button type="button" class="aio-btn-remove" title="حذف این فایل">✕</button>
+                                <button type="button" class="aio-btn-remove" title="حذف این فایل" aria-label="حذف این فایل">${ICONS.close}</button>
                             </div>
                             <div class="aio-card-badges">
-                                <span class="aio-badge aio-badge-success">فایل وکتور SVG • کیفیت بی‌نهایت • ${formatBytes(item.origSize)}</span>
+                                <span class="aio-badge aio-badge-success">SVG • ${formatBytes(item.origSize)}</span>
                                 <span class="aio-badge ${item.confirmed ? 'aio-badge-success' : 'aio-badge-warning'}">
-                                    ${item.confirmed ? '✓ تایید شد • آماده ارسال' : 'در انتظار تایید'}
+                                    ${item.confirmed ? 'تایید شد • آماده ارسال' : 'در انتظار تایید'}
                                 </span>
                             </div>
                             <div class="aio-card-actions">
                                 ${item.confirmed ? `
                                     <button type="button" class="aio-btn-cancel" title="لغو تایید این تصویر">
-                                        لغو تایید ❌
+                                        ${ICONS.close} لغو تایید
                                     </button>
                                 ` : `
                                     <button type="button" class="aio-btn-confirm" title="تایید و افزودن به لیست بارگذاری">
-                                        ✓ تایید این تصویر
+                                        ${ICONS.check} تایید این تصویر
                                     </button>
                                 `}
                             </div>
@@ -942,24 +958,24 @@
                         <div class="aio-card-thumb" title="برای مشاهده بزرگ‌نمایی و بررسی کیفیت کلیک کنید">
                             <img src="${item.previewUrl}" alt="Preview">
                             <span class="aio-thumb-badge">${isOrig ? 'Original' : 'WebP'}</span>
-                            <div class="aio-thumb-zoom-overlay">🔍 تمام‌صفحه</div>
+                            <div class="aio-thumb-zoom-overlay">${ICONS.zoom}<span>بزرگ‌نمایی</span></div>
                         </div>
                         <div class="aio-card-info">
                             <div class="aio-card-header">
                                 <span class="aio-card-filename" title="${item.compressedFile.name}">${item.compressedFile.name}</span>
-                                <button type="button" class="aio-btn-remove" title="حذف این تصویر">✕</button>
+                                <button type="button" class="aio-btn-remove" title="حذف این تصویر" aria-label="حذف این تصویر">${ICONS.close}</button>
                             </div>
                             <div class="aio-card-badges">
                                 <span class="aio-badge aio-badge-primary">
                                     ${isOrig ? 'فایل اصلی (۱۰۰٪)' : toPersianDigits(savingsPercent) + '٪ کاهش حجم'}
                                 </span>
                                 <span class="aio-badge ${item.confirmed ? 'aio-badge-success' : 'aio-badge-warning'}">
-                                    ${item.confirmed ? '✓ تایید شد • آماده ارسال' : 'در انتظار تایید'}
+                                    ${item.confirmed ? 'تایید شد • آماده ارسال' : 'در انتظار تایید'}
                                 </span>
                             </div>
                             <div class="aio-stats-row">
                                 <div class="aio-stat">
-                                    <span class="aio-stat-label">حجم:</span>
+                                    <span class="aio-stat-label">حجم</span>
                                     <span class="aio-stat-values">
                                         ${isOrig ? `<strong class="aio-stat-new">${formatBytes(item.origSize)}</strong>` : `
                                             <span class="aio-stat-old">${formatBytes(item.origSize)}</span>
@@ -969,7 +985,7 @@
                                     </span>
                                 </div>
                                 <div class="aio-stat">
-                                    <span class="aio-stat-label">ابعاد:</span>
+                                    <span class="aio-stat-label">ابعاد</span>
                                     <span class="aio-stat-values">
                                         ${isOrig ? `<strong class="aio-stat-new aio-dims-new">${toPersianDigits(item.origW)}×${toPersianDigits(item.origH)}</strong>` : `
                                             <span class="aio-stat-old">${toPersianDigits(item.origW)}×${toPersianDigits(item.origH)}</span>
@@ -982,22 +998,22 @@
                             <div class="aio-slider-wrap">
                                 <div class="aio-slider-header">
                                     <span>کیفیت تصویر: <strong class="aio-quality-val">${toPersianDigits(qualityPercent)}٪</strong></span>
-                                    <button type="button" class="aio-btn-link aio-open-inspector-btn">🔍 باز کردن در اندازه بزرگ</button>
+                                    <button type="button" class="aio-btn-link aio-open-inspector-btn">${ICONS.zoom}<span>بررسی و مقایسه</span></button>
                                 </div>
                                 <div class="aio-slider-control-row">
-                                    <button type="button" class="aio-step-btn aio-step-minus" title="کاهش ۱٪ کیفیت">−</button>
-                                    <input type="range" class="aio-quality-slider" min="1" max="100" step="1" value="${qualityPercent}">
-                                    <button type="button" class="aio-step-btn aio-step-plus" title="افزایش ۱٪ کیفیت">+</button>
+                                    <button type="button" class="aio-step-btn aio-step-minus" title="کاهش ۱٪ کیفیت" aria-label="کاهش ۱٪ کیفیت">${ICONS.minus}</button>
+                                    <input type="range" class="aio-quality-slider" min="1" max="100" step="1" value="${qualityPercent}" aria-label="تنظیم کیفیت">
+                                    <button type="button" class="aio-step-btn aio-step-plus" title="افزایش ۱٪ کیفیت" aria-label="افزایش ۱٪ کیفیت">${ICONS.plus}</button>
                                 </div>
                             </div>
                             <div class="aio-card-actions">
                                 ${item.confirmed ? `
                                     <button type="button" class="aio-btn-cancel" title="لغو تایید این تصویر">
-                                        لغو تایید ❌
+                                        ${ICONS.close} لغو تایید
                                     </button>
                                 ` : `
                                     <button type="button" class="aio-btn-confirm" title="تایید و افزودن به لیست بارگذاری">
-                                        ✓ تایید این تصویر
+                                        ${ICONS.check} تایید این تصویر
                                     </button>
                                 `}
                             </div>
@@ -1030,7 +1046,7 @@
 
                     if (stepMinus) {
                         stepMinus.addEventListener('click', function () {
-                            const currentVal = parseInt(slider.value, 10) || 85;
+                            const currentVal = parseInt(slider.value, 10) || 99;
                             const newVal = Math.max(1, currentVal - 1);
                             slider.value = newVal;
                             slider.dispatchEvent(new Event('input'));
@@ -1039,7 +1055,7 @@
 
                     if (stepPlus) {
                         stepPlus.addEventListener('click', function () {
-                            const currentVal = parseInt(slider.value, 10) || 85;
+                            const currentVal = parseInt(slider.value, 10) || 99;
                             const newVal = Math.min(100, currentVal + 1);
                             slider.value = newVal;
                             slider.dispatchEvent(new Event('input'));

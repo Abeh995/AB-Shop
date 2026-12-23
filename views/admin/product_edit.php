@@ -12,7 +12,7 @@
 <form method="post" enctype="multipart/form-data">
     <?= csrfField() ?>
 
-    <div style="display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start;">
+    <div class="pe-edit-layout">
         
         <!-- ============================================== -->
         <!-- RIGHT COLUMN: Core Content & Pricing (65%)      -->
@@ -352,7 +352,7 @@
                     <div class="ai-label-upload-row">
                         <label for="aiLabelImageInput" class="ai-label-upload-title">عکس لیبل / کاغذ برند (اختیاری — برای خواندن دقیق درصد نخ‌پنبه، شستشو و نام کارگاه):</label>
                         <div class="ai-label-upload-controls">
-                            <input type="file" id="aiLabelImageInput" accept="image/*,.heic,.heif" class="form-control form-control-sm" data-optimize-image="product" data-max-dimension="1600" data-default-quality="0.85">
+                            <input type="file" id="aiLabelImageInput" accept="image/*,.heic,.heif" class="form-control form-control-sm" data-optimize-image="product" data-max-dimension="1600" data-default-quality="0.99">
                             <button type="button" id="aiLabelImageClearBtn" class="ab-btn ab-btn--outline ab-btn--sm" hidden>حذف لیبل</button>
                         </div>
                     </div>
@@ -751,7 +751,7 @@
 
                 <div class="form-group" style="margin-bottom: 0;">
                     <label style="font-size: 0.85rem; font-weight: 600;">بارگذاری یا جایگزینی تصویر</label>
-                    <input class="form-control" type="file" name="image" accept="image/*,.heic,.heif" data-optimize-image="product" data-max-dimension="1600" data-default-quality="0.85">
+                    <input class="form-control" type="file" name="image" accept="image/*,.heic,.heif" data-optimize-image="product" data-max-dimension="1600" data-default-quality="0.99">
                 </div>
             </div>
 
@@ -774,7 +774,7 @@
 
                 <div class="form-group" style="margin-bottom: 0;">
                     <label style="font-size: 0.85rem; font-weight: 600;">افزودن عکس‌های جدید به گالری</label>
-                    <input class="form-control" type="file" name="gallery_images[]" accept="image/*,.heic,.heif" multiple data-optimize-image="gallery" data-max-dimension="1600" data-default-quality="0.85">
+                    <input class="form-control" type="file" name="gallery_images[]" accept="image/*,.heic,.heif" multiple data-optimize-image="gallery" data-max-dimension="1600" data-default-quality="0.99">
                     <p style="font-size: 0.75rem; color: var(--color-muted); margin-top: 4px;">می‌توانید چند عکس را هم‌زمان انتخاب کنید.</p>
                 </div>
             </div>
