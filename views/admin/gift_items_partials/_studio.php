@@ -103,14 +103,14 @@
                 <label class="gift-form-label" for="studioCostPrice">
                     <span>بهای تمام‌شده (تومان) <span class="req">*</span></span>
                 </label>
-                <input type="text" inputmode="numeric" name="cost_price" id="studioCostPrice" class="gift-form-input" placeholder="مثلاً: ۱۲,۰۰۰" value="<?= e((string)($activeEditItem['cost_price'] ?? '')) ?>" oninput="calculateStudioMargin()" required>
+                <input type="text" inputmode="numeric" dir="ltr" name="cost_price" id="studioCostPrice" class="gift-form-input" placeholder="مثلاً: 12,000" value="<?= e((string)($activeEditItem['cost_price'] ?? '')) ?>" oninput="calculateStudioMargin()" data-ab-price-input required>
             </div>
 
             <div class="gift-form-group" id="studioPostOrderPriceGroup" style="<?= empty($activeEditItem['is_post_orderable']) ? 'opacity: 0.5; pointer-events: none;' : '' ?>">
                 <label class="gift-form-label" for="studioPostOrderPrice">
                     <span>قیمت فروش در سبد (تومان)</span>
                 </label>
-                <input type="text" inputmode="numeric" name="post_order_price" id="studioPostOrderPrice" class="gift-form-input" placeholder="مثلاً: ۲۵,۰۰۰" value="<?= e((string)($activeEditItem['post_order_price'] ?? '')) ?>" oninput="calculateStudioMargin(); syncLiveCustomerPreview();">
+                <input type="text" inputmode="numeric" dir="ltr" name="post_order_price" id="studioPostOrderPrice" class="gift-form-input" placeholder="مثلاً: 25,000" value="<?= e((string)($activeEditItem['post_order_price'] ?? '')) ?>" oninput="calculateStudioMargin(); syncLiveCustomerPreview();" data-ab-price-input>
             </div>
         </div>
 
@@ -120,7 +120,7 @@
                 <span>شرط حداقل مبلغ سبد جهت نمایش (تومان)</span>
                 <span class="label-hint">۰ = برای همه سبدها</span>
             </label>
-            <input type="text" inputmode="numeric" name="min_cart_total" id="studioMinCartTotal" class="gift-form-input" placeholder="مثلاً: ۲۰۰,۰۰۰ (اختیاری)" value="<?= !empty($activeEditItem['min_cart_total']) ? e((string)$activeEditItem['min_cart_total']) : '' ?>">
+            <input type="text" inputmode="numeric" dir="ltr" name="min_cart_total" id="studioMinCartTotal" class="gift-form-input" placeholder="مثلاً: 200,000 (اختیاری)" value="<?= !empty($activeEditItem['min_cart_total']) ? e((string)$activeEditItem['min_cart_total']) : '' ?>" data-ab-price-input>
         </div>
 
         <!-- Real-time Live Margin Calculator Box with Progress Gauge -->

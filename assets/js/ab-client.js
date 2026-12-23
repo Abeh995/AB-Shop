@@ -1069,9 +1069,9 @@
 
   // Behavior 4: Declarative Clipboard Copy
   ABClient.behavior.register('copy-trigger', '[data-ab-copy]', function (btn) {
-    const originalHtml = btn.innerHTML;
-
     btn.addEventListener('click', function () {
+      if (btn.classList.contains('is-copied')) return;
+      const currentHtml = btn.innerHTML;
       let text = btn.getAttribute('data-ab-copy') || '';
       if (!text) {
         const targetSel = btn.getAttribute('data-ab-copy-target');
@@ -1092,7 +1092,7 @@
         if (toastMsg) ABClient.toast.show(toastMsg, 'success');
         window.setTimeout(function () {
           btn.classList.remove('is-copied');
-          btn.innerHTML = originalHtml;
+          btn.innerHTML = currentHtml;
         }, 2000);
       });
     });

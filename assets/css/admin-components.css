@@ -2110,4 +2110,24 @@
     }
   }
 
+  /* ==========================================================================
+     21. Real-time Price Input Hint (.ab-price-hint)
+     ========================================================================== */
+
+  .ab-price-hint {
+    margin-top: 5px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--primary);
+    line-height: 1.4;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ab-price-hint[hidden] {
+    display: none;
+  }
+
 }

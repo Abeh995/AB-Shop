@@ -150,15 +150,15 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label style="font-weight: 600;">قیمت فروش اصلی (تومان) <span style="color: var(--color-danger);">*</span></label>
-                        <input class="form-control" type="text" inputmode="numeric" id="priceInput" name="price" value="<?= e($product['price'] ?? '') ?>" placeholder="مثلاً: 85,000" required>
+                        <input class="form-control" type="text" inputmode="numeric" dir="ltr" id="priceInput" name="price" value="<?= e($product['price'] ?? '') ?>" placeholder="مثلاً: 85,000" data-ab-price-input required>
                     </div>
                     <div class="form-group">
                         <label style="font-weight: 600;">قیمت فروش ویژه / تخفیف‌دار (تومان)</label>
-                        <input class="form-control" type="text" inputmode="numeric" id="discountPriceInput" name="discount_price" value="<?= e($product['discount_price'] ?? '') ?>" placeholder="اختیاری">
+                        <input class="form-control" type="text" inputmode="numeric" dir="ltr" id="discountPriceInput" name="discount_price" value="<?= e($product['discount_price'] ?? '') ?>" placeholder="اختیاری" data-ab-price-input>
                     </div>
                     <div class="form-group">
                         <label style="font-weight: 600;">قیمت خرید / تمام‌شده (تومان)</label>
-                        <input class="form-control" type="text" inputmode="numeric" id="costPriceInput" name="cost_price" value="<?= e($product['cost_price'] ?? '') ?>" placeholder="اختیاری (محرمانه)">
+                        <input class="form-control" type="text" inputmode="numeric" dir="ltr" id="costPriceInput" name="cost_price" value="<?= e($product['cost_price'] ?? '') ?>" placeholder="اختیاری (محرمانه)" data-ab-price-input>
                     </div>
                 </div>
 
@@ -244,7 +244,7 @@
                                         <input class="form-control variant-input" type="number" min="0" name="variant_stock[]" placeholder="۰" value="<?= e((string)($v['stock'] ?? '')) ?>">
                                     </td>
                                     <td style="padding: 8px;">
-                                        <input class="form-control variant-input" type="text" inputmode="numeric" name="variant_cost_price[]" placeholder="پیش‌فرض محصول" value="<?= e((string)($v['cost_price'] ?? '')) ?>">
+                                        <input class="form-control variant-input" type="text" inputmode="numeric" dir="ltr" name="variant_cost_price[]" placeholder="پیش‌فرض محصول" value="<?= e((string)($v['cost_price'] ?? '')) ?>" data-ab-price-input>
                                     </td>
                                     <td style="padding: 8px; text-align: center;">
                                         <label style="cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; margin: 0;" title="انتخاب به عنوان واریانت پیش‌فرض دستی">

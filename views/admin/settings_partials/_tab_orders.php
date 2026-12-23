@@ -50,7 +50,7 @@
                             <span>💰 حداقل ارزش سبد خرید (تومان)</span>
                         </div>
                         <div class="settings-input-group">
-                            <input class="form-control mono-num" type="number" name="min_order_amount" min="0" step="10000" value="<?= (int)($minOrderAmount ?? 0) ?>" placeholder="0">
+                            <input class="form-control mono-num" type="text" inputmode="numeric" dir="ltr" name="min_order_amount" value="<?= (int)($minOrderAmount ?? 0) ?>" placeholder="0" data-ab-price-input>
                             <span class="settings-input-addon addon-suffix">تومان</span>
                         </div>
                         <p class="form-helper">برای سفارش‌های کمتر از این مبلغ، دکمه ورود به مرحله تسویه غیرفعال می‌شود (۰ = بدون محدودیت).</p>

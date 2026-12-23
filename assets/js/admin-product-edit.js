@@ -56,7 +56,7 @@
                     '<td style="padding: 8px;"><input class="form-control variant-input" type="text" name="variant_size[]" placeholder="سایز"></td>' +
                     '<td style="padding: 8px;"><input class="form-control variant-input" type="text" name="variant_color[]" placeholder="رنگ"></td>' +
                     '<td style="padding: 8px;"><input class="form-control variant-input" type="number" name="variant_stock[]" placeholder="۰"></td>' +
-                    '<td style="padding: 8px;"><input class="form-control variant-input" type="text" inputmode="numeric" name="variant_cost_price[]" placeholder="پیش‌فرض"></td>' +
+                    '<td style="padding: 8px;"><input class="form-control variant-input" type="text" inputmode="numeric" dir="ltr" name="variant_cost_price[]" placeholder="پیش‌فرض" data-ab-price-input></td>' +
                     '<td style="padding: 8px; text-align: center;"><label style="cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; margin: 0;"><input type="radio" class="variant-default-radio" name="default_variant_index" value="' + nextIdx + '" ' + (useGlobal ? 'disabled' : '') + '></label></td>' +
                     '<td style="padding: 8px; text-align: center;"><button type="button" class="btn btn-sm btn-outline" onclick="this.closest(\'tr\').remove()" style="color: var(--color-danger); padding: 4px 8px;">✕</button></td>';
                 tbody.appendChild(tr);
@@ -769,7 +769,7 @@
             fd.append('seo_title', seoTitleInput ? seoTitleInput.value.trim() : '');
             fd.append('slug', slugInput ? slugInput.value.trim() : '');
             fd.append('seo_description', seoDescInput ? seoDescInput.value.trim() : '');
-            fd.append('price', priceInput ? priceInput.value.trim() : '');
+            fd.append('price', priceInput ? (window.AB && AB.fmt ? AB.fmt.parseDigits(priceInput.value) : priceInput.value.replace(/\D/g, '')) : '');
             fd.append('brand', brandInput ? brandInput.value.trim() : '');
             fd.append('mpn', mpnInput ? mpnInput.value.trim() : '');
             fd.append('gtin', gtinInput ? gtinInput.value.trim() : '');

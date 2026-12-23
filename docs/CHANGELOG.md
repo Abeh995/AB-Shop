@@ -7,6 +7,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.51.0 — 2026-12-24
+
+### Unified Admin Price Input Formatting (`AB.priceInput`) & Card-to-Card Rial Default
+
+- **Admin Kit Price Input (`assets/js/ab-kit.js`, `assets/css/admin-components.css`, `docs/registers/admin-front.json`)**:
+  - Added `AB.fmt.parseDigits()`, `AB.fmt.formatThousands()`, `AB.fmt.tomanScaleHint()`, and `AB.priceInput` (`[data-ab-price-input]`) with real-time 3-digit comma grouping, cursor preservation, live Persian Toman + Rial hint (`.ab-price-hint`), and automatic comma stripping on form submit.
+  - Wired `data-ab-price-input` across `product_edit.php`, `pricing.php`, `gift_items_partials/_studio.php`, `coupons_partials/_modal.php`, `shipping_methods_partials/_studio.php`, and `settings_partials/_tab_orders.php` with comma-safe parsing in `CouponService.php` and admin page scripts.
+- **Storefront Card-to-Card Rial Default (`views/site/card_to_card.php`, `assets/js/client/card-to-card.js`, `assets/css/client-c2c.css`, `assets/js/ab-client.js`, `docs/registers/client-front.json`)**:
+  - Defaulted the payable amount display and `#btnCopyAmount` copy payload to Rials (`grandTotal * 10`) with a secondary Toman equivalent and a `[data-ab-c2c-unit-toggle]` switcher (`c2c-unit-toggle`).
+
+---
+
 ## 1.50.1 — 2026-12-24
 
 ### Admin Fixed Navbar UI/UX Redesign (Desktop Sidebar & Mobile Bottom Dock)

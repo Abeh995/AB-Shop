@@ -391,6 +391,11 @@
         document.getElementById('studioCostPrice').value = item.cost_price ? Number(item.cost_price).toLocaleString('en-US') : '';
         document.getElementById('studioPostOrderPrice').value = item.post_order_price ? Number(item.post_order_price).toLocaleString('en-US') : '';
         document.getElementById('studioMinCartTotal').value = item.min_cart_total ? Number(item.min_cart_total).toLocaleString('en-US') : '';
+        if (window.AB && AB.priceInput) {
+            ['studioCostPrice', 'studioPostOrderPrice', 'studioMinCartTotal'].forEach(function (id) {
+                AB.priceInput.refresh(document.getElementById(id));
+            });
+        }
         document.getElementById('studioStock').value = item.stock;
         document.getElementById('studioIsActive').checked = (item.is_active === 1);
 
@@ -426,6 +431,11 @@
         document.getElementById('studioCostPrice').value = '';
         document.getElementById('studioPostOrderPrice').value = '';
         document.getElementById('studioMinCartTotal').value = '';
+        if (window.AB && AB.priceInput) {
+            ['studioCostPrice', 'studioPostOrderPrice', 'studioMinCartTotal'].forEach(function (id) {
+                AB.priceInput.refresh(document.getElementById(id));
+            });
+        }
         document.getElementById('studioStock').value = '0';
         document.getElementById('studioIsActive').checked = true;
 

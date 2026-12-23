@@ -556,6 +556,12 @@
       "description": "باز و بسته کردن منوی ناوبری موبایل با پشتیبانی Escape"
     },
     {
+      "name": "c2c-unit-toggle",
+      "selector": "[data-ab-c2c-unit-toggle]",
+      "path": "assets/js/client/card-to-card.js",
+      "description": "تغییر واحد نمایش و کپی مبلغ پرداخت کارت‌به‌کارت بین ریال (پیش‌فرض) و تومان"
+    },
+    {
       "name": "live-search",
       "selector": "[data-ab-live-search]",
       "path": "assets/js/ab-client.js",

@@ -93,17 +93,17 @@ $initIsActive = $isEditing ? !empty($editMethod['is_active']) : true;
         <div class="form-row" style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
             <div class="form-group" style="margin:0;">
                 <label style="font-weight:700; font-size:0.88rem; display:block; margin-bottom:4px;">کرایه مشتری (تومان) <span style="color:var(--ship-danger);">*</span></label>
-                <input class="form-control" type="text" inputmode="numeric" name="cost" id="studioCost" value="<?= e($initCost) ?>" required placeholder="0">
+                <input class="form-control" type="text" inputmode="numeric" dir="ltr" name="cost" id="studioCost" value="<?= e($initCost) ?>" required placeholder="0" data-ab-price-input>
             </div>
             <div class="form-group" style="margin:0;">
                 <label style="font-weight:700; font-size:0.88rem; display:block; margin-bottom:4px;">بهای واقعی پست/پیک (تومان)</label>
-                <input class="form-control" type="text" inputmode="numeric" name="actual_cost" id="studioActualCost" value="<?= e($initActualCost) ?>" placeholder="هزینه قبض پست">
+                <input class="form-control" type="text" inputmode="numeric" dir="ltr" name="actual_cost" id="studioActualCost" value="<?= e($initActualCost) ?>" placeholder="هزینه قبض پست" data-ab-price-input>
             </div>
         </div>
 
         <div class="form-group" style="margin-bottom:14px;">
             <label style="font-weight:700; font-size:0.88rem; display:block; margin-bottom:4px;">ارسال رایگان از این مبلغ خرید به بالا (اختیاری)</label>
-            <input class="form-control" type="text" inputmode="numeric" name="free_above_amount" id="studioFreeAbove" value="<?= e($initFreeAbove) ?>" placeholder="مثلاً: 700000">
+            <input class="form-control" type="text" inputmode="numeric" dir="ltr" name="free_above_amount" id="studioFreeAbove" value="<?= e($initFreeAbove) ?>" placeholder="مثلاً: 700,000" data-ab-price-input>
         </div>
 
         <div class="form-group" style="margin-bottom:14px;">

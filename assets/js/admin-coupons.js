@@ -31,19 +31,28 @@
                 maxCapGroup.style.display = 'none';
                 valueInput.value = '0';
                 valueInput.removeAttribute('required');
+                valueInput.removeAttribute('data-ab-price-input');
+                if (window.AB && AB.priceInput) AB.priceInput.renderHint(valueInput);
             } else if (type === 'fixed') {
                 valueGroup.style.display = 'flex';
                 maxCapGroup.style.display = 'none';
                 valueLabel.textContent = 'مبلغ تخفیف (تومان) *';
                 valueInput.setAttribute('required', 'required');
-                valueInput.placeholder = 'مثلاً: ۵۰,۰۰۰';
+                valueInput.setAttribute('inputmode', 'numeric');
+                valueInput.setAttribute('data-ab-price-input', '');
+                valueInput.placeholder = 'مثلاً: 50,000';
+                if (window.AB && AB.priceInput) AB.priceInput.refresh(valueInput);
             } else {
                 // percent
                 valueGroup.style.display = 'flex';
                 maxCapGroup.style.display = 'flex';
                 valueLabel.textContent = 'درصد تخفیف (۱ تا ۱۰۰) *';
                 valueInput.setAttribute('required', 'required');
-                valueInput.placeholder = 'مثلاً: ۲۰';
+                valueInput.setAttribute('inputmode', 'decimal');
+                valueInput.removeAttribute('data-ab-price-input');
+                if (window.AB && AB.fmt) valueInput.value = AB.fmt.parseDigits(valueInput.value);
+                valueInput.placeholder = 'مثلاً: 20';
+                if (window.AB && AB.priceInput) AB.priceInput.renderHint(valueInput);
             }
         }
 

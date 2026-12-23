@@ -235,4 +235,48 @@
       }
     });
   });
+
+  // Toggle between Rial (default) and Toman on Card-to-Card amount box
+  ABClient.behavior.register('c2c-unit-toggle', '[data-ab-c2c-unit-toggle]', function (btn) {
+    const box = btn.closest('[data-ab-c2c-amount-box]');
+    if (!box) return;
+
+    const valEl = box.querySelector('#c2cAmountVal');
+    const altEl = box.querySelector('#c2cAmountAlt');
+    const copyBtn = box.querySelector('#btnCopyAmount');
+
+    btn.addEventListener('click', function () {
+      const current = btn.getAttribute('data-unit') || 'rial';
+      const next = current === 'rial' ? 'toman' : 'rial';
+      btn.setAttribute('data-unit', next);
+      btn.setAttribute('aria-pressed', next === 'toman' ? 'true' : 'false');
+
+      const rialRaw = box.getAttribute('data-rial') || '';
+      const tomanRaw = box.getAttribute('data-toman') || '';
+      const rialFmt = box.getAttribute('data-rial-fmt') || '';
+      const tomanFmt = box.getAttribute('data-toman-fmt') || '';
+
+      if (next === 'toman') {
+        if (valEl) valEl.innerHTML = tomanFmt + ' <small>تومان</small>';
+        if (altEl) altEl.textContent = 'معادل ' + rialFmt + ' ریال';
+        if (copyBtn) {
+          copyBtn.setAttribute('data-ab-copy', tomanRaw);
+          copyBtn.setAttribute('data-ab-copy-toast', 'مبلغ سفارش به تومان کپی شد.');
+          const span = copyBtn.querySelector('.copy-text');
+          if (span) span.textContent = 'کپی مبلغ به تومان';
+        }
+        btn.textContent = 'بازگشت به ریال (پیشنهادی)';
+      } else {
+        if (valEl) valEl.innerHTML = rialFmt + ' <small>ریال</small>';
+        if (altEl) altEl.textContent = 'معادل ' + tomanFmt + ' تومان';
+        if (copyBtn) {
+          copyBtn.setAttribute('data-ab-copy', rialRaw);
+          copyBtn.setAttribute('data-ab-copy-toast', 'مبلغ سفارش به ریال کپی شد.');
+          const span = copyBtn.querySelector('.copy-text');
+          if (span) span.textContent = 'کپی مبلغ به ریال';
+        }
+        btn.textContent = 'نمایش و کپی به تومان';
+      }
+    });
+  });
 })(window, document);

@@ -83,7 +83,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 1. Recalculation Engine
     function recalculate() {
-        const rawVal = parseFloat(valueInput.value.replace(/,/g, '')) || 0;
+        const rawStr = (window.AB && AB.fmt) ? AB.fmt.parseDigits(valueInput.value, true) : valueInput.value.replace(/,/g, '');
+        const rawVal = parseFloat(rawStr) || 0;
         const roundingStep = getRoundingStep();
 
         negativeMarginItemsCount = 0;
@@ -222,12 +223,21 @@ document.addEventListener('DOMContentLoaded', function () {
             if (currentMethod === 'percentage') {
                 unitLabel.textContent = '٪';
                 valueInput.placeholder = 'مثلاً: 15 یا 10-';
+                valueInput.removeAttribute('data-ab-price-input');
+                valueInput.removeAttribute('data-ab-allow-negative');
+                if (window.AB && AB.priceInput) AB.priceInput.renderHint(valueInput);
             } else if (currentMethod === 'direct_value') {
                 unitLabel.textContent = 'تومان';
-                valueInput.placeholder = 'مثلاً: 95000';
+                valueInput.placeholder = 'مثلاً: 95,000';
+                valueInput.setAttribute('data-ab-price-input', '');
+                valueInput.removeAttribute('data-ab-allow-negative');
+                if (window.AB && AB.priceInput) AB.priceInput.refresh(valueInput);
             } else {
                 unitLabel.textContent = 'تومان';
-                valueInput.placeholder = 'مثلاً: 25000 یا 10000-';
+                valueInput.placeholder = 'مثلاً: 25,000 یا -10,000';
+                valueInput.setAttribute('data-ab-price-input', '');
+                valueInput.setAttribute('data-ab-allow-negative', 'true');
+                if (window.AB && AB.priceInput) AB.priceInput.refresh(valueInput);
             }
             recalculate();
         });
@@ -437,7 +447,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // Populate hidden inputs
             formField.value = currentTarget;
             formMethod.value = currentMethod;
-            formValue.value = valueInput.value.replace(/,/g, '');
+            formValue.value = (window.AB && AB.fmt) ? AB.fmt.parseDigits(valueInput.value, true) : valueInput.value.replace(/,/g, '');
             formRoundingStep.value = getRoundingStep();
             formApplyVariants.value = applyToVariantsCheck?.checked ? '1' : '0';
             formAllowNegative.value = (modalAllowNegativeCheck && modalAllowNegativeCheck.checked) ? '1' : '0';

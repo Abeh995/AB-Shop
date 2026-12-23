@@ -95,6 +95,70 @@
                     return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
                 })
                 .replace(/[\s\-_]+/g, ' ');
+        },
+
+        /**
+         * Normalizes Persian/Arabic digits to Latin and strips non-digit characters.
+         * @param {string|number} str
+         * @param {boolean} [allowNegative=false]
+         * @returns {string}
+         */
+        parseDigits: function (str, allowNegative = false) {
+            if (str === null || str === undefined) return '';
+            let s = String(str)
+                .replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+                .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+                .trim();
+            const isNeg = allowNegative && s.startsWith('-');
+            const digits = s.replace(/\D/g, '');
+            if (!digits) return isNeg ? '-' : '';
+            return (isNeg ? '-' : '') + digits;
+        },
+
+        /**
+         * Formats a numeric string with 3-digit comma separators.
+         * @param {string|number} str
+         * @param {boolean} [allowNegative=false]
+         * @returns {string}
+         */
+        formatThousands: function (str, allowNegative = false) {
+            const clean = AB.fmt.parseDigits(str, allowNegative);
+            if (!clean || clean === '-') return clean;
+            const isNeg = clean.startsWith('-');
+            const digits = isNeg ? clean.slice(1) : clean;
+            const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            return (isNeg ? '-' : '') + grouped;
+        },
+
+        /**
+         * Builds a real-time Persian Toman scale + exact Rial hint string.
+         * @param {string|number} rawAmount
+         * @returns {string}
+         */
+        tomanScaleHint: function (rawAmount) {
+            const clean = AB.fmt.parseDigits(rawAmount, true);
+            if (!clean || clean === '-') return '';
+            const num = parseInt(clean, 10);
+            if (isNaN(num)) return '';
+
+            const isNeg = num < 0;
+            const absNum = Math.abs(num);
+            const parts = [];
+
+            const billions = Math.floor(absNum / 1000000000);
+            const millions = Math.floor((absNum % 1000000000) / 1000000);
+            const thousands = Math.floor((absNum % 1000000) / 1000);
+            const units = absNum % 1000;
+
+            if (billions > 0) parts.push(AB.fmt.faDigits(billions.toLocaleString('en-US')) + ' میلیارد');
+            if (millions > 0) parts.push(AB.fmt.faDigits(millions.toLocaleString('en-US')) + ' میلیون');
+            if (thousands > 0) parts.push(AB.fmt.faDigits(thousands.toLocaleString('en-US')) + ' هزار');
+            if (units > 0 || parts.length === 0) parts.push(AB.fmt.faDigits(String(units)));
+
+            const sign = isNeg ? '−' : '';
+            const tomanLabel = sign + parts.join(' و ') + ' تومان';
+            const rialStr = AB.fmt.faDigits(AB.fmt.formatThousands(String(num * 10), true)) + ' ریال';
+            return tomanLabel + ' · ' + rialStr;
         }
     };
 
@@ -1444,17 +1508,136 @@
         }
     }, true);
 
+    // =========================================================================
+    // 10. Real-Time Price Input Formatter & Toman/Rial Hint (AB.priceInput)
+    // =========================================================================
+    AB.priceInput = {
+        _boundGlobals: false,
+
+        _getAnchor: function (input) {
+            const parent = input.parentElement;
+            if (parent && parent.matches('.ab-input-group, .settings-input-group, .pricing-input-wrap')) {
+                return parent;
+            }
+            return input;
+        },
+
+        _getOrCreateHint: function (input) {
+            const anchor = AB.priceInput._getAnchor(input);
+            let hint = anchor.nextElementSibling;
+            if (!hint || !hint.classList.contains('ab-price-hint')) {
+                hint = document.createElement('div');
+                hint.className = 'ab-price-hint';
+                hint.setAttribute('aria-live', 'polite');
+                hint.hidden = true;
+                anchor.insertAdjacentElement('afterend', hint);
+            }
+            return hint;
+        },
+
+        renderHint: function (input) {
+            if (!input.hasAttribute('data-ab-price-input')) {
+                const anchor = AB.priceInput._getAnchor(input);
+                const existing = anchor.nextElementSibling;
+                if (existing && existing.classList.contains('ab-price-hint')) {
+                    existing.textContent = '';
+                    existing.hidden = true;
+                }
+                return;
+            }
+            const hint = AB.priceInput._getOrCreateHint(input);
+            const text = AB.fmt.tomanScaleHint(input.value);
+            hint.textContent = text;
+            hint.hidden = !text;
+        },
+
+        formatElement: function (input, preserveCursor = true) {
+            if (!input.hasAttribute('data-ab-price-input')) return;
+            const allowNeg = input.getAttribute('data-ab-allow-negative') === 'true';
+            const raw = input.value;
+            let digitsBeforeCursor = 0;
+
+            if (preserveCursor && typeof input.selectionStart === 'number') {
+                const slice = raw.slice(0, input.selectionStart);
+                digitsBeforeCursor = AB.fmt.parseDigits(slice, allowNeg).length;
+            }
+
+            const formatted = AB.fmt.formatThousands(raw, allowNeg);
+            if (formatted !== raw) {
+                input.value = formatted;
+                if (preserveCursor && typeof input.setSelectionRange === 'function' && document.activeElement === input) {
+                    let pos = 0;
+                    let seen = 0;
+                    while (pos < formatted.length && seen < digitsBeforeCursor) {
+                        if (formatted[pos] !== ',') seen++;
+                        pos++;
+                    }
+                    input.setSelectionRange(pos, pos);
+                }
+            }
+            AB.priceInput.renderHint(input);
+        },
+
+        refresh: function (input) {
+            if (!input) return;
+            AB.priceInput.formatElement(input, false);
+        },
+
+        _bindGlobals: function () {
+            if (AB.priceInput._boundGlobals) return;
+            AB.priceInput._boundGlobals = true;
+
+            document.addEventListener('input', function (e) {
+                const input = e.target.closest('input[data-ab-price-input]');
+                if (!input) return;
+                AB.priceInput.formatElement(input, true);
+            }, true);
+
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                if (!form || !form.querySelectorAll) return;
+                const priceInputs = form.querySelectorAll('input[data-ab-price-input]');
+                if (!priceInputs.length) return;
+
+                priceInputs.forEach(function (input) {
+                    const allowNeg = input.getAttribute('data-ab-allow-negative') === 'true';
+                    input.dataset.abFormattedBackup = input.value;
+                    input.value = AB.fmt.parseDigits(input.value, allowNeg);
+                });
+
+                window.setTimeout(function () {
+                    priceInputs.forEach(function (input) {
+                        if (input.isConnected && input.dataset.abFormattedBackup !== undefined) {
+                            input.value = input.dataset.abFormattedBackup;
+                            delete input.dataset.abFormattedBackup;
+                            AB.priceInput.renderHint(input);
+                        }
+                    });
+                }, 0);
+            }, true);
+        },
+
+        autoInit: function (root = document) {
+            AB.priceInput._bindGlobals();
+            root.querySelectorAll('input[data-ab-price-input]').forEach(function (input) {
+                AB.priceInput.formatElement(input, false);
+            });
+        }
+    };
+
     // Auto-initialize on DOM ready
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
             AB.autocomplete.autoInit();
             AB.tabs.autoInit();
             AB.seoFieldHelper.autoInit();
+            AB.priceInput.autoInit();
         });
     } else {
         AB.autocomplete.autoInit();
         AB.tabs.autoInit();
         AB.seoFieldHelper.autoInit();
+        AB.priceInput.autoInit();
     }
 
     // Register into global scope

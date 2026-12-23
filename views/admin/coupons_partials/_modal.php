@@ -63,8 +63,8 @@
 
                     <div id="couponValueGroup" class="ab-field">
                         <label class="ab-field__label" id="couponValueLabel" for="couponValueInput">درصد تخفیف (۱ تا ۱۰۰) *</label>
-                        <input class="ab-input ab-num" type="number" step="any" name="value" id="couponValueInput" 
-                               value="<?= (float)($editCoupon['value'] ?? 0) ?>" placeholder="۲۰">
+                        <input class="ab-input ab-num" type="text" inputmode="decimal" dir="ltr" name="value" id="couponValueInput" 
+                               value="<?= (float)($editCoupon['value'] ?? 0) ?>" placeholder="20">
                     </div>
                 </div>
 
@@ -72,17 +72,18 @@
                 <div class="ab-form-grid" id="couponCapMinRow">
                     <div id="couponMaxCapGroup" class="ab-field">
                         <label class="ab-field__label" for="couponMaxDiscountInput">حداکثر سقف تخفیف (تومان)</label>
-                        <input class="ab-input ab-num" type="number" name="max_discount_amount" id="couponMaxDiscountInput" 
-                               value="<?= (float)($editCoupon['max_discount_amount'] ?? '') ?>" placeholder="خالی برای بدون سقف">
+                        <input class="ab-input ab-num" type="text" inputmode="numeric" dir="ltr" name="max_discount_amount" id="couponMaxDiscountInput" 
+                               value="<?= !empty($editCoupon['max_discount_amount']) ? (int)$editCoupon['max_discount_amount'] : '' ?>" placeholder="خالی برای بدون سقف" data-ab-price-input>
                     </div>
 
                     <?php
                     component('form_field', [
                         'name'     => 'min_order_amount',
                         'label'    => 'حداقل مبلغ سبد خرید (تومان)',
-                        'type'     => 'number',
-                        'value'    => (float)($editCoupon['min_order_amount'] ?? 0),
-                        'attrs'    => ['placeholder' => '۰ برای بدون حداقل'],
+                        'type'     => 'text',
+                        'dir'      => 'ltr',
+                        'value'    => !empty($editCoupon['min_order_amount']) ? (int)$editCoupon['min_order_amount'] : '',
+                        'attrs'    => ['inputmode' => 'numeric', 'placeholder' => '۰ برای بدون حداقل', 'data-ab-price-input' => ''],
                     ]);
                     ?>
                 </div>

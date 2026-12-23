@@ -92,6 +92,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         toggleMatchValue();
         updatePreview();
+        if (window.AB && AB.priceInput) {
+            [costInput, actualCostInput, freeAboveInput].forEach(function (el) { AB.priceInput.refresh(el); });
+        }
 
         document.querySelectorAll('.shipping-method-row').forEach(function (r) {
             r.classList.remove('selected');
@@ -131,6 +134,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         toggleMatchValue();
         updatePreview();
+        if (window.AB && AB.priceInput) {
+            [costInput, actualCostInput, freeAboveInput].forEach(function (el) { AB.priceInput.refresh(el); });
+        }
 
         // Highlight row
         document.querySelectorAll('.shipping-method-row').forEach(function (r) {

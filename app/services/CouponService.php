@@ -296,9 +296,17 @@ class CouponService
         $code = strtoupper(trim($data['code'] ?? ''));
         $title = trim($data['title'] ?? '') ?: null;
         $type = in_array($data['type'] ?? '', ['percent', 'fixed', 'free_shipping'], true) ? $data['type'] : 'percent';
-        $val = $type === 'free_shipping' ? 0 : (float) ($data['value'] ?? 0);
-        $minOrder = max(0, (float) ($data['min_order_amount'] ?? 0));
-        $maxCap = !empty($data['max_discount_amount']) ? max(0, (float) $data['max_discount_amount']) : null;
+        $stripNumeric = static function ($raw, bool $allowDecimal = false): string {
+            $s = normalizeCustomerDigits(trim((string) $raw));
+            $s = str_replace([',', '٬', ' '], '', $s);
+            return $allowDecimal ? preg_replace('/[^\d.]/', '', $s) : preg_replace('/\D/', '', $s);
+        };
+        $rawValStr = $stripNumeric($data['value'] ?? 0, $type === 'percent');
+        $val = $type === 'free_shipping' ? 0 : (float) $rawValStr;
+        $minOrderStr = $stripNumeric($data['min_order_amount'] ?? 0);
+        $minOrder = max(0, (float) ($minOrderStr !== '' ? $minOrderStr : 0));
+        $maxCapStr = $stripNumeric($data['max_discount_amount'] ?? '');
+        $maxCap = $maxCapStr !== '' ? max(0, (float) $maxCapStr) : null;
         $maxUses = !empty($data['max_uses']) ? max(1, (int) $data['max_uses']) : null;
         $maxUsesPerCustomer = !empty($data['max_uses_per_customer']) ? max(1, (int) $data['max_uses_per_customer']) : 1;
         $categoryId = !empty($data['category_id']) ? (int) $data['category_id'] : null;

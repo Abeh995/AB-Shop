@@ -29,18 +29,43 @@ $cardFormatted = implode(' - ', array_map('toPersianDigits', $cardBlocks));
         <div class="c2c-grid">
             <!-- Left Main Column -->
             <div class="c2c-main">
-                <!-- 1. Amount to Pay -->
-                <div class="c2c-amount-card">
+                <!-- 1. Amount to Pay (Default: Rials for Iranian banking apps) -->
+                <?php $grandTotalRial = (int) $grandTotal * 10; ?>
+                <div class="c2c-amount-card"
+                     data-ab-c2c-amount-box
+                     data-rial="<?= e((string) $grandTotalRial) ?>"
+                     data-toman="<?= e((string) $grandTotal) ?>"
+                     data-rial-fmt="<?= e(toPersianDigits(number_format($grandTotalRial))) ?>"
+                     data-toman-fmt="<?= e(toPersianDigits(number_format($grandTotal))) ?>">
                     <div class="c2c-amount-meta">
-                        <span class="c2c-amount-label">مبلغ دقیق قابل پرداخت:</span>
-                        <div class="c2c-amount-val">
-                            <?= toPersianDigits(number_format($grandTotal)) ?>
-                            <small>تومان</small>
+                        <span class="c2c-amount-label">مبلغ دقیق قابل پرداخت (پیش‌فرض ریال برای همراه بانک):</span>
+                        <div class="c2c-amount-val" id="c2cAmountVal">
+                            <?= toPersianDigits(number_format($grandTotalRial)) ?>
+                            <small>ریال</small>
+                        </div>
+                        <div class="c2c-amount-alt" id="c2cAmountAlt">
+                            معادل <?= toPersianDigits(number_format($grandTotal)) ?> تومان
                         </div>
                     </div>
-                    <button type="button" class="c2c-btn-copy-amount" id="btnCopyAmount" data-ab-copy="<?= e((string)$grandTotal) ?>" data-ab-copy-feedback="مبلغ کپی شد! ✓" data-ab-copy-toast="مبلغ سفارش کپی شد." title="کپی مبلغ برای همراه بانک">
-                        📋 <span class="copy-text">کپی مبلغ عددی</span>
-                    </button>
+                    <div class="c2c-amount-actions">
+                        <button type="button"
+                                class="c2c-btn-copy-amount"
+                                id="btnCopyAmount"
+                                data-ab-copy="<?= e((string) $grandTotalRial) ?>"
+                                data-ab-copy-feedback="مبلغ کپی شد! ✓"
+                                data-ab-copy-toast="مبلغ سفارش به ریال کپی شد."
+                                title="کپی مبلغ عددی به ریال برای همراه بانک">
+                            📋 <span class="copy-text">کپی مبلغ به ریال</span>
+                        </button>
+                        <button type="button"
+                                class="c2c-unit-toggle"
+                                data-ab-c2c-unit-toggle
+                                data-unit="rial"
+                                aria-pressed="false"
+                                title="تغییر واحد بین ریال و تومان">
+                            نمایش و کپی به تومان
+                        </button>
+                    </div>
                 </div>
 
                 <!-- 2. Realistic Luxury Bank Card -->
