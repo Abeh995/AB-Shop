@@ -7,6 +7,24 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.52.0 — 2026-12-24
+
+### Back-in-Stock Notification System (Waitlist & SMS/Email Events)
+
+- **Database & Core Service (`database/migrations/039_v1.51.0_stock_notifications.sql`, `database/schema.sql`, `app/services/StockNotificationService.php`)**:
+  - Added `stock_notifications` table for customer waitlist subscriptions at product or exact variant level (`variant_id NULL` for simple products or "any variant").
+  - Implemented `StockNotificationService` with transactional row-locked subscription deduplication, batch-capped automatic dispatch (`stock_notify_batch_limit`), manual admin queue dispatch, demand leaderboard reporting, and customizable HTML email templates.
+- **SMS & Stock Restoration Hooks (`app/services/SmsPatternService.php`, `app/services/ProductService.php`, `app/services/OrderService.php`)**:
+  - Registered the `back_in_stock` SMS pattern event with `customer_name`, `product_name`, `variant_label`, `price`, `coupon_code`, `product_url`, and `site_title` tokens.
+  - Hooked `0 -> >0` stock transitions in `saveProduct()` and `quickUpdateProductStock()` (and optionally `restoreOrderStockAndCoupon()` when `stock_notify_on_order_restore` is enabled).
+- **Storefront & Account UI (`ajax/stock_notify_toggle.php`, `views/site/product.php`, `assets/js/client/product.js`, `assets/css/client-product.css`, `views/site/account.php`)**:
+  - Made out-of-stock variant chips clickable on the PDP, added one-click "Notify Me" (`#pdpNotifyBox`) for logged-in customers (with login redirect for guests), "any variant" option when all variants are out of stock, social proof counter, and in-stock similar product alternatives.
+  - Added active waitlist management in the customer account sidebar.
+- **Admin Workstation & Registers (`admin/stock_notifications.php`, `app/controllers/admin/stock_notifications.php`, `views/admin/stock_notifications.php`, `docs/registers/*.json`)**:
+  - Added 3-tab admin workstation for Demand Leaderboard, Queue & History, and SMS/Email/Coupon settings; registered all new modules in client and admin registers.
+
+---
+
 ## 1.51.2 — 2026-12-24
 
 ### Admin All Products Page Dual-Viewport UI/UX Redesign

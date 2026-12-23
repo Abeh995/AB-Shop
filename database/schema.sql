@@ -794,4 +794,26 @@ CREATE TABLE IF NOT EXISTS product_background_rules (
     INDEX idx_rule_background (background_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------
+-- Back-in-Stock Notifications (v1.51.0)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS stock_notifications (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT UNSIGNED NOT NULL,
+    product_id INT UNSIGNED NOT NULL,
+    variant_id INT UNSIGNED DEFAULT NULL,
+    status ENUM('pending', 'notified', 'cancelled') NOT NULL DEFAULT 'pending',
+    sms_status ENUM('none', 'sent', 'failed', 'skipped') NOT NULL DEFAULT 'none',
+    email_status ENUM('none', 'sent', 'failed', 'skipped') NOT NULL DEFAULT 'none',
+    notified_at DATETIME DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE CASCADE,
+    INDEX idx_sn_product_variant_status (product_id, variant_id, status),
+    INDEX idx_sn_customer_status (customer_id, status),
+    INDEX idx_sn_status_created (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 

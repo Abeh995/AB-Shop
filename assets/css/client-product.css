@@ -414,11 +414,124 @@
   }
 
   .variant-chip.disabled {
-    opacity: 0.72;
+    opacity: 0.78;
     border-style: dashed;
-    cursor: not-allowed;
+    cursor: pointer;
     background: color-mix(in srgb, var(--color-bg) 70%, var(--color-border));
     color: var(--color-muted);
+  }
+
+  .pdp-notify-box {
+    margin-top: 14px;
+    padding: 16px;
+    border-radius: var(--radius-lg, 14px);
+    border: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-bg) 60%, var(--color-white));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pdp-notify-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pdp-notify-title {
+    font-weight: 700;
+    font-size: 0.94rem;
+    color: var(--color-dark);
+  }
+
+  .pdp-notify-social {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill, 999px);
+    background: var(--color-primary-light);
+    color: var(--color-primary-dark);
+  }
+
+  .pdp-notify-desc {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--color-muted);
+  }
+
+  .pdp-notify-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pdp-alt-box {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: var(--radius-lg, 14px);
+    border: 1px solid var(--color-border);
+    background: var(--color-white);
+  }
+
+  .pdp-alt-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--color-dark);
+    margin-bottom: 10px;
+  }
+
+  .pdp-alt-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pdp-alt-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    border-radius: var(--radius-md, 10px);
+    border: 1px solid var(--color-border);
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.15s ease;
+  }
+
+  .pdp-alt-card:hover {
+    border-color: var(--color-primary);
+  }
+
+  .pdp-alt-img {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: var(--color-bg);
+  }
+
+  .pdp-alt-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .pdp-alt-name {
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pdp-alt-price {
+    font-size: 0.78rem;
+    color: var(--color-primary-dark);
+    font-weight: 700;
   }
 
   .variant-chip.disabled .variant-chip-text {

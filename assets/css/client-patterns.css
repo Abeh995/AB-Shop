@@ -1570,6 +1570,20 @@
     border-bottom: 1px dashed var(--color-border);
   }
 
+  .account-waitlist-row {
+    align-items: center;
+    gap: 8px;
+  }
+
+  .account-waitlist-meta {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .account-waitlist-link {
+    display: block;
+  }
+
   .account-cart-name {
     color: var(--color-text);
   }

@@ -521,6 +521,9 @@ class OrderService
 
         $incVariant = $pdo->prepare("UPDATE product_variants SET stock = stock + ? WHERE id = ?");
         $incProduct = $pdo->prepare("UPDATE products SET stock = stock + ? WHERE id = ?");
+        $checkVariantStock = $pdo->prepare("SELECT stock FROM product_variants WHERE id = ?");
+        $checkProductStock = $pdo->prepare("SELECT stock FROM products WHERE id = ?");
+        $trackRestock = class_exists('StockNotificationService') && getSetting('stock_notify_on_order_restore', '0') === '1';
 
         foreach ($items as $item) {
             $qty = max(0, (int) ($item['quantity'] ?? 0));
@@ -528,9 +531,23 @@ class OrderService
                 continue;
             }
             if (!empty($item['variant_id'])) {
-                $incVariant->execute([$qty, (int) $item['variant_id']]);
+                $vid = (int) $item['variant_id'];
+                if ($trackRestock && !empty($item['product_id'])) {
+                    $checkVariantStock->execute([$vid]);
+                    if ((int) $checkVariantStock->fetchColumn() <= 0) {
+                        StockNotificationService::queueOrderRestock((int) $item['product_id'], $vid);
+                    }
+                }
+                $incVariant->execute([$qty, $vid]);
             } elseif (!empty($item['product_id'])) {
-                $incProduct->execute([$qty, (int) $item['product_id']]);
+                $pid = (int) $item['product_id'];
+                if ($trackRestock) {
+                    $checkProductStock->execute([$pid]);
+                    if ((int) $checkProductStock->fetchColumn() <= 0) {
+                        StockNotificationService::queueOrderRestock($pid, null);
+                    }
+                }
+                $incProduct->execute([$qty, $pid]);
             }
         }
 

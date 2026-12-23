@@ -11,7 +11,7 @@
  * 5) Load services (app/services) — payment gateway, SMS, coupons
  */
 
-define('APP_VERSION', '1.51.2');
+define('APP_VERSION', '1.52.0');
 define('APP_ROOT', dirname(__DIR__));
 
 // ---------- Secure session settings, applied before the session starts ----------
@@ -86,6 +86,7 @@ require_once __DIR__ . '/services/StorefrontService.php';
 require_once __DIR__ . '/services/ThemeService.php';
 require_once __DIR__ . '/services/ProductBackgroundService.php';
 require_once __DIR__ . '/services/SmsPatternService.php';
+require_once __DIR__ . '/services/StockNotificationService.php';
 require_once __DIR__ . '/services/AdminUserService.php';
 require_once __DIR__ . '/services/CustomerService.php';
 require_once __DIR__ . '/services/DiagnosticService.php';

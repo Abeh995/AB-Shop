@@ -71,10 +71,21 @@ if ($productFaq) {
 $preloadHeroImage = $mainImage;
 $preloadHeroImageAttrs = $mainImageMedia;
 $relatedProducts = getRelatedProducts((int) $product['id'], (int) $product['category_id'], 6);
+$inStockAlternatives = array_values(array_slice(array_filter(
+    $relatedProducts,
+    static fn($rp) => (int) ($rp['effective_stock'] ?? 0) > 0
+), 0, 4));
+
+$stockNotifySettings = StockNotificationService::getSettings();
+$currentCust = currentCustomer();
+$customerSubscriptions = $currentCust
+    ? StockNotificationService::getCustomerSubscriptionMap((int) $currentCust['id'], (int) $product['id'])
+    : ['any' => false, 'variants' => []];
+$waitlistCounts = StockNotificationService::getProductWaitlistCounts((int) $product['id']);
 
 renderView('site/product', compact(
     'pageTitle', 'product', 'gallery', 'mainImage', 'mainImageMedia', 'mainImageSizes', 'variants', 'hasVariants', 'totalStock', 'discount', 'finalPrice', 'tags',
     'defaultVariantId', 'selectedVariant', 'selectedVariantLabel', 'initialVariantStock', 'initialMaxQty', 'initialPrice',
     'metaDescription', 'ogImage', 'canonicalUrl', 'breadcrumbs', 'materialSpecs', 'jsonLd', 'preloadHeroImage', 'preloadHeroImageAttrs', 'productFaq',
-    'relatedProducts'
+    'relatedProducts', 'inStockAlternatives', 'stockNotifySettings', 'customerSubscriptions', 'waitlistCounts'
 ));

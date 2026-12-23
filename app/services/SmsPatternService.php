@@ -29,6 +29,7 @@ function getAvailableSmsEvents(): array
         'card_to_card_rejected' => 'رد فیش کارت‌به‌کارت',
         'admin_new_order'       => 'اطلاع سفارش جدید به مدیر فروشگاه',
         'admin_c2c_receipt'     => 'اطلاع ثبت فیش کارت‌به‌کارت به مدیر',
+        'back_in_stock'         => 'اطلاع‌رسانی موجود شدن محصول (لیست انتظار)',
     ];
 }
 
@@ -107,6 +108,15 @@ function getSmsEventTokens(?string $eventKey = null): array
             'customer_name'  => 'نام مشتری',
             'total_price'    => 'مبلغ فیش (تومان)',
             'customer_phone' => 'شماره تماس مشتری',
+            'site_title'     => 'نام فروشگاه',
+        ],
+        'back_in_stock' => [
+            'customer_name'  => 'نام مشتری',
+            'product_name'   => 'نام محصول',
+            'variant_label'  => 'سایز / رنگ واریانت',
+            'price'          => 'قیمت محصول (تومان)',
+            'coupon_code'    => 'کد تخفیف اختصاصی (اختیاری)',
+            'product_url'    => 'لینک مستقیم محصول',
             'site_title'     => 'نام فروشگاه',
         ],
     ];

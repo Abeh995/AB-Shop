@@ -75,6 +75,41 @@
           }
         }
 
+        const purchaseRowEl = document.getElementById('pdpPurchaseRow');
+        const notifyBoxEl = document.getElementById('pdpNotifyBox');
+        const altBoxEl = document.getElementById('pdpAltBox');
+        const notifyBtnEl = document.getElementById('pdpNotifyBtn');
+        const notifyTitleEl = document.getElementById('pdpNotifyTitle');
+        const notifySocialEl = document.getElementById('pdpNotifySocial');
+
+        if (purchaseRowEl) purchaseRowEl.hidden = stock <= 0;
+        if (notifyBoxEl) notifyBoxEl.hidden = stock > 0;
+        if (altBoxEl) altBoxEl.hidden = stock > 0;
+
+        if (stock <= 0 && notifyBoxEl) {
+          const isSubscribed = radio.getAttribute('data-subscribed') === '1';
+          const waitlistCount = parseInt(radio.getAttribute('data-waitlist-count') || '0', 10);
+          const socialMin = parseInt(notifyBoxEl.getAttribute('data-social-proof-min') || '3', 10);
+
+          if (notifyTitleEl) {
+            notifyTitleEl.textContent = 'گزینه «' + labelText + '» فعلاً ناموجود است';
+          }
+          if (notifyBtnEl) {
+            notifyBtnEl.setAttribute('data-variant-id', radio.value);
+            notifyBtnEl.setAttribute('data-subscribed', isSubscribed ? '1' : '0');
+            notifyBtnEl.classList.toggle('c-btn--outline', isSubscribed);
+            notifyBtnEl.classList.toggle('c-btn--primary', !isSubscribed);
+            notifyBtnEl.classList.toggle('is-subscribed', isSubscribed);
+            notifyBtnEl.textContent = isSubscribed ? 'در لیست انتظار هستید (لغو اطلاع‌رسانی)' : 'موجود شد خبرم کن';
+          }
+          if (notifySocialEl) {
+            notifySocialEl.hidden = waitlistCount < socialMin;
+            if (waitlistCount >= socialMin) {
+              notifySocialEl.textContent = ABClient.fmt.toFaDigits(waitlistCount) + ' نفر منتظر موجود شدن هستند';
+            }
+          }
+        }
+
         if (qtyInputEl) {
           const newMax = Math.min(Math.max(1, stock), 20);
           qtyInputEl.setAttribute('max', String(newMax));
@@ -420,6 +455,106 @@
         const nextOpen = !panel.classList.contains('is-active');
         panel.classList.toggle('is-active', nextOpen);
         trig.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      });
+    });
+  });
+
+  // Behavior: Back-in-Stock Waitlist Subscription (one-click for logged-in customers)
+  ABClient.behavior.register('stock-notify', '[data-ab-stock-notify]', function (boxEl) {
+    const productId = boxEl.getAttribute('data-product-id') || '';
+    const redirectUrl = boxEl.getAttribute('data-redirect') || window.location.pathname;
+    const csrfToken = boxEl.getAttribute('data-csrf') || '';
+    const socialEl = document.getElementById('pdpNotifySocial');
+    const buttons = boxEl.querySelectorAll('#pdpNotifyBtn, #pdpNotifyAnyBtn');
+
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.disabled) return;
+        const isAnyBtn = btn.id === 'pdpNotifyAnyBtn';
+        const variantId = btn.getAttribute('data-variant-id') || '';
+        const currentlySubscribed = btn.getAttribute('data-subscribed') === '1';
+        const action = currentlySubscribed ? 'unsubscribe' : 'subscribe';
+
+        const prevText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'در حال ثبت...';
+
+        const body = new URLSearchParams();
+        body.set('csrf_token', csrfToken);
+        body.set('product_id', productId);
+        body.set('variant_id', variantId);
+        body.set('action', action);
+        body.set('redirect', redirectUrl);
+
+        fetch('/ajax/stock_notify_toggle.php', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: body.toString()
+        })
+          .then(function (res) {
+            return res.json().then(function (data) {
+              return { status: res.status, data: data };
+            });
+          })
+          .then(function (result) {
+            const data = result.data || {};
+            if (result.status === 401 && data.login_url) {
+              window.location.href = data.login_url;
+              return;
+            }
+            if (!data.ok) {
+              if (ABClient.toast) ABClient.toast.show(data.message || 'خطا در ثبت درخواست.', 'error');
+              btn.textContent = prevText;
+              return;
+            }
+
+            const nowSub = !!data.subscribed;
+            btn.setAttribute('data-subscribed', nowSub ? '1' : '0');
+            btn.classList.toggle('is-subscribed', nowSub);
+
+            if (isAnyBtn) {
+              btn.textContent = nowSub
+                ? 'در انتظار موجودی هر سایز/رنگی هستید (لغو)'
+                : 'هر سایز یا رنگی موجود شد خبرم کن';
+            } else {
+              btn.classList.toggle('c-btn--outline', nowSub);
+              btn.classList.toggle('c-btn--primary', !nowSub);
+              btn.textContent = nowSub
+                ? 'در لیست انتظار هستید (لغو اطلاع‌رسانی)'
+                : 'موجود شد خبرم کن';
+
+              if (variantId !== '') {
+                const radio = document.querySelector('#variantOptions input[type="radio"][value="' + variantId + '"]');
+                if (radio) {
+                  radio.setAttribute('data-subscribed', nowSub ? '1' : '0');
+                  radio.setAttribute('data-waitlist-count', String(data.target_count || 0));
+                }
+              }
+            }
+
+            if (socialEl && !isAnyBtn) {
+              const cnt = parseInt(data.target_count || '0', 10);
+              const min = parseInt(data.social_proof_min || boxEl.getAttribute('data-social-proof-min') || '3', 10);
+              socialEl.hidden = cnt < min;
+              if (cnt >= min) {
+                socialEl.textContent = ABClient.fmt.toFaDigits(cnt) + ' نفر منتظر موجود شدن هستند';
+              }
+            }
+
+            if (ABClient.toast && data.message) {
+              ABClient.toast.show(data.message, 'success');
+            }
+          })
+          .catch(function () {
+            btn.textContent = prevText;
+            if (ABClient.toast) ABClient.toast.show('خطای ارتباط با سرور.', 'error');
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
       });
     });
   });

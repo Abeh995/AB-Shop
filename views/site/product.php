@@ -188,7 +188,21 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
                 <?php endif; ?>
             </div>
 
-            <?php if ($totalStock > 0): ?>
+            <?php
+            $notifyEnabled = !empty($stockNotifySettings['enabled']);
+            $socialProofMin = (int) ($stockNotifySettings['social_proof_min'] ?? 3);
+            $initialVariantId = $selectedVariant ? (int) $selectedVariant['id'] : null;
+            $initialSubscribed = $initialVariantId !== null
+                ? !empty($customerSubscriptions['variants'][$initialVariantId])
+                : !empty($customerSubscriptions['any']);
+            $initialTargetWaitlistCount = $initialVariantId !== null
+                ? (int) ($waitlistCounts['variants'][$initialVariantId] ?? 0)
+                : (int) ($waitlistCounts['total'] ?? 0);
+            $showSocialProof = $notifyEnabled && ($initialTargetWaitlistCount >= $socialProofMin);
+            $isInitialOutOfStock = $initialVariantStock <= 0;
+            ?>
+
+            <?php if ($totalStock > 0 || $hasVariants): ?>
             <form id="addToCartForm" method="post" action="/ajax/cart_add.php" data-ab-async-form="cart-add">
                 <?= csrfField() ?>
                 <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
@@ -201,30 +215,34 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
                     </div>
                     <div class="variant-options" id="variantOptions" data-ab-variant-group>
                         <?php foreach ($variants as $v):
+                            $vid = (int) $v['id'];
                             $label = trim(($v['size'] ?? '') . ' ' . ($v['color'] ?? ''));
-                            $disabled = (int) $v['stock'] <= 0;
-                            $isSelected = ($selectedVariant && (int) $v['id'] === (int) $selectedVariant['id']);
+                            $isOut = (int) $v['stock'] <= 0;
+                            $isSelected = ($selectedVariant && $vid === (int) $selectedVariant['id']);
                             $vPrice = $v['price_override'] !== null ? (float) $v['price_override'] : (float) $finalPrice;
                             $vHasDiscount = ($basePrice > 0 && $vPrice < $basePrice);
                             $vOldFormatted = $vHasDiscount ? formatPrice($basePrice) : '';
                             $vDiscountPct = $vHasDiscount ? (int) round((($basePrice - $vPrice) / $basePrice) * 100) : 0;
                             $swatchClass = $resolveSwatchClass($label);
+                            $vSubscribed = !empty($customerSubscriptions['variants'][$vid]);
+                            $vWaitlistCount = (int) ($waitlistCounts['variants'][$vid] ?? 0);
                         ?>
-                        <label class="variant-chip <?= $disabled ? 'disabled' : '' ?> <?= $isSelected ? 'selected' : '' ?>">
-                            <input type="radio" name="variant_id" value="<?= (int) $v['id'] ?>"
-                                   <?= $disabled ? 'disabled' : '' ?>
+                        <label class="variant-chip <?= $isOut ? 'disabled is-out-of-stock' : '' ?> <?= $isSelected ? 'selected' : '' ?>">
+                            <input type="radio" name="variant_id" value="<?= $vid ?>"
                                    <?= $isSelected ? 'checked' : '' ?>
                                    data-stock="<?= (int) $v['stock'] ?>"
                                    data-price="<?= (float) $vPrice ?>"
                                    data-price-formatted="<?= formatPrice($vPrice) ?>"
                                    data-old-price-formatted="<?= e($vOldFormatted) ?>"
                                    data-discount-percent="<?= (int) $vDiscountPct ?>"
-                                   data-label="<?= e($label ?: 'استاندارد') ?>">
+                                   data-label="<?= e($label ?: 'استاندارد') ?>"
+                                   data-subscribed="<?= $vSubscribed ? '1' : '0' ?>"
+                                   data-waitlist-count="<?= $vWaitlistCount ?>">
                             <?php if ($swatchClass !== ''): ?>
                                 <span class="pdp-swatch pdp-swatch--<?= e($swatchClass) ?>" aria-hidden="true"></span>
                             <?php endif; ?>
                             <span class="variant-chip-text"><?= e($label ?: 'استاندارد') ?></span>
-                            <?php if ($disabled): ?>
+                            <?php if ($isOut): ?>
                                 <span class="variant-chip-badge">ناموجود</span>
                             <?php endif; ?>
                         </label>
@@ -233,7 +251,7 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
                 </div>
                 <?php endif; ?>
 
-                <div class="pdp-purchase-row">
+                <div class="pdp-purchase-row" id="pdpPurchaseRow" <?= $isInitialOutOfStock ? 'hidden' : '' ?>>
                     <?php site_component('qty_stepper', [
                         'id' => 'productQtyInput',
                         'name' => 'qty',
@@ -243,13 +261,77 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
                         'ariaLabel' => 'تعداد سفارش محصول',
                     ]); ?>
 
-                    <button type="submit" id="addToCartBtn" class="c-btn c-btn--primary pdp-cta-btn" <?= ($selectedVariant && (int) $selectedVariant['stock'] <= 0) ? 'disabled' : '' ?>>
-                        <?= ($selectedVariant && (int) $selectedVariant['stock'] <= 0) ? 'این گزینه ناموجود است' : 'افزودن به سبد خرید' ?>
+                    <button type="submit" id="addToCartBtn" class="c-btn c-btn--primary pdp-cta-btn" <?= $isInitialOutOfStock ? 'disabled' : '' ?>>
+                        <?= $isInitialOutOfStock ? 'این گزینه ناموجود است' : 'افزودن به سبد خرید' ?>
                     </button>
                 </div>
             </form>
-            <?php else: ?>
+            <?php endif; ?>
+
+            <?php if ($notifyEnabled): ?>
+            <div class="pdp-notify-box"
+                 id="pdpNotifyBox"
+                 data-ab-stock-notify
+                 data-product-id="<?= (int) $product['id'] ?>"
+                 data-redirect="<?= e('/product/' . $product['slug']) ?>"
+                 data-social-proof-min="<?= $socialProofMin ?>"
+                 data-csrf="<?= e(csrfToken()) ?>"
+                 <?= $isInitialOutOfStock ? '' : 'hidden' ?>>
+                <div class="pdp-notify-head">
+                    <span class="pdp-notify-title" id="pdpNotifyTitle">
+                        <?= $hasVariants && $initialVariantId !== null
+                            ? 'گزینه «' . e($selectedVariantLabel) . '» فعلاً ناموجود است'
+                            : 'این محصول در حال حاضر ناموجود است' ?>
+                    </span>
+                    <span class="pdp-notify-social" id="pdpNotifySocial" <?= $showSocialProof ? '' : 'hidden' ?>>
+                        <?= toPersianDigits((string) $initialTargetWaitlistCount) ?> نفر منتظر موجود شدن هستند
+                    </span>
+                </div>
+                <p class="pdp-notify-desc">به محض شارژ مجدد انبار، از طریق پیامک و ایمیل به شما خبر می‌دهیم.</p>
+                <div class="pdp-notify-actions">
+                    <button type="button"
+                            id="pdpNotifyBtn"
+                            class="c-btn <?= $initialSubscribed ? 'c-btn--outline is-subscribed' : 'c-btn--primary' ?> c-btn--block pdp-notify-btn"
+                            data-variant-id="<?= $initialVariantId !== null ? $initialVariantId : '' ?>"
+                            data-subscribed="<?= $initialSubscribed ? '1' : '0' ?>">
+                        <?= $initialSubscribed ? 'در لیست انتظار هستید (لغو اطلاع‌رسانی)' : 'موجود شد خبرم کن' ?>
+                    </button>
+
+                    <?php if ($totalStock <= 0 && $hasVariants): ?>
+                    <button type="button"
+                            id="pdpNotifyAnyBtn"
+                            class="c-btn c-btn--outline c-btn--block pdp-notify-any-btn <?= !empty($customerSubscriptions['any']) ? 'is-subscribed' : '' ?>"
+                            data-variant-id=""
+                            data-subscribed="<?= !empty($customerSubscriptions['any']) ? '1' : '0' ?>">
+                        <?= !empty($customerSubscriptions['any'])
+                            ? 'در انتظار موجودی هر سایز/رنگی هستید (لغو)'
+                            : 'هر سایز یا رنگی موجود شد خبرم کن' ?>
+                    </button>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php elseif ($totalStock <= 0 && !$hasVariants): ?>
                 <button type="button" class="c-btn c-btn--outline c-btn--block" disabled>در حال حاضر ناموجود</button>
+            <?php endif; ?>
+
+            <?php if (!empty($inStockAlternatives)): ?>
+            <div class="pdp-alt-box" id="pdpAltBox" <?= $isInitialOutOfStock ? '' : 'hidden' ?>>
+                <div class="pdp-alt-title">پیشنهادهای مشابه موجود در انبار</div>
+                <div class="pdp-alt-grid">
+                    <?php foreach ($inStockAlternatives as $alt):
+                        $altPrice = effectivePrice($alt);
+                        $altThumb = !empty($alt['image']) ? UPLOAD_URL . $alt['image'] : '/assets/img/placeholder-sock.svg';
+                    ?>
+                    <a href="/product/<?= e($alt['slug']) ?>" class="pdp-alt-card">
+                        <img src="<?= e($altThumb) ?>" alt="<?= e($alt['name']) ?>" class="pdp-alt-img" loading="lazy" width="56" height="56">
+                        <div class="pdp-alt-meta">
+                            <span class="pdp-alt-name"><?= e($alt['name']) ?></span>
+                            <span class="pdp-alt-price"><?= formatPrice($altPrice) ?></span>
+                        </div>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
             <?php endif; ?>
 
             <!-- Trust & Shipping Micro-Badges -->

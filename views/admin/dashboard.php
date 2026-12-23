@@ -373,6 +373,10 @@ if (!empty($pathCoords)) {
                         <span class="dash-tile-icon">💬</span>
                         <span>الگوهای پیامک</span>
                     </a>
+                    <a href="stock_notifications.php" class="dash-tile">
+                        <span class="dash-tile-icon">🔔</span>
+                        <span>لیست انتظار موجودی</span>
+                    </a>
                 </div>
             </div>
 

@@ -348,6 +348,22 @@
         { "name": "seoGenerateEnglishSlug", "params": ["string $persianText"], "returns": "string" },
         { "name": "sanitizeEnglishSlug", "params": ["string $slug", "string $fallback = ''"], "returns": "string" }
       ]
+    },
+    {
+      "module": "StockNotification",
+      "path": "app/services/StockNotificationService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت لیست انتظار موجودی کالا، ارسال دسته‌ای پیامک و ایمیل هنگام شارژ انبار و گزارش تقاضای محصولات ناموجود",
+      "functions": [
+        { "name": "subscribe", "params": ["int $customerId", "int $productId", "?int $variantId = null"], "returns": "array" },
+        { "name": "unsubscribe", "params": ["int $customerId", "int $productId", "?int $variantId = null"], "returns": "array" },
+        { "name": "handleStockRestored", "params": ["int $productId", "array $restoredVariantIds = []", "bool $isOrderRestore = false"], "returns": "array" },
+        { "name": "dispatchPendingManual", "params": ["int $productId", "?int $variantId = null", "int $limit = 20"], "returns": "array" },
+        { "name": "getDemandLeaderboard", "params": ["string $search = ''", "int $limit = 50"], "returns": "array" },
+        { "name": "getQueueList", "params": ["array $filters = []", "int $page = 1", "int $perPage = 25"], "returns": "array" },
+        { "name": "getSettings", "params": [], "returns": "array" },
+        { "name": "saveSettings", "params": ["array $input"], "returns": "array" }
+      ]
     }
   ],
   "ajax": [

@@ -227,6 +227,16 @@
       "description": "مدیریت پترن‌های پیامکی رویدادمحور"
     },
     {
+      "slug": "stock_notifications",
+      "path": "views/admin/stock_notifications.php",
+      "controller": "app/controllers/admin/stock_notifications.php",
+      "partials_dir": null,
+      "status": "v2",
+      "css": ["assets/css/admin-stock-notifications.css"],
+      "js": [],
+      "description": "مدیریت لیست انتظار موجودی کالا، گزارش تقاضا و تنظیمات پیامک و ایمیل موجود شدن"
+    },
+    {
       "slug": "sms_pattern_edit",
       "path": "views/admin/sms_pattern_edit.php",
       "controller": "app/controllers/admin/sms_pattern_edit.php",
@@ -529,6 +539,7 @@
     { "type": "css_module", "path": "assets/css/admin-settings.css" },
     { "type": "css_module", "path": "assets/css/admin-shipping.css" },
     { "type": "css_module", "path": "assets/css/admin-sms.css" },
+    { "type": "css_module", "path": "assets/css/admin-stock-notifications.css" },
     { "type": "js_module", "path": "assets/js/admin-ai-settings.js" },
     { "type": "js_module", "path": "assets/js/admin-c2c.js" },
     { "type": "js_module", "path": "assets/js/admin-categories.js" },

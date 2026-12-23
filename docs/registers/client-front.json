@@ -704,6 +704,12 @@
       "selector": "[data-ab-hero-deck]",
       "path": "assets/js/client/hero-deck.js",
       "description": "دک کارت سه‌بعدی هیرو خانه در دسکتاپ با کلیک/کیبورد/Tilt و همگام‌سازی دات روی Scroll-Snap موبایل"
+    },
+    {
+      "name": "stock-notify",
+      "selector": "[data-ab-stock-notify]",
+      "path": "assets/js/client/product.js",
+      "description": "ثبت و لغو تک‌کلیکی درخواست اطلاع‌رسانی موجود شدن محصول یا واریانت خاص"
     }
   ]
 }

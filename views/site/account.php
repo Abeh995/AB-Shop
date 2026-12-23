@@ -158,6 +158,35 @@ require APP_ROOT . '/views/layout/header.php';
                     <a href="/cart" class="c-btn c-btn--primary c-btn--block c-mt-3">تکمیل و نهایی کردن خرید</a>
                 <?php endif; ?>
             </div>
+
+            <div class="customer-card c-mt-4">
+                <div class="customer-card-header">
+                    <h2>لیست انتظار موجودی</h2>
+                </div>
+                <?php if (empty($waitlistItems)): ?>
+                    <p class="c-text-muted c-text-sm c-mb-0">محصولی در لیست انتظار شما ثبت نشده است.</p>
+                <?php else: ?>
+                    <div class="account-cart-items">
+                        <?php foreach ($waitlistItems as $wi):
+                            $wLabel = trim(($wi['variant_size'] ?? '') . ' ' . ($wi['variant_color'] ?? ''));
+                        ?>
+                            <div class="account-cart-row account-waitlist-row">
+                                <div class="account-waitlist-meta">
+                                    <a href="/product/<?= e($wi['product_slug']) ?>" class="account-cart-name account-waitlist-link"><?= e($wi['product_name']) ?></a>
+                                    <small class="c-text-muted"><?= e($wLabel ?: 'هر سایز / رنگ موجود') ?></small>
+                                </div>
+                                <form method="post" action="/account" data-no-pjax>
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="form_action" value="cancel_waitlist">
+                                    <input type="hidden" name="product_id" value="<?= (int) $wi['product_id'] ?>">
+                                    <input type="hidden" name="variant_id" value="<?= $wi['variant_id'] !== null ? (int) $wi['variant_id'] : '' ?>">
+                                    <button type="submit" class="c-btn c-btn--outline c-btn--sm">لغو</button>
+                                </form>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
         </aside>
     </div>
 </div>

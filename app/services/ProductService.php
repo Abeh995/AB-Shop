@@ -458,6 +458,11 @@ function saveProduct(array $data, array $files, int $adminId): array
         // Price/cost audits run after commit because PricingService manages its own transaction.
         // ------------------------------------------
         $pendingVariantCostChanges = [];
+        $restoredVariantIds = [];
+        $simpleProductRestored = false;
+        if ($existingProduct && !$hasVariants && (int) ($existingProduct['stock'] ?? 0) <= 0 && $stock > 0) {
+            $simpleProductRestored = true;
+        }
         $pdo->beginTransaction();
         try {
             $existingVariantsStmt = $pdo->prepare("SELECT * FROM product_variants WHERE product_id = ? FOR UPDATE");
@@ -488,8 +493,12 @@ function saveProduct(array $data, array $files, int $adminId): array
                     if ($sz === '' && $cl === '') continue;
 
                     if ($existingId && isset($oldVariantsById[$existingId])) {
+                        $oldVarStock = (int) ($oldVariantsById[$existingId]['stock'] ?? 0);
                         $pdo->prepare("UPDATE product_variants SET size=?, color=?, stock=?, is_default=? WHERE id=? AND product_id=?")
                             ->execute([$sz ?: null, $cl ?: null, $st, $isDefault, $existingId, $productId]);
+                        if ($oldVarStock <= 0 && $st > 0) {
+                            $restoredVariantIds[] = $existingId;
+                        }
 
                         $oldVariant = $oldVariantsById[$existingId];
                         $oldVcp = $oldVariant['cost_price'] !== null ? (int) $oldVariant['cost_price'] : null;
@@ -505,6 +514,9 @@ function saveProduct(array $data, array $files, int $adminId): array
                         $vstmt = $pdo->prepare("INSERT INTO product_variants (product_id, size, color, stock, cost_price, is_default) VALUES (?,?,?,?,NULL,?)");
                         $vstmt->execute([$productId, $sz ?: null, $cl ?: null, $st, $isDefault]);
                         $newVId = (int) $pdo->lastInsertId();
+                        if ($st > 0) {
+                            $restoredVariantIds[] = $newVId;
+                        }
                         if ($vcp !== null) {
                             $pendingVariantCostChanges[] = [$newVId, (float) $vcp, 'ثبت اولیه قیمت تمام‌شده واریانت'];
                         }
@@ -533,6 +545,14 @@ function saveProduct(array $data, array $files, int $adminId): array
 
         foreach ($pendingVariantCostChanges as [$vId, $vCost, $reason]) {
             recordPriceChange($productId, $vId, 'cost_price', 'direct_value', $vCost, $adminId, $reason);
+        }
+
+        if ($existingProduct && class_exists('StockNotificationService')) {
+            if ($hasVariants && !empty($restoredVariantIds)) {
+                StockNotificationService::handleStockRestored($productId, $restoredVariantIds, false);
+            } elseif (!$hasVariants && $simpleProductRestored) {
+                StockNotificationService::handleStockRestored($productId, [], false);
+            }
         }
 
         // ------------------------------------------
@@ -677,26 +697,45 @@ function quickUpdateProductStock(int $productId, array $variantStocks = [], ?int
         $existingVariants = $vStmt->fetchAll();
 
         $totalEffectiveStock = 0;
+        $restoredVariantIds = [];
+        $simpleProductRestored = false;
         if (!empty($existingVariants)) {
             $updateVStmt = $pdo->prepare("UPDATE product_variants SET stock = ? WHERE id = ? AND product_id = ?");
             foreach ($existingVariants as $ev) {
                 $vid = (int)$ev['id'];
+                $oldVarStock = (int)$ev['stock'];
                 if (isset($variantStocks[$vid])) {
                     $newStock = max(0, (int)$variantStocks[$vid]);
                     $updateVStmt->execute([$newStock, $vid, $productId]);
                     $totalEffectiveStock += $newStock;
+                    if ($oldVarStock <= 0 && $newStock > 0) {
+                        $restoredVariantIds[] = $vid;
+                    }
                 } else {
-                    $totalEffectiveStock += (int)$ev['stock'];
+                    $totalEffectiveStock += $oldVarStock;
                 }
             }
             $pdo->prepare("UPDATE products SET stock = 0, updated_at = NOW() WHERE id = ?")->execute([$productId]);
         } else {
+            $oldParentStock = (int)($prod['stock'] ?? 0);
             $newStock = max(0, (int)($parentStock ?? 0));
             $pdo->prepare("UPDATE products SET stock = ?, updated_at = NOW() WHERE id = ?")->execute([$newStock, $productId]);
             $totalEffectiveStock = $newStock;
+            if ($oldParentStock <= 0 && $newStock > 0) {
+                $simpleProductRestored = true;
+            }
         }
 
         $pdo->commit();
+
+        if (class_exists('StockNotificationService')) {
+            if (!empty($existingVariants) && !empty($restoredVariantIds)) {
+                StockNotificationService::handleStockRestored($productId, $restoredVariantIds, false);
+            } elseif (empty($existingVariants) && $simpleProductRestored) {
+                StockNotificationService::handleStockRestored($productId, [], false);
+            }
+        }
+
         return [
             'ok' => true,
             'effective_stock' => $totalEffectiveStock,

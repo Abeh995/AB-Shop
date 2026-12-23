@@ -396,6 +396,14 @@
       "csrf": true,
       "params": ["?string $code", "?string $action"],
       "response": "json{ok: bool, redirect?: string, wait_seconds?: int, message?: string}"
+    },
+    {
+      "name": "stockNotifyToggle",
+      "path": "ajax/stock_notify_toggle.php",
+      "method": "POST",
+      "csrf": true,
+      "params": ["int $product_id", "?int $variant_id", "string $action"],
+      "response": "json{ok: bool, subscribed: bool, target_count: int, total_count: int, social_proof_min: int, message: string}"
     }
   ]
 }
