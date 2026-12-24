@@ -151,14 +151,32 @@
       "module": "Tag",
       "path": "app/services/TagService.php",
       "sensitivity": "standard",
-      "description": "مدیریت برچسب‌های محصولات",
+      "description": "مدیریت برچسب‌های محصولات، ادغام گروهی و کالاهای متصل",
       "functions": [
-        { "name": "getAllWithCounts", "params": ["?string $search = null"], "returns": "array" },
+        { "name": "getAllWithCounts", "params": ["?string $search = null", "string $sort = 'popular'"], "returns": "array" },
         { "name": "getStats", "params": [], "returns": "array" },
         { "name": "getById", "params": ["int $id"], "returns": "?array" },
+        { "name": "getConnectedProducts", "params": ["int $tagId", "int $limit = 8"], "returns": "array" },
         { "name": "save", "params": ["array $data", "?int $id = null"], "returns": "array" },
         { "name": "delete", "params": ["int $id"], "returns": "array" },
+        { "name": "bulkDelete", "params": ["array $ids"], "returns": "array" },
+        { "name": "mergeTags", "params": ["array $sourceIds", "int $targetId"], "returns": "array" },
         { "name": "cleanupUnused", "params": [], "returns": "array" }
+      ]
+    },
+    {
+      "module": "SpecPreset",
+      "path": "app/services/SpecPresetService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت مقادیر پیش‌فرض مشخصات فنی محصولات (ارتفاع ساق، الیاف، فصل)",
+      "functions": [
+        { "name": "getGroupedPresets", "params": [], "returns": "array" },
+        { "name": "getStats", "params": [], "returns": "array" },
+        { "name": "getById", "params": ["int $id"], "returns": "?array" },
+        { "name": "savePreset", "params": ["array $data", "?int $id = null"], "returns": "array" },
+        { "name": "toggleActive", "params": ["int $id"], "returns": "array" },
+        { "name": "reorderPresets", "params": ["string $specKey", "array $orderedIds"], "returns": "array" },
+        { "name": "deletePreset", "params": ["int $id"], "returns": "array" }
       ]
     },
     {
@@ -380,6 +398,12 @@
       "path": "ajax/admin_ai_gemini.php",
       "method": "POST",
       "description": "پیشنهاد هوشمند عنوان، توضیحات، برچسب و سئوی محصول با Gemini"
+    },
+    {
+      "name": "admin_tags",
+      "path": "ajax/admin_tags.php",
+      "method": "GET|POST",
+      "description": "عملیات AJAX برچسب‌ها (افزودن/ویرایش سریع، کالاهای متصل، حذف و ادغام گروهی) و مشخصات فنی"
     }
   ]
 }

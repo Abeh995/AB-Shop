@@ -7,6 +7,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.54.0 — 2026-12-24
+
+### Admin Tags & Spec Presets Dual-Viewport Workstation (`admin/tags.php`)
+
+- **2-Tab Segmented Workstation (`views/admin/tags.php`, `views/admin/tags_partials/*`, `app/controllers/admin/tags.php`)**:
+  - Split `admin/tags.php` into `?tab=tags` (Catalog Tags) and `?tab=specs` (Technical Spec Presets) with a compact above-the-fold KPI strip on both Desktop (`1440px`) and Mobile (`390px`).
+  - Added **Inline Quick-Add** with live slug auto-generation and SEO URL preview (`/tag/...`), **Desktop Split-View Inspector** with lazy AJAX connected products preview and one-click URL copy, and **Mobile Full-Info Cards** (no hidden columns) with full-screen slide-in detail view.
+  - Added **Bulk Actions** floating bar supporting transactional **Bulk Delete** and **Tag Merge** (`TagService::mergeTags()`).
+- **Spec Presets Studio (`app/services/SpecPresetService.php`, `ajax/admin_tags.php`)**:
+  - Added full CRUD, active/inactive toggle, group filter pills, inline quick-add, and in-place sorting for `product_spec_presets`.
+- **ABKit & Register Updates (`assets/css/admin-components.css`, `assets/css/admin-tags.css`, `assets/js/admin-tags.js`, `docs/registers/admin-*.json`)**:
+  - Fixed mobile `dialog.ab-modal--sm/--lg/--xl` specificity override in `admin-components.css` so bottom-sheet modals span `100%` width on `< 40rem` viewports.
+  - Registered `SpecPresetService`, `ajax/admin_tags.php`, `admin-tags.css`, and `tags_partials` in `admin-front.json` and `admin-back.json`.
+
+---
+
 ## 1.53.1 — 2026-12-24
 
 ### Admin Categories ABKit v2 Dual-Viewport UI/UX Redesign

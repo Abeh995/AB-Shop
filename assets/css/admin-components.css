@@ -1372,7 +1372,10 @@
 
   /* Bottom sheet on mobile viewport (< 40rem) */
   @media (width < 40rem) {
-    dialog.ab-modal {
+    dialog.ab-modal,
+    dialog.ab-modal.ab-modal--sm,
+    dialog.ab-modal.ab-modal--lg,
+    dialog.ab-modal.ab-modal--xl {
       margin-block-end: 0;
       margin-inline: 0;
       width: 100%;

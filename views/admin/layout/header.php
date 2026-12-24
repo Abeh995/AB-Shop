@@ -43,6 +43,7 @@ $pageCssMap = [
     'products.php'              => '/assets/css/admin-products.css',
     'product_edit.php'          => '/assets/css/admin-products.css',
     'categories.php'            => '/assets/css/admin-categories.css',
+    'tags.php'                  => '/assets/css/admin-tags.css',
     'pricing.php'               => '/assets/css/admin-pricing.css',
     'gift_items.php'            => '/assets/css/admin-gift-items.css',
     'gift_item_edit.php'        => '/assets/css/admin-gift-items.css',

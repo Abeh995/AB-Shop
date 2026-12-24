@@ -94,9 +94,11 @@
       "slug": "tags",
       "path": "views/admin/tags.php",
       "controller": "app/controllers/admin/tags.php",
+      "partials_dir": "views/admin/tags_partials",
       "status": "v2",
+      "css": ["assets/css/admin-tags.css"],
       "js": ["assets/js/admin-tags.js"],
-      "description": "مدیریت برچسب‌های محصولات و پاکسازی برچسب‌های بدون استفاده"
+      "description": "ایستگاه کاری برچسب‌ها (Split-View Inspector، افزودن سریع، ادغام) و مدیریت مشخصات فنی (Spec Presets)"
     },
     {
       "slug": "pricing",
