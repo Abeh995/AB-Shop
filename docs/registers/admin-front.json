@@ -81,6 +81,16 @@
       "description": "مدیریت پس‌زمینه‌های اختصاصی و قوانین نمایش پس‌زمینه محصولات"
     },
     {
+      "slug": "media",
+      "path": "views/admin/media.php",
+      "controller": "app/controllers/admin/media.php",
+      "partials_dir": "views/admin/media_partials",
+      "status": "v2",
+      "css": ["assets/css/admin-media.css"],
+      "js": ["assets/js/admin-media-studio.js", "assets/js/admin-media.js", "assets/js/admin-media-picker.js"],
+      "description": "گالری مرکزی رسانه، بازرس دسکتاپ و موبایل، استودیو ویرایش تصویر (Out-Padding شفاف) و حذف پس‌زمینه با Gemini AI"
+    },
+    {
       "slug": "categories",
       "path": "views/admin/categories.php",
       "controller": "app/controllers/admin/categories.php",

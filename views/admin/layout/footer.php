@@ -26,6 +26,7 @@ $showBottomNav = function_exists('shouldShowAdminBottomNav') ? shouldShowAdminBo
 <?php endif; ?>
 
 <script src="<?= e(asset('/assets/js/admin-image-optimizer.js')) ?>"></script>
+<script src="<?= e(asset('/assets/js/admin-media-picker.js')) ?>"></script>
 <script src="<?= e(asset('/assets/js/admin.js')) ?>"></script>
 <?php if (!empty($pageScripts)): ?>
     <?php foreach ((array)$pageScripts as $script): ?>

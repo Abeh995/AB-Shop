@@ -6,6 +6,7 @@
  */
 
 const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_DEFAULT_IMAGE_MODEL = 'gemini-2.5-flash-image';
 const GEMINI_OFFICIAL_BASE_URL = 'https://generativelanguage.googleapis.com';
 const GEMINI_MAX_IMAGE_BYTES = 4194304; // 4 MB raw binary limit
 
@@ -41,7 +42,7 @@ function isGeminiConfigured(): bool
  */
 function getGeminiSettings(bool $includeSecret = false): array
 {
-    $keys = ['gemini_enabled', 'gemini_model', 'gemini_endpoint', 'gemini_connection_mode', 'gemini_allow_system_dns_fallback', 'gemini_api_key_enc'];
+    $keys = ['gemini_enabled', 'gemini_model', 'gemini_image_model', 'gemini_endpoint', 'gemini_connection_mode', 'gemini_allow_system_dns_fallback', 'gemini_api_key_enc'];
     $values = [];
 
     try {
@@ -61,6 +62,11 @@ function getGeminiSettings(bool $includeSecret = false): array
         $model = GEMINI_DEFAULT_MODEL;
     }
 
+    $imageModel = trim((string) ($values['gemini_image_model'] ?? ''));
+    if ($imageModel === '') {
+        $imageModel = GEMINI_DEFAULT_IMAGE_MODEL;
+    }
+
     $endpoint = rtrim(trim((string) ($values['gemini_endpoint'] ?? '')), '/');
     $rawMode = trim((string) ($values['gemini_connection_mode'] ?? ''));
     $connectionMode = in_array($rawMode, ['doh', 'proxy'], true) ? $rawMode : 'doh';
@@ -71,6 +77,7 @@ function getGeminiSettings(bool $includeSecret = false): array
     $result = [
         'gemini_enabled'                   => $enabled,
         'gemini_model'                     => $model,
+        'gemini_image_model'               => $imageModel,
         'gemini_endpoint'                  => $endpoint,
         'gemini_connection_mode'           => $connectionMode,
         'gemini_allow_system_dns_fallback' => $allowSystemFallback,
@@ -268,7 +275,7 @@ function executeGeminiCurlRequest(string $url, array $curlOpts, bool $useDoh, bo
 /**
  * Execute a POST request against Gemini's generateContent API using x-goog-api-key header.
  */
-function callGeminiGenerateContent(array $payload, int $timeout = 35): array
+function callGeminiGenerateContent(array $payload, int $timeout = 35, ?string $modelOverride = null): array
 {
     if (!function_exists('curl_init')) {
         return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'افزونه cURL روی سرور فعال نیست.'];
@@ -280,10 +287,11 @@ function callGeminiGenerateContent(array $payload, int $timeout = 35): array
         return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'کلید API جمنای تنظیم نشده است.'];
     }
 
+    $targetModel = ($modelOverride !== null && trim($modelOverride) !== '') ? trim($modelOverride) : $settings['gemini_model'];
     $transport = resolveGeminiTransport($settings);
     try {
         $customBase = $transport['use_doh'] ? '' : $transport['base_url'];
-        $url = resolveGeminiEndpointUrl($settings['gemini_model'], $customBase);
+        $url = resolveGeminiEndpointUrl($targetModel, $customBase);
     } catch (InvalidArgumentException $e) {
         return ['ok' => false, 'status' => 0, 'data' => null, 'error' => $e->getMessage()];
     }
@@ -1002,4 +1010,181 @@ function normalizeGeminiTagKey(string $text): string
     $clean = str_replace(['ي', 'ك', '‌'], ['ی', 'ک', ' '], trim($text));
     $clean = preg_replace('/\s+/u', ' ', $clean) ?? $clean;
     return mb_strtolower(trim($clean), 'UTF-8');
+}
+
+/**
+ * Edit or remove background of an image using Gemini Image Generation/Editing model.
+ *
+ * @return array{ok: bool, image_base64: string, mime_type: string, model: string, elapsed_ms: int, error: string}
+ */
+function geminiEditMediaImage(string $imageBase64, string $mimeType, string $refinePrompt = '', string $mode = 'remove_bg'): array
+{
+    $startedAt = microtime(true);
+    if (!isGeminiConfigured()) {
+        return ['ok' => false, 'image_base64' => '', 'mime_type' => '', 'model' => '', 'elapsed_ms' => 0, 'error' => 'هوش مصنوعی Gemini فعال یا پیکربندی نشده است.'];
+    }
+
+    $cleanBase64 = trim($imageBase64);
+    if (preg_match('/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.*)$/s', $cleanBase64, $m)) {
+        $mimeType = $m[1];
+        $cleanBase64 = $m[2];
+    }
+    $cleanBase64 = preg_replace('/\s+/', '', $cleanBase64) ?? '';
+    if ($cleanBase64 === '') {
+        return ['ok' => false, 'image_base64' => '', 'mime_type' => '', 'model' => '', 'elapsed_ms' => 0, 'error' => 'داده تصویر ارسالی معتبر نیست.'];
+    }
+
+    $settings = getGeminiSettings(false);
+    $imageModel = $settings['gemini_image_model'] ?: GEMINI_DEFAULT_IMAGE_MODEL;
+
+    $baseInstruction = "You are a precision e-commerce product photo studio editor. "
+        . "Isolate the main product (sock / apparel / item) cleanly with razor-sharp, natural edges, preserving every texture, knit pattern, logo, and color of the product accurately. "
+        . "Place the isolated product on a completely uniform, pure solid #FFFFFF white background (or transparent alpha if supported) with NO shadows, NO reflections, NO extra objects, and NO cropping of the product itself.";
+
+    $extra = trim($refinePrompt);
+    if ($mode === 'custom' && $extra !== '') {
+        $instruction = $extra . "\n\nKeep the product natural and clean for e-commerce display.";
+    } elseif ($extra !== '') {
+        $instruction = $baseInstruction . "\n\nAdditional refinement instruction from user: " . $extra;
+    } else {
+        $instruction = $baseInstruction;
+    }
+
+    $payload = [
+        'contents' => [
+            [
+                'role' => 'user',
+                'parts' => [
+                    ['text' => $instruction],
+                    [
+                        'inline_data' => [
+                            'mime_type' => $mimeType ?: 'image/png',
+                            'data'      => $cleanBase64,
+                        ],
+                    ],
+                ],
+            ],
+        ],
+        'generationConfig' => [
+            'responseModalities' => ['IMAGE', 'TEXT'],
+        ],
+    ];
+
+    $res = callGeminiGenerateContent($payload, 90, $imageModel);
+    $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
+
+    if (!$res['ok']) {
+        return [
+            'ok'           => false,
+            'image_base64' => '',
+            'mime_type'    => '',
+            'model'        => $imageModel,
+            'elapsed_ms'   => $elapsedMs,
+            'error'        => (string) ($res['error'] ?? 'خطا در ارتباط با مدل ویرایش تصویر Gemini.'),
+        ];
+    }
+
+    $candidates = $res['data']['candidates'] ?? [];
+    $parts = $candidates[0]['content']['parts'] ?? [];
+    foreach ($parts as $part) {
+        $inline = $part['inlineData'] ?? $part['inline_data'] ?? null;
+        if (is_array($inline) && !empty($inline['data'])) {
+            return [
+                'ok'           => true,
+                'image_base64' => (string) $inline['data'],
+                'mime_type'    => (string) ($inline['mimeType'] ?? $inline['mime_type'] ?? 'image/png'),
+                'model'        => $imageModel,
+                'elapsed_ms'   => $elapsedMs,
+                'error'        => '',
+            ];
+        }
+    }
+
+    $textHint = '';
+    foreach ($parts as $part) {
+        if (!empty($part['text'])) {
+            $textHint = trim((string) $part['text']);
+            break;
+        }
+    }
+
+    return [
+        'ok'           => false,
+        'image_base64' => '',
+        'mime_type'    => '',
+        'model'        => $imageModel,
+        'elapsed_ms'   => $elapsedMs,
+        'error'        => $textHint !== ''
+            ? 'مدل تصویری برنگرداند (' . mb_substr($textHint, 0, 120, 'UTF-8') . '). مطمئن شوید مدل ویرایش تصویر انتخاب‌شده از خروجی تصویر پشتیبانی می‌کند.'
+            : 'مدل خروجی تصویری برنگرداند. مدل تنظیم‌شده (' . $imageModel . ') را در بخش تنظیمات AI بررسی کنید.',
+    ];
+}
+
+/**
+ * Generate concise Persian SEO title and alt_text for a media asset using Gemini.
+ *
+ * @return array{ok: bool, title: string, alt_text: string, error: string}
+ */
+function geminiGenerateMediaAltText(string $absPath): array
+{
+    if (!isGeminiConfigured()) {
+        return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'هوش مصنوعی Gemini فعال نیست.'];
+    }
+    if (!is_file($absPath)) {
+        return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'فایل تصویر یافت نشد.'];
+    }
+
+    $raw = @file_get_contents($absPath);
+    if ($raw === false || strlen($raw) > GEMINI_MAX_IMAGE_BYTES) {
+        return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'حجم فایل برای تحلیل Gemini بیش از حد مجاز است.'];
+    }
+
+    $finfo = function_exists('finfo_open') ? @finfo_open(FILEINFO_MIME_TYPE) : false;
+    $mime = $finfo ? (string) @finfo_file($finfo, $absPath) : 'image/webp';
+    if ($finfo) {
+        @finfo_close($finfo);
+    }
+
+    $prompt = "Analyze this e-commerce image (typically socks, apparel, or store banner) and return strictly JSON with two Persian keys:\n"
+        . "- \"title\": Short descriptive Persian title (3 to 7 words)\n"
+        . "- \"alt_text\": SEO-friendly Persian alt text describing the visual item, color, pattern, and style (6 to 14 words, no keyword stuffing).";
+
+    $payload = [
+        'contents' => [
+            [
+                'role' => 'user',
+                'parts' => [
+                    ['text' => $prompt],
+                    [
+                        'inline_data' => [
+                            'mime_type' => $mime ?: 'image/webp',
+                            'data'      => base64_encode($raw),
+                        ],
+                    ],
+                ],
+            ],
+        ],
+        'generationConfig' => [
+            'temperature'      => 0.25,
+            'responseMimeType' => 'application/json',
+        ],
+    ];
+
+    $res = callGeminiGenerateContent($payload, 35);
+    if (!$res['ok']) {
+        return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => (string) ($res['error'] ?? 'خطا در تحلیل تصویر')];
+    }
+
+    $text = (string) ($res['data']['candidates'][0]['content']['parts'][0]['text'] ?? '');
+    $parsed = json_decode($text, true);
+    if (!is_array($parsed)) {
+        return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'پاسخ JSON معتبر از Gemini دریافت نشد.'];
+    }
+
+    return [
+        'ok'       => true,
+        'title'    => mb_substr(trim((string) ($parsed['title'] ?? '')), 0, 180, 'UTF-8'),
+        'alt_text' => mb_substr(trim((string) ($parsed['alt_text'] ?? '')), 0, 250, 'UTF-8'),
+        'error'    => '',
+    ];
 }

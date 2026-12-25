@@ -64,8 +64,9 @@ $bannerUrl = heroBannerImageUrl();
                             </div>
                         </div>
 
-                        <div class="form-group" style="margin-top:14px;">
-                            <label style="font-size:0.82rem; font-weight:700;">تصویر پس‌زمینه بنر</label>
+                        <div class="form-group">
+                            <label>تصویر پس‌زمینه بنر</label>
+                            <button type="button" class="ab-btn ab-btn--sm ab-btn--outline" data-ab-media-picker data-ab-picker-file="input[name='hero_banner_image']" data-ab-picker-folder="branding">انتخاب از گالری</button>
                             <div>
                                 <input class="form-control" type="file" name="hero_banner_image" accept="image/*,.heic,.heif" data-optimize-image="banner" data-layout="compact" data-max-dimension="1600" data-default-quality="0.99">
                                 <small style="display:block; color:var(--appr-text-muted); margin-top:6px; font-size:0.75rem;">

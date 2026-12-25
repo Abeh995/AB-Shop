@@ -764,7 +764,10 @@
                 </div>
 
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label style="font-size: 0.85rem; font-weight: 600;">بارگذاری یا جایگزینی تصویر</label>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                        <label style="font-size: 0.85rem; font-weight: 600; margin:0;">بارگذاری یا جایگزینی تصویر</label>
+                        <button type="button" class="ab-btn ab-btn--sm ab-btn--outline" data-ab-media-picker data-ab-picker-file="input[name='image']" data-ab-picker-folder="products">انتخاب از گالری</button>
+                    </div>
                     <input class="form-control" type="file" name="image" accept="image/*,.heic,.heif" data-optimize-image="product" data-max-dimension="1600" data-default-quality="0.99">
                 </div>
             </div>

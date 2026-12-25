@@ -387,6 +387,23 @@
         { "name": "getSettings", "params": [], "returns": "array" },
         { "name": "saveSettings", "params": ["array $input"], "returns": "array" }
       ]
+    },
+    {
+      "module": "MediaLibrary",
+      "path": "app/services/MediaLibraryService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت گالری مرکزی رسانه، همگام‌سازی دیسک، ردیابی کاربرد، استخراج رنگ غالب، جایگزینی درجا و خروجی ZIP",
+      "functions": [
+        { "name": "mediaLibraryFolders", "params": [], "returns": "array" },
+        { "name": "syncDiskMediaToLibrary", "params": [], "returns": "array" },
+        { "name": "getMediaUsageMap", "params": ["array $relativePaths = []"], "returns": "array" },
+        { "name": "getMediaLibraryData", "params": ["array $filters = []", "int $page = 1", "int $perPage = 36"], "returns": "array" },
+        { "name": "saveMediaAssetFromDataUrl", "params": ["string $dataUrl", "string $folder = 'products'", "?int $replaceAssetId = null", "?int $sourceAssetId = null", "?int $adminId = null", "string $title = ''", "string $altText = ''"], "returns": "array" },
+        { "name": "saveMediaAssetFromUpload", "params": ["array $file", "string $folder = 'products'", "?int $adminId = null"], "returns": "array" },
+        { "name": "updateMediaAssetMeta", "params": ["int $id", "array $data"], "returns": "array" },
+        { "name": "deleteMediaAssetSafely", "params": ["int $id", "bool $force = false"], "returns": "array" },
+        { "name": "createMediaBulkZip", "params": ["array $ids"], "returns": "array" }
+      ]
     }
   ],
   "ajax": [
@@ -407,6 +424,12 @@
       "path": "ajax/admin_tags.php",
       "method": "GET|POST",
       "description": "عملیات AJAX برچسب‌ها (افزودن/ویرایش سریع، کالاهای متصل، حذف و ادغام گروهی) و مشخصات فنی"
+    },
+    {
+      "name": "admin_media",
+      "path": "ajax/admin_media.php",
+      "method": "GET|POST",
+      "description": "عملیات AJAX گالری مرکزی رسانه، آپلود، ذخیره استودیو، حذف پس‌زمینه و Alt با Gemini AI و دانلود ZIP"
     }
   ]
 }

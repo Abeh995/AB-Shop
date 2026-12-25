@@ -89,6 +89,7 @@ ob_start();
                 </div>
                 <div class="cat-image-upload-text">
                     <input type="file" name="image" id="catImageInput" accept="image/*,.heic,.heif" data-optimize-image="category" data-layout="compact" data-max-dimension="1200" data-default-quality="0.99">
+                    <button type="button" class="ab-btn ab-btn--sm ab-btn--outline" data-ab-media-picker data-ab-picker-file="#catImageInput" data-ab-picker-folder="products">انتخاب از گالری</button>
                     <input type="hidden" name="remove_image" id="catInputRemoveImage" value="0">
                     <button type="button" id="catBtnRemoveImage" class="cat-btn-remove-img" hidden>✕ حذف تصویر فعلی</button>
                 </div>

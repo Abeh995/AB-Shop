@@ -343,6 +343,26 @@
                         </div>
 
                         <div class="form-group">
+                            <label class="settings-field-label" for="geminiImageModelInput">مدل ویرایش تصویر Gemini (گالری):</label>
+                            <input
+                                class="form-control mono-num"
+                                id="geminiImageModelInput"
+                                type="text"
+                                name="gemini_image_model"
+                                dir="ltr"
+                                list="geminiImageModelOptions"
+                                value="<?= e($geminiImageModel ?? 'gemini-2.5-flash-image') ?>"
+                                placeholder="gemini-2.5-flash-image"
+                            >
+                            <datalist id="geminiImageModelOptions">
+                                <option value="gemini-2.5-flash-image">
+                                <option value="gemini-2.0-flash-exp-image-generation">
+                                <option value="gemini-3-pro-image-preview">
+                            </datalist>
+                            <p class="form-helper">مدلی که در استودیو گالری برای حذف پس‌زمینه و اصلاح تصویر استفاده می‌شود.</p>
+                        </div>
+
+                        <div class="form-group">
                             <label class="settings-field-label" for="geminiEndpointInput">آدرس پروکسی / Base URL اختصاصی (اختیاری):</label>
                             <input
                                 class="form-control mono-num"

@@ -7,6 +7,23 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.56.0 — 2026-12-25
+
+### Central Media Library, Dual-Viewport Inspector & AI Image Studio (`admin/media.php`)
+
+- **Database & Media Indexing (`database/migrations/040_v1.56.0_media_library.sql`, `database/schema.sql`, `app/services/MediaLibraryService.php`)**:
+  - Added `media_assets` table and `gemini_image_model` setting.
+  - Implemented `MediaLibraryService.php` with disk synchronization (`uploads/products/`, `uploads/branding/`, excluding private financial receipts), dominant color extraction, alpha transparency detection, cross-entity usage tracking (`products`, `product_images`, `categories`, `gift_items`, `product_backgrounds`, `settings`), safe deletion, in-place replacement, and bulk `ZIP` export.
+- **Dual-Viewport Media Library & Reusable Picker (`views/admin/media.php`, `assets/css/admin-media.css`, `assets/js/admin-media.js`, `assets/js/admin-media-picker.js`)**:
+  - **Desktop (`>= 960px`)**: Split-view workspace with KPI strip, color spectrum pills, drag-and-drop upload grid, and sticky Inspector drawer with live product background preview and SEO Alt editor.
+  - **Mobile (`< 960px` / `390px`)**: 2-column touch grid, horizontally scrollable filter pills, and swipe-friendly Bottom Sheet Inspector.
+  - Wired reusable `[data-ab-media-picker]` modal into product, category, hero banner, and gift item forms.
+- **Image Studio Editor & Gemini AI Background Removal (`assets/js/admin-media-studio.js`, `app/services/GeminiService.php`, `ajax/admin_media.php`)**:
+  - Built Canvas 2D studio supporting degree-by-degree rotation, flip, color adjustments, aspect ratios (`1:1`, `4:5`, `3:4`, `16:9`, `9:16`, `free`), and **Infinite Transparent Out-Padding** (zoom-out below frame bounds pads outer pixels with RGBA transparency).
+  - Integrated `geminiEditMediaImage()` and `geminiGenerateMediaAltText()` with live elapsed status bar, client-side edge-connected white-matte RGBA extraction, Before/After split slider, interactive refine prompt, and dual save (`new` vs `replace`).
+
+---
+
 ## 1.55.2 — 2026-12-25
 
 ### Admin Gift Items & Cart Add-ons ABKit v2 Dual-Viewport Redesign (`admin/gift_items.php`)

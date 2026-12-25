@@ -44,6 +44,7 @@
                         <span>تصویر فعال (برای تغییر فایل جدید انتخاب کنید)</span>
                     </div>
                     <input type="file" name="image" id="studioImageInput" accept="image/*,.heic,.heif" data-optimize-image="giftitem" data-layout="compact" data-max-dimension="1600" data-default-quality="0.99">
+                    <button type="button" class="ab-btn ab-btn--sm ab-btn--outline" style="margin-top:6px;" data-ab-media-picker data-ab-picker-file="#studioImageInput" data-ab-picker-folder="products">انتخاب از گالری</button>
                 </div>
 
                 <div class="gift-field">

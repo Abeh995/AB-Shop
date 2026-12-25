@@ -228,6 +228,7 @@ function getStoreSettingsData(): array
         // Gemini Vision AI
         'geminiEnabled'                  => $gemini['gemini_enabled'],
         'geminiModel'                    => $gemini['gemini_model'],
+        'geminiImageModel'               => $gemini['gemini_image_model'],
         'geminiEndpoint'                 => $gemini['gemini_endpoint'],
         'geminiConnectionMode'           => $gemini['gemini_connection_mode'],
         'geminiAllowSystemDnsFallback'   => $gemini['gemini_allow_system_dns_fallback'],
@@ -538,10 +539,14 @@ function saveStoreSection(string $section, array $post, array $files = []): arra
             $rawModel = trim((string) ($post['gemini_model'] ?? ''));
             $model = preg_match('/^[a-zA-Z0-9._\-]+$/', $rawModel) ? $rawModel : 'gemini-3.5-flash-lite';
 
+            $rawImageModel = trim((string) ($post['gemini_image_model'] ?? ''));
+            $imageModel = preg_match('/^[a-zA-Z0-9._\-]+$/', $rawImageModel) ? $rawImageModel : 'gemini-2.5-flash-image';
+
             setSetting('gemini_enabled', isset($post['gemini_enabled']) ? '1' : '0');
             setSetting('gemini_connection_mode', $connectionMode);
             setSetting('gemini_allow_system_dns_fallback', isset($post['gemini_allow_system_dns_fallback']) ? '1' : '0');
             setSetting('gemini_model', $model);
+            setSetting('gemini_image_model', $imageModel);
             setSetting('gemini_endpoint', $rawEndpoint);
 
             if (function_exists('recordDohSuccess')) {

@@ -42,6 +42,7 @@ $pageCssMap = [
     'card_to_card_payments.php' => '/assets/css/admin-orders.css',
     'products.php'              => '/assets/css/admin-products.css',
     'product_edit.php'          => '/assets/css/admin-products.css',
+    'media.php'                 => '/assets/css/admin-media.css',
     'categories.php'            => '/assets/css/admin-categories.css',
     'tags.php'                  => '/assets/css/admin-tags.css',
     'pricing.php'               => '/assets/css/admin-pricing.css',
