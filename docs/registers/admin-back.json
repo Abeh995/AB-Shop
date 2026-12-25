@@ -84,7 +84,9 @@
         { "name": "getAdminGiftItemById", "params": ["int $id"], "returns": "?array" },
         { "name": "saveGiftItem", "params": ["array $data", "?array $file", "int $adminId"], "returns": "array" },
         { "name": "reorderGiftItems", "params": ["array $orderedIds"], "returns": "array" },
-        { "name": "deleteGiftItem", "params": ["int $id"], "returns": "array" }
+        { "name": "deleteGiftItem", "params": ["int $id"], "returns": "array" },
+        { "name": "duplicateGiftItem", "params": ["int $id"], "returns": "array" },
+        { "name": "bulkUpdateGiftItems", "params": ["array $ids", "string $operation"], "returns": "array" }
       ]
     },
     {

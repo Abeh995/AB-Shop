@@ -1,381 +1,530 @@
 /**
- * AB-Socks Gift Box & Post-Order Workstation Client Engine (admin-gift-items.js)
- * Desktop High-Density Dual-Pane Workspace: Drag-and-drop reordering, inline stock stepper popover,
- * live customer cart simulation, margin calculation, and instant AJAX persistence.
+ * AB-Socks Gift Box & Post-Order Workstation Engine (ABKit v2)
+ * Uses AB.toast, AB.modal, AB.fmt, AB.priceInput from assets/js/ab-kit.js.
  */
-
 (function () {
     'use strict';
 
-    // Global references initialized from DOM
     let giftItemsMap = {};
     let csrfToken = '';
     let currentPopoverItemId = null;
+    let pendingDeleteIds = [];
+    let simState = 'normal';
     let draggedRow = null;
 
-    // Helper: Format Price
-    function formatPriceJs(num) {
-        if (window.AB && window.AB.fmt) {
-            return window.AB.fmt.price(num);
-        }
-        if (isNaN(num) || num === null || num === '') return '—';
-        return Number(num).toLocaleString('fa-IR') + ' تومان';
-    }
+    const fa = (v) => (window.AB && AB.fmt ? AB.fmt.faDigits(v) : String(v));
+    const fmtPrice = (v) => (window.AB && AB.fmt ? AB.fmt.price(v) : Number(v).toLocaleString('fa-IR') + ' تومان');
+    const toast = (msg, type = 'success') => (window.AB && AB.toast ? AB.toast(msg, type) : null);
 
-    // Note: showToast and toFaDigits are provided globally by assets/js/ab-kit.js
-
-
-    // Initialize Page
     document.addEventListener('DOMContentLoaded', function () {
-        // Load Client Dataset
-        if (window.__GIFT_ITEMS_DATA__) {
-            giftItemsMap = window.__GIFT_ITEMS_DATA__;
-        }
+        giftItemsMap = window.__GIFT_ITEMS_DATA__ || {};
+        csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-        const metaCsrf = document.querySelector('meta[name="csrf-token"]');
-        if (metaCsrf) {
-            csrfToken = metaCsrf.getAttribute('content');
-        }
+        initToolbarAndSearch();
+        initTableAndCardActions();
+        initBulkSelection();
+        initDragAndDrop();
+        initStockPopover();
+        initStudioDrawer();
 
-        initLiveSearch();
-        initDragAndDropReorder();
-        initKeyboardShortcuts();
-        calculateStudioMargin();
-        syncLiveCustomerPreview();
+        if (window.__GIFT_EDIT_ID__ && giftItemsMap[window.__GIFT_EDIT_ID__]) {
+            openStudioForEdit(window.__GIFT_EDIT_ID__);
+        }
     });
 
+    async function postAction(formData) {
+        formData.append('csrf_token', csrfToken);
+        const res = await fetch('gift_items.php', {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        });
+        return res.json();
+    }
+
     // =========================================================================
-    // 1. Instant Live Search
+    // 1. Live Search (Syncs Desktop Table + Mobile Cards)
     // =========================================================================
-    function initLiveSearch() {
-        const searchInput = document.getElementById('giftLiveSearch');
+    function initToolbarAndSearch() {
+        const input = document.getElementById('giftLiveSearch');
         const clearBtn = document.getElementById('giftSearchClear');
-        if (!searchInput) return;
+        const noRes = document.getElementById('giftNoResultsState');
+        if (!input) return;
 
-        searchInput.addEventListener('input', function () {
-            const query = this.value.trim().toLowerCase();
-            if (clearBtn) {
-                clearBtn.style.display = query !== '' ? 'block' : 'none';
-            }
+        const applyFilter = () => {
+            const q = input.value.trim().toLowerCase();
+            if (clearBtn) clearBtn.hidden = (q === '');
 
-            const rows = document.querySelectorAll('#giftItemsTable tbody tr[data-name]');
-            let visibleCount = 0;
-
-            rows.forEach(row => {
-                const name = row.getAttribute('data-name') || '';
-                if (query === '' || name.includes(query)) {
-                    row.style.display = '';
-                    visibleCount++;
-                } else {
-                    row.style.display = 'none';
-                }
+            let visible = 0;
+            document.querySelectorAll('#giftTableBody tr[data-name]').forEach((row) => {
+                const match = q === '' || (row.getAttribute('data-name') || '').includes(q);
+                row.style.display = match ? '' : 'none';
+                if (match) visible++;
             });
 
-            let noRes = document.getElementById('noResultsRow');
-            if (!noRes && visibleCount === 0) {
-                const tbody = document.querySelector('#giftItemsTable tbody');
-                const tr = document.createElement('tr');
-                tr.id = 'noResultsRow';
-                tr.innerHTML = '<td colspan="11" style="text-align: center; padding: 48px; color: var(--gift-text-muted);">هیچ آیتمی با شرایط انتخابی یافت نشد.</td>';
-                tbody.appendChild(tr);
-            } else if (noRes && visibleCount > 0) {
-                noRes.remove();
+            document.querySelectorAll('#giftMobileList .gift-m-card[data-name]').forEach((card) => {
+                const match = q === '' || (card.getAttribute('data-name') || '').includes(q);
+                card.style.display = match ? '' : 'none';
+            });
+
+            if (noRes) noRes.hidden = visible > 0 || Object.keys(giftItemsMap).length === 0;
+        };
+
+        input.addEventListener('input', applyFilter);
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                input.value = '';
+                applyFilter();
+                input.focus();
+            });
+        }
+    }
+
+    // =========================================================================
+    // 2. Delegated Actions (Edit, Duplicate, Delete, Toggle, Mobile Reorder)
+    // =========================================================================
+    function initTableAndCardActions() {
+        document.addEventListener('click', async function (e) {
+            const createBtn = e.target.closest('[data-ab-studio-create]');
+            if (createBtn) {
+                resetStudioToCreate();
+                AB.modal.open('giftStudioDrawer');
+                return;
+            }
+
+            const editBtn = e.target.closest('[data-edit-item]');
+            if (editBtn) {
+                openStudioForEdit(parseInt(editBtn.getAttribute('data-edit-item'), 10));
+                return;
+            }
+
+            const dupBtn = e.target.closest('[data-dup-item]');
+            if (dupBtn) {
+                const id = parseInt(dupBtn.getAttribute('data-dup-item'), 10);
+                dupBtn.disabled = true;
+                const fd = new FormData();
+                fd.append('action', 'duplicate');
+                fd.append('id', id);
+                try {
+                    const res = await postAction(fd);
+                    if (res.ok) {
+                        toast('نسخه کپی ایجاد شد.');
+                        window.location.reload();
+                    } else {
+                        toast(res.error || 'خطا در تکثیر قلم.', 'error');
+                    }
+                } catch {
+                    toast('خطای ارتباط با سرور.', 'error');
+                } finally {
+                    dupBtn.disabled = false;
+                }
+                return;
+            }
+
+            const delBtn = e.target.closest('[data-del-item]');
+            if (delBtn) {
+                const id = parseInt(delBtn.getAttribute('data-del-item'), 10);
+                const item = giftItemsMap[id];
+                openDeleteModal([id], `آیا از حذف قلم «${item ? item.name : '#' + id}» اطمینان دارید؟`);
+                return;
+            }
+
+            const moveBtn = e.target.closest('[data-move-id]');
+            if (moveBtn) {
+                const id = parseInt(moveBtn.getAttribute('data-move-id'), 10);
+                const dir = moveBtn.getAttribute('data-move-dir');
+                await moveMobileCard(id, dir);
+            }
+        });
+
+        document.addEventListener('change', async function (e) {
+            const toggle = e.target.closest('[data-toggle-active]');
+            if (!toggle) return;
+
+            const id = parseInt(toggle.getAttribute('data-toggle-active'), 10);
+            const checked = toggle.checked;
+            const fd = new FormData();
+            fd.append('action', 'toggle_active');
+            fd.append('id', id);
+
+            try {
+                const res = await postAction(fd);
+                if (res.ok) {
+                    if (giftItemsMap[id]) giftItemsMap[id].is_active = res.is_active;
+                    document.querySelectorAll(`[data-toggle-active="${id}"]`).forEach((el) => {
+                        el.checked = !!res.is_active;
+                    });
+                    toast(res.is_active ? 'قلم فعال شد.' : 'قلم غیرفعال شد.');
+                } else {
+                    toggle.checked = !checked;
+                    toast(res.error || 'خطا در تغییر وضعیت.', 'error');
+                }
+            } catch {
+                toggle.checked = !checked;
+                toast('خطای ارتباط با سرور.', 'error');
+            }
+        });
+
+        const delConfirmBtn = document.getElementById('giftDeleteConfirmBtn');
+        if (delConfirmBtn) {
+            delConfirmBtn.addEventListener('click', executePendingDelete);
+        }
+    }
+
+    function openDeleteModal(ids, message) {
+        pendingDeleteIds = ids;
+        const msgEl = document.getElementById('giftDeleteMessage');
+        if (msgEl) msgEl.textContent = message;
+        AB.modal.open('giftDeleteModal');
+    }
+
+    async function executePendingDelete() {
+        if (!pendingDeleteIds.length) return;
+        const btn = document.getElementById('giftDeleteConfirmBtn');
+        if (btn) btn.disabled = true;
+
+        const fd = new FormData();
+        if (pendingDeleteIds.length === 1) {
+            fd.append('action', 'delete');
+            fd.append('id', pendingDeleteIds[0]);
+        } else {
+            fd.append('action', 'bulk');
+            fd.append('operation', 'delete');
+            pendingDeleteIds.forEach((id) => fd.append('ids[]', id));
+        }
+
+        try {
+            const res = await postAction(fd);
+            if (res.ok) {
+                toast('حذف با موفقیت انجام شد.');
+                window.location.reload();
+            } else {
+                toast(res.error || 'خطا در حذف.', 'error');
+            }
+        } catch {
+            toast('خطای ارتباط با سرور.', 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+            AB.modal.close('giftDeleteModal');
+        }
+    }
+
+    // =========================================================================
+    // 3. Bulk Selection & Actions
+    // =========================================================================
+    function initBulkSelection() {
+        const selectAll = document.getElementById('giftSelectAll');
+        const bulkBar = document.getElementById('giftBulkBar');
+        const bulkCount = document.getElementById('giftBulkCount');
+        const clearBtn = document.getElementById('giftBulkClearBtn');
+
+        const getSelectedIds = () => {
+            const set = new Set();
+            document.querySelectorAll('.gift-row-check:checked').forEach((cb) => set.add(parseInt(cb.value, 10)));
+            return Array.from(set);
+        };
+
+        const syncBulkUi = () => {
+            const ids = getSelectedIds();
+            if (bulkBar) bulkBar.hidden = ids.length === 0;
+            if (bulkCount) bulkCount.textContent = fa(ids.length);
+        };
+
+        document.addEventListener('change', (e) => {
+            if (e.target.id === 'giftSelectAll') {
+                const checked = e.target.checked;
+                document.querySelectorAll('.gift-row-check').forEach((cb) => { cb.checked = checked; });
+                syncBulkUi();
+            } else if (e.target.classList.contains('gift-row-check')) {
+                const val = e.target.value;
+                const checked = e.target.checked;
+                document.querySelectorAll(`.gift-row-check[value="${val}"]`).forEach((cb) => { cb.checked = checked; });
+                syncBulkUi();
             }
         });
 
         if (clearBtn) {
-            clearBtn.addEventListener('click', function () {
-                searchInput.value = '';
-                searchInput.dispatchEvent(new Event('input'));
-                searchInput.focus();
+            clearBtn.addEventListener('click', () => {
+                if (selectAll) selectAll.checked = false;
+                document.querySelectorAll('.gift-row-check').forEach((cb) => { cb.checked = false; });
+                syncBulkUi();
             });
         }
+
+        document.querySelectorAll('[data-bulk-op]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const ids = getSelectedIds();
+                if (!ids.length) return;
+                const op = btn.getAttribute('data-bulk-op');
+
+                if (op === 'delete') {
+                    openDeleteModal(ids, `آیا از حذف ${fa(ids.length)} قلم انتخاب‌شده اطمینان دارید؟`);
+                    return;
+                }
+
+                const fd = new FormData();
+                fd.append('action', 'bulk');
+                fd.append('operation', op);
+                ids.forEach((id) => fd.append('ids[]', id));
+
+                try {
+                    const res = await postAction(fd);
+                    if (res.ok) {
+                        toast('عملیات گروهی انجام شد.');
+                        window.location.reload();
+                    } else {
+                        toast(res.error || 'خطا در عملیات گروهی.', 'error');
+                    }
+                } catch {
+                    toast('خطای ارتباط با سرور.', 'error');
+                }
+            });
+        });
     }
 
     // =========================================================================
-    // 2. Drag & Drop Row Reordering
+    // 4. Reordering (Desktop Drag & Drop + Mobile Touch Buttons)
     // =========================================================================
-    function initDragAndDropReorder() {
-        const tableBody = document.getElementById('giftTableBody');
-        if (!tableBody) return;
+    function initDragAndDrop() {
+        const tbody = document.getElementById('giftTableBody');
+        if (!tbody) return;
 
-        tableBody.addEventListener('dragstart', function (e) {
+        tbody.addEventListener('dragstart', (e) => {
             const row = e.target.closest('tr[draggable="true"]');
             if (!row) return;
             draggedRow = row;
             row.classList.add('is-dragging');
             e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', row.getAttribute('data-id'));
         });
 
-        tableBody.addEventListener('dragend', function (e) {
-            if (draggedRow) {
-                draggedRow.classList.remove('is-dragging');
-                draggedRow = null;
-            }
-            document.querySelectorAll('#giftTableBody tr').forEach(r => r.classList.remove('drag-over-top', 'drag-over-bottom'));
+        tbody.addEventListener('dragend', () => {
+            if (draggedRow) draggedRow.classList.remove('is-dragging');
+            draggedRow = null;
+            tbody.querySelectorAll('tr').forEach((r) => r.classList.remove('drag-over-top', 'drag-over-bottom'));
         });
 
-        tableBody.addEventListener('dragover', function (e) {
+        tbody.addEventListener('dragover', (e) => {
             e.preventDefault();
-            const targetRow = e.target.closest('tr[draggable="true"]');
-            if (!targetRow || targetRow === draggedRow) return;
-
-            const rect = targetRow.getBoundingClientRect();
-            const mid = rect.top + rect.height / 2;
-            targetRow.classList.remove('drag-over-top', 'drag-over-bottom');
-
-            if (e.clientY < mid) {
-                targetRow.classList.add('drag-over-top');
-            } else {
-                targetRow.classList.add('drag-over-bottom');
-            }
+            const target = e.target.closest('tr[draggable="true"]');
+            if (!target || target === draggedRow) return;
+            const rect = target.getBoundingClientRect();
+            target.classList.remove('drag-over-top', 'drag-over-bottom');
+            target.classList.add(e.clientY < rect.top + rect.height / 2 ? 'drag-over-top' : 'drag-over-bottom');
         });
 
-        tableBody.addEventListener('dragleave', function (e) {
-            const targetRow = e.target.closest('tr[draggable="true"]');
-            if (targetRow) {
-                targetRow.classList.remove('drag-over-top', 'drag-over-bottom');
-            }
-        });
-
-        tableBody.addEventListener('drop', async function (e) {
+        tbody.addEventListener('drop', async (e) => {
             e.preventDefault();
-            const targetRow = e.target.closest('tr[draggable="true"]');
-            if (!targetRow || !draggedRow || targetRow === draggedRow) return;
+            const target = e.target.closest('tr[draggable="true"]');
+            if (!target || !draggedRow || target === draggedRow) return;
+            const rect = target.getBoundingClientRect();
+            tbody.insertBefore(draggedRow, e.clientY < rect.top + rect.height / 2 ? target : target.nextSibling);
+            tbody.querySelectorAll('tr').forEach((r) => r.classList.remove('drag-over-top', 'drag-over-bottom'));
 
-            const rect = targetRow.getBoundingClientRect();
-            const mid = rect.top + rect.height / 2;
-
-            if (e.clientY < mid) {
-                tableBody.insertBefore(draggedRow, targetRow);
-            } else {
-                tableBody.insertBefore(draggedRow, targetRow.nextSibling);
-            }
-
-            document.querySelectorAll('#giftTableBody tr').forEach(r => r.classList.remove('drag-over-top', 'drag-over-bottom'));
-
-            // Collect new order
-            const orderedIds = [];
-            tableBody.querySelectorAll('tr[data-id]').forEach(r => {
-                orderedIds.push(parseInt(r.getAttribute('data-id'), 10));
-            });
-
-            // Send reorder AJAX
-            const formData = new FormData();
-            formData.append('csrf_token', csrfToken);
-            formData.append('action', 'reorder');
-            orderedIds.forEach(id => formData.append('order[]', id));
-
-            try {
-                const response = await fetch('gift_items.php', {
-                    method: 'POST',
-                    body: formData,
-                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-                });
-                const res = await response.json();
-                if (res.ok) {
-                    showToast('ترتیب نمایش در سبد خرید با موفقیت به‌روز شد.');
-                } else {
-                    showToast(res.error || 'خطا در ذخیره ترتیب.', 'error');
-                }
-            } catch (err) {
-                showToast('خطای شبکه در ذخیره ترتیب.', 'error');
-            }
+            const ids = Array.from(tbody.querySelectorAll('tr[data-id]')).map((r) => parseInt(r.getAttribute('data-id'), 10));
+            await persistOrder(ids);
         });
     }
 
-    // =========================================================================
-    // 3. Inline Stock Stepper Popover
-    // =========================================================================
-    window.openInlineStockPopover = function (event, id, currentStock, itemName) {
-        event.stopPropagation();
-        currentPopoverItemId = id;
+    async function moveMobileCard(id, dir) {
+        const list = document.getElementById('giftMobileList');
+        const card = document.getElementById('mcard-' + id);
+        if (!list || !card) return;
 
-        const popover = document.getElementById('giftStockPopover');
-        const input = document.getElementById('stockPopoverInput');
-        const title = document.getElementById('stockPopoverTitle');
-        if (!popover || !input) return;
-
-        title.textContent = 'موجودی: ' + itemName;
-        input.value = currentStock;
-
-        // Position popover relative to target button
-        const btn = event.currentTarget;
-        const rect = btn.getBoundingClientRect();
-        popover.style.display = 'block';
-
-        const popoverWidth = 240;
-        let left = rect.left + (rect.width / 2) - (popoverWidth / 2);
-        let top = rect.bottom + 8 + window.scrollY;
-
-        if (left < 10) left = 10;
-        if (left + popoverWidth > window.innerWidth) left = window.innerWidth - popoverWidth - 10;
-
-        popover.style.left = left + 'px';
-        popover.style.top = top + 'px';
-
-        setTimeout(() => {
-            input.focus();
-            input.select();
-        }, 50);
-    };
-
-    window.stepStockPopover = function (delta) {
-        const input = document.getElementById('stockPopoverInput');
-        if (!input) return;
-        let val = parseInt(input.value, 10) || 0;
-        val = Math.max(0, val + delta);
-        input.value = val;
-    };
-
-    window.closeInlineStockPopover = function () {
-        const popover = document.getElementById('giftStockPopover');
-        if (popover) {
-            popover.style.display = 'none';
-        }
-        currentPopoverItemId = null;
-    };
-
-    window.saveInlineStockPopover = async function () {
-        if (!currentPopoverItemId) return;
-        const input = document.getElementById('stockPopoverInput');
-        const saveBtn = document.getElementById('stockPopoverSaveBtn');
-        const newStock = parseInt(input.value, 10);
-
-        if (isNaN(newStock) || newStock < 0) {
-            alert('لطفاً یک عدد معتبر و مثبت وارد کنید.');
+        if (dir === 'up' && card.previousElementSibling) {
+            list.insertBefore(card, card.previousElementSibling);
+        } else if (dir === 'down' && card.nextElementSibling) {
+            list.insertBefore(card.nextElementSibling, card);
+        } else {
             return;
         }
 
-        saveBtn.disabled = true;
-        saveBtn.textContent = 'در حال ذخیره...';
+        const ids = Array.from(list.querySelectorAll('.gift-m-card[data-id]')).map((c) => parseInt(c.getAttribute('data-id'), 10));
+        await persistOrder(ids);
+    }
 
-        const formData = new FormData();
-        formData.append('csrf_token', csrfToken);
-        formData.append('action', 'quick_stock');
-        formData.append('id', currentPopoverItemId);
-        formData.append('stock', newStock);
-
+    async function persistOrder(ids) {
+        const fd = new FormData();
+        fd.append('action', 'reorder');
+        ids.forEach((id) => fd.append('order[]', id));
         try {
-            const response = await fetch('gift_items.php', {
-                method: 'POST',
-                body: formData,
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-            });
-            const res = await response.json();
-            if (res.ok) {
-                // Update table cell
-                const row = document.getElementById('row-' + currentPopoverItemId);
-                if (row) {
-                    const badge = row.querySelector('.gift-stock-badge');
-                    if (badge) {
-                        badge.textContent = newStock === 0 ? 'ناموجود' : (window.AB && window.AB.fmt ? window.AB.fmt.faDigits(newStock) : newStock);
-                        badge.className = 'gift-stock-badge ' + (newStock === 0 ? 'gift-stock-out' : (newStock <= 5 ? 'gift-stock-low' : 'gift-stock-ok'));
-                        badge.setAttribute('onclick', `openInlineStockPopover(event, ${currentPopoverItemId}, ${newStock}, '${row.querySelector('.gift-item-title').textContent.trim()}')`);
-                    }
-                }
-
-                // Update memory map
-                if (giftItemsMap[currentPopoverItemId]) {
-                    giftItemsMap[currentPopoverItemId].stock = newStock;
-                }
-
-                // If currently open in studio, update studio stock input too
-                const studioId = document.getElementById('studioItemId');
-                if (studioId && parseInt(studioId.value, 10) === currentPopoverItemId) {
-                    document.getElementById('studioStock').value = newStock;
-                }
-
-                showToast('موجودی انبار با موفقیت به‌روزرسانی شد.');
-                closeInlineStockPopover();
-            } else {
-                showToast(res.error || 'خطا در ثبت موجودی.', 'error');
-            }
-        } catch (e) {
-            showToast('خطای ارتباط با سرور.', 'error');
-        } finally {
-            saveBtn.disabled = false;
-            saveBtn.textContent = 'ذخیره (Enter)';
+            const res = await postAction(fd);
+            if (res.ok) toast('ترتیب نمایش در سبد خرید ذخیره شد.');
+            else toast(res.error || 'خطا در ذخیره ترتیب.', 'error');
+        } catch {
+            toast('خطای شبکه در ذخیره ترتیب.', 'error');
         }
-    };
+    }
 
-    // Close popover when clicking outside
-    document.addEventListener('click', function (e) {
+    // =========================================================================
+    // 5. Inline Quick Stock Popover
+    // =========================================================================
+    function initStockPopover() {
         const popover = document.getElementById('giftStockPopover');
-        if (popover && popover.style.display !== 'none') {
-            if (!popover.contains(e.target) && !e.target.closest('.gift-stock-badge')) {
-                closeInlineStockPopover();
-            }
-        }
-    });
+        const input = document.getElementById('stockPopoverInput');
+        const title = document.getElementById('stockPopoverTitle');
+        const saveBtn = document.getElementById('stockPopoverSaveBtn');
 
-    function initKeyboardShortcuts() {
-        document.addEventListener('keydown', function (e) {
-            const popover = document.getElementById('giftStockPopover');
-            if (popover && popover.style.display !== 'none') {
-                if (e.key === 'Escape') {
-                    e.preventDefault();
-                    closeInlineStockPopover();
-                } else if (e.key === 'Enter') {
-                    e.preventDefault();
-                    saveInlineStockPopover();
+        const closePopover = () => {
+            if (popover) popover.hidden = true;
+            currentPopoverItemId = null;
+        };
+
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-stock-btn]');
+            if (btn) {
+                e.stopPropagation();
+                const id = parseInt(btn.getAttribute('data-stock-btn'), 10);
+                const item = giftItemsMap[id];
+                if (!item || !popover || !input) return;
+
+                currentPopoverItemId = id;
+                title.textContent = 'موجودی: ' + item.name;
+                input.value = item.stock;
+                popover.hidden = false;
+
+                if (window.innerWidth > 640) {
+                    const rect = btn.getBoundingClientRect();
+                    let left = rect.left + rect.width / 2 - 124;
+                    left = Math.max(12, Math.min(window.innerWidth - 260, left));
+                    popover.style.left = left + 'px';
+                    popover.style.top = (rect.bottom + 8) + 'px';
                 }
+                setTimeout(() => { input.focus(); input.select(); }, 30);
+                return;
+            }
+
+            if (popover && !popover.hidden && !popover.contains(e.target)) {
+                closePopover();
+            }
+        });
+
+        document.querySelectorAll('[data-stock-step]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const delta = parseInt(btn.getAttribute('data-stock-step'), 10);
+                input.value = Math.max(0, (parseInt(input.value, 10) || 0) + delta);
+            });
+        });
+
+        document.getElementById('stockPopoverCloseBtn')?.addEventListener('click', closePopover);
+        document.getElementById('stockPopoverCancelBtn')?.addEventListener('click', closePopover);
+
+        const saveStock = async () => {
+            if (!currentPopoverItemId) return;
+            const newStock = parseInt(input.value, 10);
+            if (isNaN(newStock) || newStock < 0) {
+                toast('مقدار موجودی نامعتبر است.', 'error');
+                return;
+            }
+
+            saveBtn.disabled = true;
+            const fd = new FormData();
+            fd.append('action', 'quick_stock');
+            fd.append('id', currentPopoverItemId);
+            fd.append('stock', newStock);
+
+            try {
+                const res = await postAction(fd);
+                if (res.ok) {
+                    if (giftItemsMap[currentPopoverItemId]) giftItemsMap[currentPopoverItemId].stock = newStock;
+                    const cls = 'gift-stock-pill ' + (newStock === 0 ? 'is-out' : (newStock <= 5 ? 'is-low' : 'is-ok'));
+                    const label = newStock === 0 ? 'ناموجود' : fa(newStock);
+                    document.querySelectorAll(`[data-stock-btn="${currentPopoverItemId}"]`).forEach((pill) => {
+                        pill.className = cls;
+                        pill.textContent = label;
+                    });
+                    toast('موجودی انبار به‌روزرسانی شد.');
+                    closePopover();
+                } else {
+                    toast(res.error || 'خطا در ثبت موجودی.', 'error');
+                }
+            } catch {
+                toast('خطای ارتباط با سرور.', 'error');
+            } finally {
+                saveBtn.disabled = false;
+            }
+        };
+
+        saveBtn?.addEventListener('click', saveStock);
+        document.addEventListener('keydown', (e) => {
+            if (popover && !popover.hidden) {
+                if (e.key === 'Escape') closePopover();
+                if (e.key === 'Enter') { e.preventDefault(); saveStock(); }
             }
         });
     }
 
     // =========================================================================
-    // 4. AJAX Toggle Active
+    // 6. Studio Drawer, Margin Gauge & Live Customer Simulator
     // =========================================================================
-    window.toggleItemActive = async function (id, checkbox) {
-        const originalChecked = checkbox.checked;
-        const formData = new FormData();
-        formData.append('csrf_token', csrfToken);
-        formData.append('action', 'toggle_active');
-        formData.append('id', id);
-
-        try {
-            const response = await fetch('gift_items.php', {
-                method: 'POST',
-                body: formData,
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+    function initStudioDrawer() {
+        ['studioNameInput', 'studioTaglineInput', 'studioBadgeInput', 'studioCostPrice', 'studioPostOrderPrice', 'studioMinCartTotal', 'studioStock'].forEach((id) => {
+            document.getElementById(id)?.addEventListener('input', () => {
+                calculateStudioMargin();
+                syncLiveCustomerPreview();
             });
-            const data = await response.json();
-            if (!data.ok) {
-                showToast(data.error || 'خطا در تغییر وضعیت.', 'error');
-                checkbox.checked = !originalChecked;
-            } else {
-                if (giftItemsMap[id]) {
-                    giftItemsMap[id].is_active = data.is_active;
-                }
-                showToast(data.is_active ? 'قلم کالا فعال شد.' : 'قلم کالا غیرفعال شد.');
-            }
-        } catch (e) {
-            showToast('خطای ارتباط با سرور.', 'error');
-            checkbox.checked = !originalChecked;
-        }
-    };
+        });
 
-    // =========================================================================
-    // 5. Studio Population & Mode Management
-    // =========================================================================
-    window.loadItemIntoStudio = function (id) {
+        document.getElementById('studioIsPostOrderable')?.addEventListener('change', (e) => {
+            togglePostOrderFields(e.target.checked);
+        });
+
+        document.querySelectorAll('[data-badge-chip]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const inp = document.getElementById('studioBadgeInput');
+                if (inp) {
+                    inp.value = btn.getAttribute('data-badge-chip') || '';
+                    syncLiveCustomerPreview();
+                }
+            });
+        });
+
+        document.getElementById('studioImageInput')?.addEventListener('change', function () {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = document.getElementById('studioPreviewImg');
+                    const sim = document.getElementById('simThumb');
+                    const wrap = document.getElementById('studioCurrentImgWrap');
+                    if (img) img.src = ev.target.result;
+                    if (sim) sim.src = ev.target.result;
+                    if (wrap) wrap.hidden = false;
+                };
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+
+        // Mobile Drawer Tabs
+        document.querySelectorAll('[data-drawer-tab]').forEach((tab) => {
+            tab.addEventListener('click', () => {
+                const target = tab.getAttribute('data-drawer-tab');
+                document.querySelectorAll('[data-drawer-tab]').forEach((t) => t.classList.toggle('is-active', t === tab));
+                document.querySelectorAll('[data-drawer-pane]').forEach((p) => {
+                    p.classList.toggle('is-active', p.getAttribute('data-drawer-pane') === target);
+                });
+            });
+        });
+
+        // Simulator State Toggles
+        document.querySelectorAll('[data-sim-state]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                simState = btn.getAttribute('data-sim-state') || 'normal';
+                document.querySelectorAll('[data-sim-state]').forEach((b) => b.classList.toggle('is-active', b === btn));
+                syncLiveCustomerPreview();
+            });
+        });
+
+        calculateStudioMargin();
+        syncLiveCustomerPreview();
+    }
+
+    function openStudioForEdit(id) {
         const item = giftItemsMap[id];
         if (!item) return;
 
-        // Highlight table row
-        document.querySelectorAll('#giftItemsTable tr').forEach(r => r.classList.remove('is-selected'));
-        const selectedRow = document.getElementById('row-' + id);
-        if (selectedRow) selectedRow.classList.add('is-selected');
-
-        const studio = document.getElementById('giftStudioCard');
-        studio.classList.add('mode-editing');
-
         document.getElementById('studioTitleText').textContent = 'ویرایش: ' + item.name;
-        document.getElementById('studioModeBadge').textContent = 'حالت ویرایش';
+        const badge = document.getElementById('studioModeBadge');
+        if (badge) { badge.textContent = 'حالت ویرایش'; badge.setAttribute('data-tone', 'amber'); }
         document.getElementById('studioSubmitText').textContent = 'ذخیره تغییرات قلم';
-        document.getElementById('studioResetBtn').style.display = 'inline-block';
 
         document.getElementById('studioItemId').value = item.id;
         document.getElementById('studioSortOrder').value = item.sort_order || 0;
@@ -383,38 +532,25 @@
         document.getElementById('studioTaglineInput').value = item.tagline || '';
         document.getElementById('studioBadgeInput').value = item.badge_text || '';
         document.getElementById('studioPreviewImg').src = item.image_url;
-        document.getElementById('studioIsGiftable').checked = (item.is_giftable === 1);
-        document.getElementById('studioIsPostOrderable').checked = (item.is_post_orderable === 1);
-
-        handlePostOrderRoleToggle(item.is_post_orderable === 1);
-
+        document.getElementById('studioCurrentImgWrap').hidden = !item.image_url || item.image_url.includes('placeholder-sock');
+        document.getElementById('studioIsGiftable').checked = item.is_giftable === 1;
+        document.getElementById('studioIsPostOrderable').checked = item.is_post_orderable === 1;
         document.getElementById('studioCostPrice').value = item.cost_price ? Number(item.cost_price).toLocaleString('en-US') : '';
         document.getElementById('studioPostOrderPrice').value = item.post_order_price ? Number(item.post_order_price).toLocaleString('en-US') : '';
         document.getElementById('studioMinCartTotal').value = item.min_cart_total ? Number(item.min_cart_total).toLocaleString('en-US') : '';
-        if (window.AB && AB.priceInput) {
-            ['studioCostPrice', 'studioPostOrderPrice', 'studioMinCartTotal'].forEach(function (id) {
-                AB.priceInput.refresh(document.getElementById(id));
-            });
-        }
         document.getElementById('studioStock').value = item.stock;
-        document.getElementById('studioIsActive').checked = (item.is_active === 1);
+        document.getElementById('studioIsActive').checked = item.is_active === 1;
 
-        calculateStudioMargin();
-        syncLiveCustomerPreview();
+        refreshPriceInputs();
+        togglePostOrderFields(item.is_post_orderable === 1);
+        AB.modal.open('giftStudioDrawer');
+    }
 
-        studio.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    };
-
-    window.resetStudioToCreate = function () {
-        document.querySelectorAll('#giftItemsTable tr').forEach(r => r.classList.remove('is-selected'));
-
-        const studio = document.getElementById('giftStudioCard');
-        studio.classList.remove('mode-editing');
-
-        document.getElementById('studioTitleText').textContent = 'افزودن قلم هدیه یا جانبی جدید';
-        document.getElementById('studioModeBadge').textContent = 'قلم جدید';
-        document.getElementById('studioSubmitText').textContent = 'ثبت قلم جدید در کاتالوگ';
-        document.getElementById('studioResetBtn').style.display = 'none';
+    function resetStudioToCreate() {
+        document.getElementById('studioTitleText').textContent = 'افزودن قلم هدیه یا جانبی';
+        const badge = document.getElementById('studioModeBadge');
+        if (badge) { badge.textContent = 'قلم جدید'; badge.setAttribute('data-tone', 'brand'); }
+        document.getElementById('studioSubmitText').textContent = 'ثبت قلم جدید';
 
         document.getElementById('studioItemId').value = '0';
         document.getElementById('studioSortOrder').value = '0';
@@ -422,169 +558,106 @@
         document.getElementById('studioTaglineInput').value = '';
         document.getElementById('studioBadgeInput').value = '';
         document.getElementById('studioPreviewImg').src = '/assets/img/placeholder-sock.svg';
+        document.getElementById('studioCurrentImgWrap').hidden = true;
         document.getElementById('studioImageInput').value = '';
         document.getElementById('studioIsGiftable').checked = true;
         document.getElementById('studioIsPostOrderable').checked = false;
-
-        handlePostOrderRoleToggle(false);
-
         document.getElementById('studioCostPrice').value = '';
         document.getElementById('studioPostOrderPrice').value = '';
         document.getElementById('studioMinCartTotal').value = '';
-        if (window.AB && AB.priceInput) {
-            ['studioCostPrice', 'studioPostOrderPrice', 'studioMinCartTotal'].forEach(function (id) {
-                AB.priceInput.refresh(document.getElementById(id));
-            });
-        }
         document.getElementById('studioStock').value = '0';
         document.getElementById('studioIsActive').checked = true;
 
+        refreshPriceInputs();
+        togglePostOrderFields(false);
+    }
+
+    function refreshPriceInputs() {
+        if (window.AB && AB.priceInput) {
+            ['studioCostPrice', 'studioPostOrderPrice', 'studioMinCartTotal'].forEach((id) => {
+                AB.priceInput.refresh(document.getElementById(id));
+            });
+        }
+    }
+
+    function togglePostOrderFields(enabled) {
+        document.getElementById('studioPostOrderPriceGroup')?.classList.toggle('is-disabled', !enabled);
+        document.getElementById('studioMinCartGroup')?.classList.toggle('is-disabled', !enabled);
+        const sim = document.getElementById('customerSimulationSection');
+        if (sim) sim.hidden = !enabled;
         calculateStudioMargin();
         syncLiveCustomerPreview();
-    };
+    }
 
-    window.handlePostOrderRoleToggle = function (enabled) {
-        const priceGroup = document.getElementById('studioPostOrderPriceGroup');
-        const minCartGroup = document.getElementById('studioMinCartGroup');
-        const simSection = document.getElementById('customerSimulationSection');
-
-        if (priceGroup) {
-            priceGroup.style.opacity = enabled ? '1' : '0.5';
-            priceGroup.style.pointerEvents = enabled ? 'auto' : 'none';
-        }
-        if (minCartGroup) {
-            minCartGroup.style.opacity = enabled ? '1' : '0.5';
-            minCartGroup.style.pointerEvents = enabled ? 'auto' : 'none';
-        }
-        if (simSection) {
-            simSection.style.display = enabled ? 'block' : 'none';
-        }
-
-        calculateStudioMargin();
-        syncLiveCustomerPreview();
-    };
-
-    window.applyBadgeChip = function (text) {
-        const badgeInput = document.getElementById('studioBadgeInput');
-        if (badgeInput) {
-            badgeInput.value = text;
-            syncLiveCustomerPreview();
-        }
-    };
-
-    // =========================================================================
-    // 6. Live Margin Calculator with Gauge Bar
-    // =========================================================================
-    window.calculateStudioMargin = function () {
-        const isPostOrder = document.getElementById('studioIsPostOrderable')?.checked;
+    function calculateStudioMargin() {
+        const isPost = document.getElementById('studioIsPostOrderable')?.checked;
         const costRaw = document.getElementById('studioCostPrice')?.value.replace(/\D/g, '') || '';
-        const postRaw = document.getElementById('studioPostOrderPrice')?.value.replace(/\D/g, '') || '';
-
+        const saleRaw = document.getElementById('studioPostOrderPrice')?.value.replace(/\D/g, '') || '';
         const profitEl = document.getElementById('studioUnitProfit');
         const marginEl = document.getElementById('studioMarginPercent');
         const barEl = document.getElementById('studioMarginBar');
         if (!profitEl || !marginEl) return;
 
-        if (!isPostOrder || postRaw === '' || costRaw === '') {
+        if (!isPost || !costRaw || !saleRaw || parseInt(saleRaw, 10) <= 0) {
             profitEl.textContent = '—';
             marginEl.textContent = '—';
-            marginEl.style.background = 'var(--gift-border-subtle)';
-            marginEl.style.color = 'var(--gift-text-muted)';
+            marginEl.className = 'gift-margin-pill';
             if (barEl) barEl.style.width = '0%';
             return;
         }
 
         const cost = parseInt(costRaw, 10);
-        const sale = parseInt(postRaw, 10);
-
-        if (sale <= 0) {
-            profitEl.textContent = '—';
-            marginEl.textContent = '—';
-            if (barEl) barEl.style.width = '0%';
-            return;
-        }
-
+        const sale = parseInt(saleRaw, 10);
         const profit = sale - cost;
-        const marginPercent = Math.round((profit / sale) * 100);
+        const pct = Math.round((profit / sale) * 100);
 
-        profitEl.textContent = formatPriceJs(profit);
-        marginEl.textContent = (window.AB && window.AB.fmt ? window.AB.fmt.faDigits(marginPercent) : marginPercent) + '٪';
+        profitEl.textContent = fmtPrice(profit);
+        marginEl.textContent = fa(pct) + '٪';
+        marginEl.className = 'gift-margin-pill ' + (pct >= 40 ? 'is-high' : (pct >= 20 ? 'is-mid' : 'is-low'));
 
-        const clampedWidth = Math.max(0, Math.min(100, marginPercent));
-        if (barEl) barEl.style.width = clampedWidth + '%';
+        if (barEl) {
+            barEl.style.width = Math.max(0, Math.min(100, pct)) + '%';
+            barEl.style.background = pct >= 40 ? 'var(--success)' : (pct >= 20 ? 'var(--warning)' : 'var(--danger)');
+        }
+    }
 
-        if (marginPercent >= 40) {
-            marginEl.style.background = 'var(--gift-success-light)';
-            marginEl.style.color = 'var(--gift-success)';
-            if (barEl) barEl.style.background = 'var(--gift-success)';
-        } else if (marginPercent >= 20) {
-            marginEl.style.background = 'var(--gift-warning-light)';
-            marginEl.style.color = '#D97706';
-            if (barEl) barEl.style.background = 'var(--gift-warning)';
+    function syncLiveCustomerPreview() {
+        const name = document.getElementById('studioNameInput')?.value.trim() || 'عنوان قلم کالا';
+        const tagline = document.getElementById('studioTaglineInput')?.value.trim() || '';
+        const badge = document.getElementById('studioBadgeInput')?.value.trim() || '';
+        const saleRaw = document.getElementById('studioPostOrderPrice')?.value.replace(/\D/g, '') || '';
+        const minCartRaw = document.getElementById('studioMinCartTotal')?.value.replace(/\D/g, '') || '';
+        const src = document.getElementById('studioPreviewImg')?.src || '/assets/img/placeholder-sock.svg';
+
+        document.getElementById('simTitle').textContent = name;
+        document.getElementById('simThumb').src = src;
+
+        const tagEl = document.getElementById('simTagline');
+        tagEl.textContent = tagline;
+        tagEl.hidden = tagline === '';
+
+        const badgeEl = document.getElementById('simBadge');
+        badgeEl.textContent = badge;
+        badgeEl.hidden = badge === '';
+
+        document.getElementById('simPrice').textContent = saleRaw ? fmtPrice(parseInt(saleRaw, 10)) : '—';
+
+        const card = document.getElementById('simCartCard');
+        const condEl = document.getElementById('simCondition');
+        const btnEl = document.getElementById('simActionBtn');
+
+        card.classList.toggle('is-out', simState === 'out');
+        if (simState === 'threshold') {
+            const minVal = minCartRaw ? parseInt(minCartRaw, 10) : 200000;
+            condEl.textContent = 'فعال برای سبد بالای ' + fmtPrice(minVal);
+            condEl.hidden = false;
+            btnEl.textContent = '+ افزودن به سبد';
+        } else if (simState === 'out') {
+            condEl.hidden = true;
+            btnEl.textContent = 'ناموجود';
         } else {
-            marginEl.style.background = 'var(--gift-danger-light)';
-            marginEl.style.color = 'var(--gift-danger)';
-            if (barEl) barEl.style.background = 'var(--gift-danger)';
+            condEl.hidden = true;
+            btnEl.textContent = '+ افزودن به سبد';
         }
-    };
-
-    // =========================================================================
-    // 7. Live Customer Cart Simulator
-    // =========================================================================
-    window.syncLiveCustomerPreview = function () {
-        const nameVal = document.getElementById('studioNameInput')?.value.trim() || 'عنوان قلم کالا';
-        const taglineVal = document.getElementById('studioTaglineInput')?.value.trim() || '';
-        const badgeVal = document.getElementById('studioBadgeInput')?.value.trim() || '';
-        const postRaw = document.getElementById('studioPostOrderPrice')?.value.replace(/\D/g, '') || '';
-        const previewSrc = document.getElementById('studioPreviewImg')?.src || '/assets/img/placeholder-sock.svg';
-
-        const simTitle = document.getElementById('simTitle');
-        const simTagline = document.getElementById('simTagline');
-        const simBadge = document.getElementById('simBadge');
-        const simPrice = document.getElementById('simPrice');
-        const simThumb = document.getElementById('simThumb');
-
-        if (simTitle) simTitle.textContent = nameVal;
-        if (simThumb) simThumb.src = previewSrc;
-
-        if (simTagline) {
-            if (taglineVal !== '') {
-                simTagline.textContent = taglineVal;
-                simTagline.style.display = 'block';
-            } else {
-                simTagline.style.display = 'none';
-            }
-        }
-
-        if (simBadge) {
-            if (badgeVal !== '') {
-                simBadge.textContent = badgeVal;
-                simBadge.style.display = 'inline-block';
-            } else {
-                simBadge.style.display = 'none';
-            }
-        }
-
-        if (simPrice) {
-            simPrice.textContent = postRaw !== '' ? formatPriceJs(parseInt(postRaw, 10)) : '—';
-        }
-    };
-
-    window.handleStudioImagePreview = function (input) {
-        if (input.files && input.files[0]) {
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                const previewImg = document.getElementById('studioPreviewImg');
-                if (previewImg) {
-                    previewImg.src = e.target.result;
-                }
-                const simThumb = document.getElementById('simThumb');
-                if (simThumb) {
-                    simThumb.src = e.target.result;
-                }
-            };
-            reader.readAsDataURL(input.files[0]);
-        }
-    };
-
+    }
 })();

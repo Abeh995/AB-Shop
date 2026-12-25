@@ -7,6 +7,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.55.2 — 2026-12-25
+
+### Admin Gift Items & Cart Add-ons ABKit v2 Dual-Viewport Redesign (`admin/gift_items.php`)
+
+- **ABKit v2 Migration & Token Discipline (`views/admin/gift_items.php`, `assets/css/admin-gift-items.css`, `docs/registers/admin-front.json`)**:
+  - Migrated `gift_items` from `legacy` to `v2` using `.ab-page`, `component('page_header', ...)`, `component('kpi_card', ...)`, `component('empty_state', ...)`, and native `<dialog class="ab-modal">` / `<dialog class="ab-drawer">` overlays.
+  - Rewrote `assets/css/admin-gift-items.css` with `@layer pages`, CSS Container Queries (`gift-page`, `gift-drawer`), and `admin-tokens.css` variables (zero `:root`, zero raw hex).
+- **Desktop & Mobile Dual-Viewport UX (`views/admin/gift_items_partials/*`, `assets/js/admin-gift-items.js`)**:
+  - **Desktop (`>= 900px`)**: Full-width 8-column matrix table with bulk selection bar, drag-and-drop reordering, inline quick-stock stepper popover, and a 2-column Slide-Over Studio Drawer (`#giftStudioDrawer`) pairing the form with a live margin gauge and 3-state customer cart simulator (`normal`, `threshold`, `out`).
+  - **Mobile (`< 900px` / `390px`)**: `2×2` Bento KPI grid, horizontally scrollable filter chips, dedicated touch item cards (`.gift-mobile-list`) with `>= 44px` `▲`/`▼` reorder buttons, and a full-screen tabbed Studio Drawer.
+- **GiftService Enhancements (`app/services/GiftService.php`, `app/controllers/admin/gift_items.php`, `docs/registers/admin-back.json`)**:
+  - Added `duplicateGiftItem()` (inactive draft with zero stock) and transactional `bulkUpdateGiftItems()` (`activate`, `deactivate`, `delete` with shared-image safety).
+
+---
+
 ## 1.55.1 — 2026-12-25
 
 ### Admin Coupons & Promotions Dual-Viewport UI/UX Redesign (`admin/coupons.php`)

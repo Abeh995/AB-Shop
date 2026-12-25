@@ -647,3 +647,102 @@ function deleteGiftItem(int $id): array
     $pdo->prepare("DELETE FROM gift_items WHERE id = ?")->execute([$id]);
     return ['ok' => true];
 }
+
+/**
+ * Duplicate an existing gift item as an inactive draft with zero stock.
+ *
+ * @return array{ok: bool, id?: int, error?: string}
+ */
+function duplicateGiftItem(int $id): array
+{
+    $pdo = db();
+    $stmt = $pdo->prepare("SELECT * FROM gift_items WHERE id = ?");
+    $stmt->execute([$id]);
+    $src = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$src) {
+        return ['ok' => false, 'error' => 'قلم مورد نظر یافت نشد.'];
+    }
+
+    $maxOrder = (int) $pdo->query("SELECT COALESCE(MAX(sort_order), 0) FROM gift_items")->fetchColumn();
+    $copyName = mb_substr('کپی از ' . (string) $src['name'], 0, 180);
+
+    $ins = $pdo->prepare(
+        "INSERT INTO gift_items (name, tagline, badge_text, image, is_active, is_giftable, is_post_orderable, cost_price, post_order_price, min_cart_total, stock, sort_order, created_by)
+         VALUES (?, ?, ?, NULL, 0, ?, ?, ?, ?, ?, 0, ?, ?)"
+    );
+    $ins->execute([
+        $copyName,
+        $src['tagline'],
+        $src['badge_text'],
+        (int) $src['is_giftable'],
+        (int) $src['is_post_orderable'],
+        (int) $src['cost_price'],
+        $src['post_order_price'] !== null ? (int) $src['post_order_price'] : null,
+        (int) ($src['min_cart_total'] ?? 0),
+        $maxOrder + 1,
+        (int) ($_SESSION['admin_id'] ?? 0),
+    ]);
+
+    return ['ok' => true, 'id' => (int) $pdo->lastInsertId()];
+}
+
+/**
+ * Perform a bulk status or delete operation on selected gift items.
+ *
+ * @param int[]  $ids
+ * @param string $operation 'activate' | 'deactivate' | 'delete'
+ * @return array{ok: bool, affected?: int, error?: string}
+ */
+function bulkUpdateGiftItems(array $ids, string $operation): array
+{
+    $cleanIds = array_values(array_unique(array_filter(array_map('intval', $ids), static fn(int $v): bool => $v > 0)));
+    if (empty($cleanIds)) {
+        return ['ok' => false, 'error' => 'هیچ قلمی انتخاب نشده است.'];
+    }
+
+    if (!in_array($operation, ['activate', 'deactivate', 'delete'], true)) {
+        return ['ok' => false, 'error' => 'عملیات گروهی نامعتبر است.'];
+    }
+
+    $pdo = db();
+    $placeholders = implode(',', array_fill(0, count($cleanIds), '?'));
+    $imagesToDelete = [];
+
+    $pdo->beginTransaction();
+    try {
+        if ($operation === 'delete') {
+            $imgStmt = $pdo->prepare("SELECT DISTINCT image FROM gift_items WHERE id IN ($placeholders) AND image IS NOT NULL AND image != ''");
+            $imgStmt->execute($cleanIds);
+            $candidateImages = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
+
+            $delStmt = $pdo->prepare("DELETE FROM gift_items WHERE id IN ($placeholders)");
+            $delStmt->execute($cleanIds);
+            $affected = $delStmt->rowCount();
+
+            foreach ($candidateImages as $img) {
+                $chk = $pdo->prepare("SELECT COUNT(*) FROM gift_items WHERE image = ?");
+                $chk->execute([$img]);
+                if ((int) $chk->fetchColumn() === 0) {
+                    $imagesToDelete[] = (string) $img;
+                }
+            }
+        } else {
+            $activeVal = ($operation === 'activate') ? 1 : 0;
+            $updStmt = $pdo->prepare("UPDATE gift_items SET is_active = ? WHERE id IN ($placeholders)");
+            $updStmt->execute(array_merge([$activeVal], $cleanIds));
+            $affected = $updStmt->rowCount();
+        }
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        return ['ok' => false, 'error' => 'خطا در اجرای عملیات گروهی: ' . $e->getMessage()];
+    }
+
+    foreach ($imagesToDelete as $img) {
+        mediaDeleteWithVariants(UPLOAD_DIR, $img);
+    }
+
+    return ['ok' => true, 'affected' => $affected];
+}

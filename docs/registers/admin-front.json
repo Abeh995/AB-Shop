@@ -125,10 +125,10 @@
       "path": "views/admin/gift_items.php",
       "controller": "app/controllers/admin/gift_items.php",
       "partials_dir": "views/admin/gift_items_partials",
-      "status": "legacy",
+      "status": "v2",
       "css": ["assets/css/admin-gift-items.css"],
       "js": ["assets/js/admin-gift-items.js"],
-      "description": "مدیریت اقلام هدیه و اشانتیون‌های پس از سبد"
+      "description": "مدیریت اقلام هدیه و اشانتیون‌های پس از سبد با جدول ۸ ستونه دسکتاپ، کارت لمسی موبایل و کشوی استودیو"
     },
     {
       "slug": "gift_item_edit",

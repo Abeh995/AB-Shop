@@ -1,260 +1,327 @@
 <?php
 /**
- * Master Catalog Matrix Table Partial for Gift Items Workstation
- * Desktop Dual-Pane Master Column with inline stock popover, drag handles, and hover zoom.
+ * Master Catalog Partial for Gift Items Workstation (ABKit v2)
+ * Desktop: 8-col Matrix Table with drag-and-drop & bulk selection.
+ * Mobile: Dedicated touch cards with +/- stock & up/down reorder buttons.
  */
+$totalItems = count($items);
 ?>
-<div class="gift-master-card">
+<section class="ab-card gift-catalog-card">
 
-    <!-- Filter Toolbar -->
+    <!-- Unified Toolbar -->
     <div class="gift-toolbar">
-        <div class="gift-toolbar-top">
-            <!-- Live Search -->
-            <div class="gift-search-wrap">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" class="gift-search-input" id="giftLiveSearch" placeholder="جستجوی بلادرنگ در عنوان، تگ یا نشان کالا..." value="<?= e($search) ?>" autocomplete="off">
-                <button type="button" class="gift-search-clear" id="giftSearchClear" title="پاک‌کردن جستجو" style="display: <?= $search !== '' ? 'block' : 'none' ?>;">✕</button>
+        <div class="gift-toolbar__row">
+            <div class="gift-search">
+                <svg class="gift-search__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" class="ab-input gift-search__input" id="giftLiveSearch" placeholder="جستجو در عنوان، معرفی یا نشان..." value="<?= e($search) ?>" autocomplete="off">
+                <button type="button" class="gift-search__clear" id="giftSearchClear" aria-label="پاک‌کردن جستجو" <?= $search === '' ? 'hidden' : '' ?>>✕</button>
             </div>
 
-            <!-- Role Filter Chips -->
-            <div class="gift-filter-chips">
-                <a href="gift_items.php?role=all" class="gift-chip-btn <?= $roleFilter === 'all' ? 'is-active' : '' ?>">
-                    همه اقلام
-                    <span class="chip-count"><?= toPersianDigits((string)$metrics['total_items']) ?></span>
+            <div class="gift-chips" role="tablist" aria-label="فیلتر نقش اقلام">
+                <a href="gift_items.php?role=all" class="gift-chip <?= $roleFilter === 'all' ? 'is-active' : '' ?>">
+                    همه <span class="gift-chip__count"><?= toPersianDigits((string)$metrics['total_items']) ?></span>
                 </a>
-                <a href="gift_items.php?role=post_orderable" class="gift-chip-btn <?= $roleFilter === 'post_orderable' ? 'is-active' : '' ?>">
-                    پیشنهاد سبد
-                    <span class="chip-count"><?= toPersianDigits((string)$metrics['post_orderable_count']) ?></span>
+                <a href="gift_items.php?role=post_orderable" class="gift-chip <?= $roleFilter === 'post_orderable' ? 'is-active' : '' ?>">
+                    پیشنهاد سبد <span class="gift-chip__count"><?= toPersianDigits((string)$metrics['post_orderable_count']) ?></span>
                 </a>
-                <a href="gift_items.php?role=giftable" class="gift-chip-btn <?= $roleFilter === 'giftable' ? 'is-active' : '' ?>">
-                    هدایای ادمین
-                    <span class="chip-count"><?= toPersianDigits((string)$metrics['giftable_count']) ?></span>
+                <a href="gift_items.php?role=giftable" class="gift-chip <?= $roleFilter === 'giftable' ? 'is-active' : '' ?>">
+                    هدایای ادمین <span class="gift-chip__count"><?= toPersianDigits((string)$metrics['giftable_count']) ?></span>
                 </a>
-                <a href="gift_items.php?role=hybrid" class="gift-chip-btn <?= $roleFilter === 'hybrid' ? 'is-active' : '' ?>">
-                    دوکاربره
-                    <span class="chip-count"><?= toPersianDigits((string)$metrics['hybrid_count']) ?></span>
+                <a href="gift_items.php?role=hybrid" class="gift-chip <?= $roleFilter === 'hybrid' ? 'is-active' : '' ?>">
+                    دوکاربره <span class="gift-chip__count"><?= toPersianDigits((string)$metrics['hybrid_count']) ?></span>
                 </a>
-                <a href="gift_items.php?role=low_stock" class="gift-chip-btn <?= $roleFilter === 'low_stock' ? 'is-active' : '' ?>">
-                    کم‌موجودی
-                    <span class="chip-count"><?= toPersianDigits((string)$metrics['low_stock_count']) ?></span>
+                <a href="gift_items.php?role=low_stock" class="gift-chip <?= $roleFilter === 'low_stock' ? 'is-active' : '' ?>">
+                    کم‌موجودی <span class="gift-chip__count"><?= toPersianDigits((string)$metrics['low_stock_count']) ?></span>
                 </a>
-                <a href="gift_items.php?role=inactive" class="gift-chip-btn <?= $roleFilter === 'inactive' ? 'is-active' : '' ?>">
-                    غیرفعال‌ها
-                    <span class="chip-count"><?= toPersianDigits((string)$metrics['inactive_items']) ?></span>
+                <a href="gift_items.php?role=inactive" class="gift-chip <?= $roleFilter === 'inactive' ? 'is-active' : '' ?>">
+                    غیرفعال <span class="gift-chip__count"><?= toPersianDigits((string)$metrics['inactive_items']) ?></span>
                 </a>
             </div>
         </div>
 
-        <div class="gift-toolbar-hint">
-            <span class="hint-icon">💡</span>
-            <span>با کشیدن آیکون دستگیره <strong style="font-family: monospace;">⠿</strong> در ابتدای هر ردیف، اولویت نمایش اقلام در سبد خرید مشتری را تعیین و ذخیره کنید.</span>
+        <!-- Bulk Action Bar (Revealed when checkboxes selected) -->
+        <div class="gift-bulk-bar" id="giftBulkBar" hidden>
+            <div class="gift-bulk-bar__info">
+                <strong id="giftBulkCount">۰</strong> قلم انتخاب شده
+            </div>
+            <div class="gift-bulk-bar__actions">
+                <button type="button" class="ab-btn ab-btn--sm ab-btn--secondary" data-bulk-op="activate">فعال‌سازی</button>
+                <button type="button" class="ab-btn ab-btn--sm ab-btn--secondary" data-bulk-op="deactivate">غیرفعال‌سازی</button>
+                <button type="button" class="ab-btn ab-btn--sm ab-btn--danger" data-bulk-op="delete">حذف انتخاب‌شده‌ها</button>
+                <button type="button" class="ab-btn ab-btn--sm ab-btn--ghost" id="giftBulkClearBtn">لغو</button>
+            </div>
+        </div>
+
+        <div class="gift-toolbar__hint">
+            <span class="gift-hint-desktop">برای تغییر اولویت نمایش در سبد خرید، ردیف‌ها را با دستگیره <strong>⠿</strong> جابه‌جا کنید.</span>
+            <span class="gift-hint-mobile">برای تغییر اولویت در سبد خرید از دکمه‌های ▲ و ▼ هر کارت استفاده کنید.</span>
         </div>
     </div>
 
-    <!-- Master Table -->
-    <div class="gift-table-container">
+    <?php if (empty($items)): ?>
+        <?php
+        component('empty_state', [
+            'title'        => 'هیچ قلمی یافت نشد',
+            'message'      => 'هنوز قلم هدیه یا محصول جانبی با این فیلتر ثبت نشده است.',
+            'action_label' => 'افزودن اولین قلم',
+            'icon'         => '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/></svg>',
+        ]);
+        ?>
+    <?php else: ?>
+
+    <!-- 1. Desktop 8-Column Matrix Table -->
+    <div class="gift-table-wrap">
         <table class="gift-table" id="giftItemsTable">
             <thead>
                 <tr>
-                    <th style="width: 32px; text-align: center;">ترتیب</th>
-                    <th style="width: 54px; text-align: center;">تصویر</th>
-                    <th>نام، معرفی و نشان کالا</th>
-                    <th style="width: 130px;">نقش‌های فعال</th>
-                    <th style="width: 105px;">بهای تمام‌شده</th>
-                    <th style="width: 135px;">قیمت فروش سبد</th>
-                    <th style="width: 95px;">حاشیه سود</th>
-                    <th style="width: 85px; text-align: center;">موجودی</th>
-                    <th style="width: 120px;">آمار عملکرد</th>
-                    <th style="width: 65px; text-align: center;">وضعیت</th>
-                    <th style="width: 100px; text-align: center;">عملیات</th>
+                    <th class="col-select">
+                        <input type="checkbox" class="gift-check" id="giftSelectAll" aria-label="انتخاب همه">
+                    </th>
+                    <th>قلم کالا</th>
+                    <th>نقش‌های فعال</th>
+                    <th>اطلاعات مالی</th>
+                    <th class="text-center">موجودی</th>
+                    <th>عملکرد</th>
+                    <th class="text-center">وضعیت</th>
+                    <th class="text-center">عملیات</th>
                 </tr>
             </thead>
             <tbody id="giftTableBody">
-                <?php foreach ($items as $it):
+                <?php foreach ($items as $idx => $it):
+                    $id = (int)$it['id'];
                     $img = !empty($it['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $it['image'], 320)) : '/assets/img/placeholder-sock.svg';
-                    $stockVal = (int) $it['stock'];
+                    $stockVal = (int)$it['stock'];
                     $salePrice = $it['post_order_price'] !== null ? (int)$it['post_order_price'] : null;
                     $margin = $it['margin_percent'];
-                    $isSelected = ($activeEditItem && (int)$activeEditItem['id'] === (int)$it['id']);
                     $searchData = mb_strtolower($it['name'] . ' ' . ($it['tagline'] ?? '') . ' ' . ($it['badge_text'] ?? ''));
+                    $stockClass = ($stockVal === 0) ? 'is-out' : (($stockVal <= 5) ? 'is-low' : 'is-ok');
+                    $marginClass = ($margin !== null) ? (($margin >= 40) ? 'is-high' : (($margin >= 20) ? 'is-mid' : 'is-low')) : '';
                 ?>
-                <tr id="row-<?= (int)$it['id'] ?>"
-                    class="<?= $isSelected ? 'is-selected' : '' ?>"
-                    data-id="<?= (int)$it['id'] ?>"
-                    data-name="<?= e($searchData) ?>"
-                    draggable="true">
-                    
-                    <!-- Drag Handle -->
-                    <td class="gift-drag-handle-cell" title="جهت تغییر ترتیب بکشید">
-                        <span class="gift-drag-handle">⠿</span>
+                <tr id="row-<?= $id ?>" data-id="<?= $id ?>" data-name="<?= e($searchData) ?>" draggable="true">
+                    <td class="col-select">
+                        <div class="gift-select-drag">
+                            <input type="checkbox" class="gift-check gift-row-check" value="<?= $id ?>" aria-label="انتخاب <?= e($it['name']) ?>">
+                            <span class="gift-drag-handle" title="کشیدن برای تغییر ترتیب">⠿</span>
+                        </div>
                     </td>
 
-                    <!-- Thumbnail with Hover Zoom -->
-                    <td style="text-align: center;">
-                        <div class="gift-thumb-wrap">
-                            <img src="<?= $img ?>" alt="<?= e($it['name']) ?>" class="gift-thumb-img" loading="lazy">
-                            <div class="gift-thumb-zoom-card">
-                                <img src="<?= $img ?>" alt="<?= e($it['name']) ?>">
-                                <div class="zoom-title"><?= e($it['name']) ?></div>
+                    <td>
+                        <div class="gift-item-cell">
+                            <div class="gift-thumb">
+                                <img src="<?= $img ?>" alt="<?= e($it['name']) ?>" class="gift-thumb__img" loading="lazy">
+                                <div class="gift-thumb__zoom" aria-hidden="true">
+                                    <img src="<?= $img ?>" alt="">
+                                    <span><?= e($it['name']) ?></span>
+                                </div>
+                            </div>
+                            <div class="gift-item-meta">
+                                <div class="gift-item-meta__top">
+                                    <span class="gift-item-name"><?= e($it['name']) ?></span>
+                                    <?php if (!empty($it['badge_text'])): ?>
+                                        <span class="gift-badge-tag"><?= e($it['badge_text']) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if (!empty($it['tagline'])): ?>
+                                    <div class="gift-item-tagline"><?= e($it['tagline']) ?></div>
+                                <?php endif; ?>
+                                <div class="gift-item-sub">کد #<?= $id ?> • اولویت <?= toPersianDigits((string)$it['sort_order']) ?></div>
                             </div>
                         </div>
                     </td>
 
-                    <!-- Title, Tagline & Badge -->
                     <td>
-                        <div class="gift-item-title-row">
-                            <span class="gift-item-title"><?= e($it['name']) ?></span>
-                            <?php if (!empty($it['badge_text'])): ?>
-                                <span class="gift-badge-tag"><?= e($it['badge_text']) ?></span>
-                            <?php endif; ?>
-                        </div>
-                        <?php if (!empty($it['tagline'])): ?>
-                            <div class="gift-item-tagline"><?= e($it['tagline']) ?></div>
-                        <?php endif; ?>
-                        <div class="gift-item-id-badge">شناسه: #<?= (int)$it['id'] ?> | اولویت: <?= toPersianDigits((string)$it['sort_order']) ?></div>
-                    </td>
-
-                    <!-- Roles -->
-                    <td>
-                        <div class="gift-role-tags">
+                        <div class="gift-roles">
                             <?php if (!empty($it['is_giftable'])): ?>
-                                <span class="gift-role-pill gift-role-giftable" title="قابل اهدا توسط ادمین در صفحه جزئیات سفارش">
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/></svg>
-                                    هدیه ادمین
-                                </span>
+                                <span class="gift-role gift-role--gift">هدیه ادمین</span>
                             <?php endif; ?>
                             <?php if (!empty($it['is_post_orderable'])): ?>
-                                <span class="gift-role-pill gift-role-postorder" title="پیشنهاد پولی مکمل در سبد خرید مشتری">
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-                                    فروش در سبد
-                                </span>
+                                <span class="gift-role gift-role--cart">فروش در سبد</span>
                             <?php endif; ?>
                         </div>
                     </td>
 
-                    <!-- Cost Price -->
                     <td>
-                        <span class="gift-price-cost"><?= formatPrice((int)$it['cost_price']) ?></span>
+                        <div class="gift-finance">
+                            <div class="gift-finance__top">
+                                <?php if ($salePrice !== null): ?>
+                                    <strong class="gift-price-sale"><?= formatPrice($salePrice) ?></strong>
+                                    <?php if ($margin !== null): ?>
+                                        <span class="gift-margin <?= $marginClass ?>"><?= toPersianDigits((string)$margin) ?>٪ سود</span>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="gift-price-free">هدیه رایگان</span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="gift-finance__sub">
+                                <span>بها: <?= formatPrice((int)$it['cost_price']) ?></span>
+                                <?php if (!empty($it['min_cart_total'])): ?>
+                                    <span class="gift-threshold">سبد ≥ <?= toPersianDigits((string)round($it['min_cart_total'] / 1000)) ?>ه</span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
                     </td>
 
-                    <!-- Post-Order Sale Price & Min Cart Threshold -->
-                    <td>
-                        <?php if ($salePrice !== null): ?>
-                            <span class="gift-price-sale"><?= formatPrice($salePrice) ?></span>
-                            <?php if (!empty($it['min_cart_total'])): ?>
-                                <div class="gift-threshold-pill" title="شرط نمایش: ارزش سبد حداقل <?= formatPrice((int)$it['min_cart_total']) ?>">
-                                    سبد ≥ <?= toPersianDigits((string)round($it['min_cart_total'] / 1000)) ?>ه تومان
-                                </div>
-                            <?php endif; ?>
-                        <?php else: ?>
-                            <span style="color: var(--gift-text-muted);">—</span>
-                        <?php endif; ?>
-                    </td>
-
-                    <!-- Margin % -->
-                    <td>
-                        <?php if ($margin !== null):
-                            $marginClass = ($margin >= 40) ? 'gift-margin-high' : (($margin >= 20) ? 'gift-margin-mid' : 'gift-margin-low');
-                        ?>
-                            <span class="gift-margin-badge <?= $marginClass ?>" title="سود هر واحد: <?= formatPrice((int)$it['profit_per_unit']) ?>">
-                                <?= toPersianDigits((string)$margin) ?>٪
-                            </span>
-                        <?php else: ?>
-                            <span style="color: var(--gift-text-muted); font-size: 0.78rem;">رایگان</span>
-                        <?php endif; ?>
-                    </td>
-
-                    <!-- Stock with Inline Stepper Popover -->
-                    <td style="text-align: center; position: relative;">
-                        <?php
-                        $stockClass = ($stockVal === 0) ? 'gift-stock-out' : (($stockVal <= 5) ? 'gift-stock-low' : 'gift-stock-ok');
-                        ?>
+                    <td class="text-center">
                         <button type="button"
-                                class="gift-stock-badge <?= $stockClass ?>"
-                                onclick="openInlineStockPopover(event, <?= (int)$it['id'] ?>, <?= $stockVal ?>, '<?= e(addslashes($it['name'])) ?>')"
-                                title="کلیک جهت تنظیم سریع موجودی انبار">
+                                class="gift-stock-pill <?= $stockClass ?>"
+                                data-stock-btn="<?= $id ?>"
+                                title="تغییر سریع موجودی">
                             <?= ($stockVal === 0) ? 'ناموجود' : toPersianDigits((string)$stockVal) ?>
                         </button>
                     </td>
 
-                    <!-- Performance Stats -->
                     <td>
-                        <div class="gift-perf-wrap">
+                        <div class="gift-perf">
                             <?php if (!empty($it['sold_units'])): ?>
-                                <div class="gift-perf-line">
-                                    <span>فروش:</span>
-                                    <span class="gift-perf-val text-purple font-bold"><?= toPersianDigits((string)$it['sold_units']) ?></span>
-                                    <span style="font-size: 0.68rem; color: var(--gift-text-muted);">(<?= toPersianDigits((string)round($it['gross_profit'] / 1000)) ?>ه سود)</span>
-                                </div>
+                                <div>فروش: <strong><?= toPersianDigits((string)$it['sold_units']) ?></strong> <span class="gift-perf__profit">(<?= toPersianDigits((string)round($it['gross_profit'] / 1000)) ?>ه سود)</span></div>
                             <?php endif; ?>
                             <?php if (!empty($it['gifted_units'])): ?>
-                                <div class="gift-perf-line">
-                                    <span>اهدا:</span>
-                                    <span class="gift-perf-val"><?= toPersianDigits((string)$it['gifted_units']) ?></span>
-                                </div>
+                                <div>اهدا: <strong><?= toPersianDigits((string)$it['gifted_units']) ?></strong></div>
                             <?php endif; ?>
                             <?php if (empty($it['gifted_units']) && empty($it['sold_units'])): ?>
-                                <span style="color: var(--gift-text-muted); font-size: 0.72rem;">بدون سفارش</span>
+                                <span class="gift-perf__empty">بدون سفارش</span>
                             <?php endif; ?>
                         </div>
                     </td>
 
-                    <!-- Status Toggle Switch -->
-                    <td style="text-align: center;">
-                        <label class="gift-switch" title="فعال یا غیرفعال کردن آیتم">
-                            <input type="checkbox" onchange="toggleItemActive(<?= (int)$it['id'] ?>, this)" <?= !empty($it['is_active']) ? 'checked' : '' ?>>
-                            <span class="gift-slider"></span>
+                    <td class="text-center">
+                        <label class="gift-switch" title="فعال یا غیرفعال">
+                            <input type="checkbox" data-toggle-active="<?= $id ?>" <?= !empty($it['is_active']) ? 'checked' : '' ?>>
+                            <span class="gift-switch__track"></span>
                         </label>
                     </td>
 
-                    <!-- Actions -->
-                    <td style="text-align: center;">
-                        <div class="gift-action-group">
-                            <button type="button" class="gift-action-btn" onclick="loadItemIntoStudio(<?= (int)$it['id'] ?>)" title="ویرایش قلم در استودیو">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    <td class="text-center">
+                        <div class="gift-actions">
+                            <button type="button" class="ab-btn ab-btn--sm ab-btn--secondary" data-edit-item="<?= $id ?>" title="ویرایش در استودیو">
                                 ویرایش
                             </button>
-                            <form method="post" action="gift_items.php" onsubmit="return confirm('آیا از حذف قلم «<?= e($it['name']) ?>» اطمینان دارید؟');" style="display:inline; margin:0;">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
-                                <button type="submit" class="gift-action-btn gift-action-danger" title="حذف قلم">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                </button>
-                            </form>
+                            <button type="button" class="ab-icon-btn ab-icon-btn--sm" data-dup-item="<?= $id ?>" title="تکثیر سریع" aria-label="تکثیر <?= e($it['name']) ?>">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            </button>
+                            <button type="button" class="ab-icon-btn ab-icon-btn--sm gift-btn-del" data-del-item="<?= $id ?>" title="حذف قلم" aria-label="حذف <?= e($it['name']) ?>">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                            </button>
                         </div>
                     </td>
                 </tr>
                 <?php endforeach; ?>
-
-                <?php if (empty($items)): ?>
-                    <tr id="noResultsRow">
-                        <td colspan="11" style="text-align: center; padding: 48px; color: var(--gift-text-muted);">
-                            هیچ آیتمی با شرایط انتخابی یافت نشد.
-                        </td>
-                    </tr>
-                <?php endif; ?>
             </tbody>
         </table>
     </div>
-</div>
 
-<!-- Inline Quick Stock Popover Modal/Popover -->
-<div class="gift-stock-popover" id="giftStockPopover" style="display: none;">
-    <div class="popover-arrow"></div>
-    <div class="popover-header">
-        <span class="popover-title" id="stockPopoverTitle">تنظیم موجودی انبار</span>
-        <button type="button" class="popover-close-btn" onclick="closeInlineStockPopover()">✕</button>
+    <!-- 2. Mobile Dedicated Touch Cards (Visible < 1024px) -->
+    <div class="gift-mobile-list" id="giftMobileList">
+        <?php foreach ($items as $idx => $it):
+            $id = (int)$it['id'];
+            $img = !empty($it['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $it['image'], 320)) : '/assets/img/placeholder-sock.svg';
+            $stockVal = (int)$it['stock'];
+            $salePrice = $it['post_order_price'] !== null ? (int)$it['post_order_price'] : null;
+            $margin = $it['margin_percent'];
+            $searchData = mb_strtolower($it['name'] . ' ' . ($it['tagline'] ?? '') . ' ' . ($it['badge_text'] ?? ''));
+            $stockClass = ($stockVal === 0) ? 'is-out' : (($stockVal <= 5) ? 'is-low' : 'is-ok');
+            $marginClass = ($margin !== null) ? (($margin >= 40) ? 'is-high' : (($margin >= 20) ? 'is-mid' : 'is-low')) : '';
+        ?>
+        <article class="gift-m-card" id="mcard-<?= $id ?>" data-id="<?= $id ?>" data-name="<?= e($searchData) ?>">
+            <div class="gift-m-card__head">
+                <input type="checkbox" class="gift-check gift-row-check" value="<?= $id ?>" aria-label="انتخاب <?= e($it['name']) ?>">
+                <img src="<?= $img ?>" alt="<?= e($it['name']) ?>" class="gift-m-card__img" loading="lazy">
+                <div class="gift-m-card__title-wrap">
+                    <div class="gift-m-card__title-row">
+                        <h3 class="gift-m-card__title"><?= e($it['name']) ?></h3>
+                        <?php if (!empty($it['badge_text'])): ?>
+                            <span class="gift-badge-tag"><?= e($it['badge_text']) ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <?php if (!empty($it['tagline'])): ?>
+                        <p class="gift-m-card__tagline"><?= e($it['tagline']) ?></p>
+                    <?php endif; ?>
+                </div>
+                <label class="gift-switch" aria-label="وضعیت فعال">
+                    <input type="checkbox" data-toggle-active="<?= $id ?>" <?= !empty($it['is_active']) ? 'checked' : '' ?>>
+                    <span class="gift-switch__track"></span>
+                </label>
+            </div>
+
+            <div class="gift-m-card__body">
+                <div class="gift-m-card__roles">
+                    <?php if (!empty($it['is_giftable'])): ?>
+                        <span class="gift-role gift-role--gift">هدیه ادمین</span>
+                    <?php endif; ?>
+                    <?php if (!empty($it['is_post_orderable'])): ?>
+                        <span class="gift-role gift-role--cart">فروش در سبد</span>
+                    <?php endif; ?>
+                    <?php if (!empty($it['min_cart_total'])): ?>
+                        <span class="gift-threshold">سبد ≥ <?= toPersianDigits((string)round($it['min_cart_total'] / 1000)) ?>ه</span>
+                    <?php endif; ?>
+                </div>
+
+                <div class="gift-m-card__metrics">
+                    <div class="gift-m-metric">
+                        <span class="gift-m-metric__label">قیمت فروش</span>
+                        <strong class="gift-m-metric__val"><?= $salePrice !== null ? formatPrice($salePrice) : 'رایگان' ?></strong>
+                    </div>
+                    <div class="gift-m-metric">
+                        <span class="gift-m-metric__label">بها / حاشیه</span>
+                        <strong class="gift-m-metric__val">
+                            <?= formatPrice((int)$it['cost_price']) ?>
+                            <?php if ($margin !== null): ?>
+                                <span class="gift-margin <?= $marginClass ?>"><?= toPersianDigits((string)$margin) ?>٪</span>
+                            <?php endif; ?>
+                        </strong>
+                    </div>
+                    <div class="gift-m-metric">
+                        <span class="gift-m-metric__label">موجودی</span>
+                        <button type="button" class="gift-stock-pill <?= $stockClass ?>" data-stock-btn="<?= $id ?>">
+                            <?= ($stockVal === 0) ? 'ناموجود' : toPersianDigits((string)$stockVal) ?>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="gift-m-card__foot">
+                <div class="gift-m-reorder">
+                    <button type="button" class="ab-icon-btn gift-m-move" data-move-dir="up" data-move-id="<?= $id ?>" aria-label="انتقال به بالا">▲</button>
+                    <button type="button" class="ab-icon-btn gift-m-move" data-move-dir="down" data-move-id="<?= $id ?>" aria-label="انتقال به پایین">▼</button>
+                </div>
+                <div class="gift-m-actions">
+                    <button type="button" class="ab-btn ab-btn--sm ab-btn--secondary" data-edit-item="<?= $id ?>">ویرایش</button>
+                    <button type="button" class="ab-btn ab-btn--sm ab-btn--ghost" data-dup-item="<?= $id ?>">کپی</button>
+                    <button type="button" class="ab-icon-btn gift-btn-del" data-del-item="<?= $id ?>" aria-label="حذف">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                    </button>
+                </div>
+            </div>
+        </article>
+        <?php endforeach; ?>
     </div>
-    <div class="popover-body">
-        <div class="popover-stepper-wrap">
-            <button type="button" class="stepper-btn stepper-dec" onclick="stepStockPopover(-1)">−</button>
-            <input type="number" id="stockPopoverInput" class="stepper-input" min="0" value="0">
-            <button type="button" class="stepper-btn stepper-inc" onclick="stepStockPopover(1)">+</button>
-        </div>
+
+    <!-- Client-Side Search Empty State -->
+    <div id="giftNoResultsState" class="gift-no-results" hidden>
+        <?php
+        component('empty_state', [
+            'title'   => 'نتیجه‌ای یافت نشد',
+            'message' => 'عبارت جستجو را تغییر دهید یا فیلترها را پاک کنید.',
+        ]);
+        ?>
     </div>
-    <div class="popover-footer">
-        <button type="button" class="btn-popover-cancel" onclick="closeInlineStockPopover()">انصراف (Esc)</button>
-        <button type="button" class="btn-popover-save" id="stockPopoverSaveBtn" onclick="saveInlineStockPopover()">ذخیره (Enter)</button>
+
+    <?php endif; ?>
+</section>
+
+<!-- Inline Quick Stock Stepper Popover -->
+<div class="gift-stock-popover" id="giftStockPopover" hidden>
+    <div class="gift-stock-popover__head">
+        <span class="gift-stock-popover__title" id="stockPopoverTitle">تنظیم موجودی</span>
+        <button type="button" class="ab-icon-btn ab-icon-btn--sm" id="stockPopoverCloseBtn" aria-label="بستن">✕</button>
+    </div>
+    <div class="gift-stock-popover__stepper">
+        <button type="button" class="gift-stepper-btn" data-stock-step="-1" aria-label="کاهش">−</button>
+        <input type="number" id="stockPopoverInput" class="ab-input gift-stepper-input" min="0" value="0">
+        <button type="button" class="gift-stepper-btn" data-stock-step="1" aria-label="افزایش">+</button>
+    </div>
+    <div class="gift-stock-popover__foot">
+        <button type="button" class="ab-btn ab-btn--sm ab-btn--ghost" id="stockPopoverCancelBtn">انصراف</button>
+        <button type="button" class="ab-btn ab-btn--sm ab-btn--primary" id="stockPopoverSaveBtn">ذخیره موجودی</button>
     </div>
 </div>
