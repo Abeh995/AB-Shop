@@ -104,10 +104,11 @@
       "slug": "pricing",
       "path": "views/admin/pricing.php",
       "controller": "app/controllers/admin/pricing.php",
-      "status": "legacy",
+      "partials_dir": "views/admin/pricing_partials",
+      "status": "v2",
       "css": ["assets/css/admin-pricing.css"],
       "js": ["assets/js/admin-pricing.js"],
-      "description": "تغییر قیمت و بهای تمام‌شده گروهی همراه تاریخچه قیمت"
+      "description": "تغییر قیمت و بهای تمام‌شده گروهی با فیلتر آنی، ویرایش دستی استثنا، بازگردانی عملیات و نمای دوگانه دسکتاپ/موبایل"
     },
     {
       "slug": "coupons",

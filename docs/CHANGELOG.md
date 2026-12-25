@@ -7,6 +7,23 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.55.0 — 2026-12-25
+
+### Admin Bulk Pricing Workstation ABKit v2 Dual-Viewport Redesign (`admin/pricing.php`)
+
+- **ABKit v2 Migration & Partials (`views/admin/pricing.php`, `views/admin/pricing_partials/*`, `docs/registers/admin-front.json`)**:
+  - Migrated `pricing` from `legacy` to `ABKit v2` with `page_header`, `nav_tabs` (`عملیات قیمت‌گذاری` / `تاریخچه عملیات‌ها`), `kpi_grid`, native `<dialog class="ab-modal">` modals, and decomposed partials (`_kpis.php`, `_toolbar.php`, `_matrix.php`, `_formula_rail.php`, `_history_tab.php`, `_modals.php`).
+  - Rewrote `assets/css/admin-pricing.css` using `admin-tokens.css` variables (zero `:root`, zero raw hex, `@container (width < 64rem)`).
+- **Desktop & Mobile Dual-Viewport UX (`assets/js/admin-pricing.js`)**:
+  - **Desktop (`>= 64rem`)**: Compact sticky formula rail fitting within `900px` viewport height, balanced `2×3` preset chips, clean `٪` input suffix, instant client-side filtering/sorting (category, brand, cost status, stock, sort), and inline per-item manual override (`دستی` badge + reset).
+  - **Mobile (`< 64rem`)**: Touch-friendly product price cards (`pricing-m-card`) with zero horizontal overflow, floating action dock (`pricing-mobile-dock`) positioned above `admin-bottom-nav`, and slide-up formula Bottom-Sheet (`pricing-formula-sheet`).
+- **PricingService Enhancements (`app/services/PricingService.php`, `app/controllers/admin/pricing.php`, `docs/registers/admin-back.json`)**:
+  - Extended `getBulkPricingCandidates()` with `variant_count`, `total_stock`, and `margin_pct`.
+  - Extended `applyBulkPriceChange()` to accept per-item `$overrides` with negative-margin safety guards.
+  - Added `undoBulkPriceOperation()` to safely roll back bulk pricing operations by recording new `price_history` restoration entries.
+
+---
+
 ## 1.54.0 — 2026-12-24
 
 ### Admin Tags & Spec Presets Dual-Viewport Workstation (`admin/tags.php`)

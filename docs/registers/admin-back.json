@@ -31,11 +31,12 @@
       "functions": [
         { "name": "computeNewPrice", "params": ["string $method", "?int $previousValue", "float $inputValue", "int $roundingStep = 0"], "returns": "array" },
         { "name": "recordPriceChange", "params": ["int $productId", "?int $variantId", "string $field", "string $method", "float $inputValue", "int $adminId", "?string $reason = null", "?int $bulkOperationId = null", "int $roundingStep = 0"], "returns": "array" },
-        { "name": "applyBulkPriceChange", "params": ["array $productIds", "string $field", "string $method", "float $inputValue", "int $adminId", "?string $reason = null", "int $roundingStep = 0", "bool $applyToVariants = false", "bool $allowNegativeMargin = false"], "returns": "array" },
+        { "name": "applyBulkPriceChange", "params": ["array $productIds", "string $field", "string $method", "float $inputValue", "int $adminId", "?string $reason = null", "int $roundingStep = 0", "bool $applyToVariants = false", "bool $allowNegativeMargin = false", "array $overrides = []"], "returns": "array" },
         { "name": "getProductPriceHistory", "params": ["int $productId"], "returns": "array" },
         { "name": "getBulkPricingCandidates", "params": ["array|string $filters = []"], "returns": "array" },
         { "name": "getCatalogPricingMetrics", "params": [], "returns": "array" },
         { "name": "getRecentBulkPriceOperations", "params": ["int $limit = 10"], "returns": "array" },
+        { "name": "undoBulkPriceOperation", "params": ["int $bulkOperationId", "int $adminId", "?string $reason = null"], "returns": "array" },
         { "name": "getPricingPreviewRows", "params": ["array $productIds", "string $field", "string $method", "float $value", "int $roundingStep = 0"], "returns": "array" }
       ]
     },

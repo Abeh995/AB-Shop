@@ -151,10 +151,20 @@ function applyBulkPriceChange(
     ?string $reason = null,
     int $roundingStep = 0,
     bool $applyToVariants = false,
-    bool $allowNegativeMargin = false
+    bool $allowNegativeMargin = false,
+    array $overrides = []
 ): array {
     if (empty($productIds)) {
         return ['ok' => false, 'error' => 'هیچ محصولی انتخاب نشده است.', 'bulk_operation_id' => 0, 'succeeded' => 0, 'skipped' => []];
+    }
+
+    // Normalize per-item manual overrides: [product_id => int >= 0]
+    $normalizedOverrides = [];
+    foreach ($overrides as $pid => $val) {
+        $intPid = (int) $pid;
+        if ($intPid > 0 && is_numeric($val)) {
+            $normalizedOverrides[$intPid] = max(0, (int) round((float) $val));
+        }
     }
 
     // Safety guard: prevent selling below cost price unless explicitly allowed
@@ -166,10 +176,13 @@ function applyBulkPriceChange(
 
         $negativeCount = 0;
         foreach ($checkRows as $r) {
+            $pid = (int) $r['id'];
             $cost = $r['cost_price'] !== null ? (int) $r['cost_price'] : 0;
             if ($cost > 0) {
-                $computed = computeNewPrice($method, (int) $r['price'], $inputValue, $roundingStep);
-                if ($computed['new_value'] < $cost) {
+                $newVal = array_key_exists($pid, $normalizedOverrides)
+                    ? $normalizedOverrides[$pid]
+                    : computeNewPrice($method, (int) $r['price'], $inputValue, $roundingStep)['new_value'];
+                if ($newVal < $cost) {
                     $negativeCount++;
                 }
             }
@@ -187,7 +200,7 @@ function applyBulkPriceChange(
 
         if ($applyToVariants) {
             $vCheckStmt = db()->prepare("
-                SELECT v.id, v.price_override, COALESCE(NULLIF(v.cost_price, 0), p.cost_price) AS effective_cost
+                SELECT v.id, v.product_id, v.price_override, COALESCE(NULLIF(v.cost_price, 0), p.cost_price) AS effective_cost
                 FROM product_variants v
                 JOIN products p ON p.id = v.product_id
                 WHERE v.product_id IN ($placeholders) AND v.price_override IS NOT NULL
@@ -195,10 +208,13 @@ function applyBulkPriceChange(
             $vCheckStmt->execute($productIds);
             $negativeVariantCount = 0;
             foreach ($vCheckStmt->fetchAll() as $vr) {
+                $vPid = (int) $vr['product_id'];
                 $vCost = $vr['effective_cost'] !== null ? (int) $vr['effective_cost'] : 0;
                 if ($vCost > 0) {
-                    $vComputed = computeNewPrice($method, (int) $vr['price_override'], $inputValue, $roundingStep);
-                    if ($vComputed['new_value'] < $vCost) {
+                    $vNewVal = array_key_exists($vPid, $normalizedOverrides)
+                        ? $normalizedOverrides[$vPid]
+                        : computeNewPrice($method, (int) $vr['price_override'], $inputValue, $roundingStep)['new_value'];
+                    if ($vNewVal < $vCost) {
                         $negativeVariantCount++;
                     }
                 }
@@ -229,6 +245,9 @@ function applyBulkPriceChange(
     if ($applyToVariants) {
         $suffix .= ' +تنوع‌ها';
     }
+    if (!empty($normalizedOverrides)) {
+        $suffix .= ' +' . count($normalizedOverrides) . 'دستی';
+    }
 
     $requestedChange = mb_substr($baseChange . $suffix, 0, 40);
 
@@ -242,27 +261,33 @@ function applyBulkPriceChange(
     $succeeded = 0;
     $skipped = [];
     foreach ($productIds as $productId) {
-        $result = recordPriceChange((int) $productId, null, $field, $method, $inputValue, $adminId, $reason, $bulkId, $roundingStep);
+        $pid = (int) $productId;
+        $hasOverride = array_key_exists($pid, $normalizedOverrides);
+        $effMethod = $hasOverride ? 'direct_value' : $method;
+        $effValue = $hasOverride ? (float) $normalizedOverrides[$pid] : $inputValue;
+        $effRounding = $hasOverride ? 0 : $roundingStep;
+
+        $result = recordPriceChange($pid, null, $field, $effMethod, $effValue, $adminId, $reason, $bulkId, $effRounding);
         if ($result['ok']) {
             $succeeded++;
 
             // Synchronize variants if requested (skip NULL price_override on relative sale changes so they inherit parent price)
             if ($applyToVariants) {
-                $varSql = ($field === 'sale_price' && $method !== 'direct_value')
+                $varSql = ($field === 'sale_price' && $effMethod !== 'direct_value')
                     ? "SELECT id FROM product_variants WHERE product_id = ? AND price_override IS NOT NULL"
                     : "SELECT id FROM product_variants WHERE product_id = ?";
                 $varStmt = db()->prepare($varSql);
-                $varStmt->execute([$productId]);
+                $varStmt->execute([$pid]);
                 $variantIds = $varStmt->fetchAll(PDO::FETCH_COLUMN);
                 foreach ($variantIds as $vId) {
-                    $vRes = recordPriceChange((int) $productId, (int) $vId, $field, $method, $inputValue, $adminId, $reason, $bulkId, $roundingStep);
+                    $vRes = recordPriceChange($pid, (int) $vId, $field, $effMethod, $effValue, $adminId, $reason, $bulkId, $effRounding);
                     if (!$vRes['ok']) {
-                        $skipped[(int) $productId . ':v' . (int) $vId] = $vRes['error'] ?? 'خطا در به‌روزرسانی تنوع محصول.';
+                        $skipped[$pid . ':v' . (int) $vId] = $vRes['error'] ?? 'خطا در به‌روزرسانی تنوع محصول.';
                     }
                 }
             }
         } else {
-            $skipped[(int) $productId] = $result['error'];
+            $skipped[$pid] = $result['error'];
         }
     }
 
@@ -336,14 +361,32 @@ function getBulkPricingCandidates(array|string $filters = []): array
     }
 
     $stmt = db()->prepare("
-        SELECT p.id, p.name, p.sku, p.brand_name, p.price, p.cost_price, p.image, c.name AS category_name, c.id AS category_id
+        SELECT p.id, p.name, p.sku, p.brand_name, p.price, p.cost_price, p.image,
+               c.name AS category_name, c.id AS category_id,
+               (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = p.id) AS variant_count,
+               CASE
+                   WHEN EXISTS (SELECT 1 FROM product_variants pv2 WHERE pv2.product_id = p.id)
+                       THEN COALESCE((SELECT SUM(pv2.stock) FROM product_variants pv2 WHERE pv2.product_id = p.id), 0)
+                   ELSE COALESCE(p.stock, 0)
+               END AS total_stock
         FROM products p 
         LEFT JOIN categories c ON c.id = p.category_id
         WHERE $where 
         ORDER BY p.name ASC
     ");
     $stmt->execute($params);
-    return $stmt->fetchAll();
+    $rows = $stmt->fetchAll();
+
+    foreach ($rows as &$r) {
+        $sale = (int) ($r['price'] ?? 0);
+        $cost = $r['cost_price'] !== null ? (int) $r['cost_price'] : 0;
+        $r['variant_count'] = (int) ($r['variant_count'] ?? 0);
+        $r['total_stock'] = (int) ($r['total_stock'] ?? 0);
+        $r['margin_pct'] = ($sale > 0 && $cost > 0) ? round((($sale - $cost) / $sale) * 100, 1) : null;
+    }
+    unset($r);
+
+    return $rows;
 }
 
 /**
@@ -397,6 +440,68 @@ function getRecentBulkPriceOperations(int $limit = 10): array
     ");
     $stmt->execute();
     return $stmt->fetchAll();
+}
+
+/**
+ * Roll back a previously logged bulk price operation by restoring each affected
+ * product/variant's previous_value as a new audit-logged price_history entry.
+ *
+ * @return array{ok:bool, restored?:int, bulk_operation_id?:int, error?:string}
+ */
+function undoBulkPriceOperation(int $bulkOperationId, int $adminId, ?string $reason = null): array
+{
+    $pdo = db();
+    $opStmt = $pdo->prepare("SELECT * FROM bulk_price_operations WHERE id = ?");
+    $opStmt->execute([$bulkOperationId]);
+    $op = $opStmt->fetch();
+    if (!$op) {
+        return ['ok' => false, 'error' => 'عملیات مورد نظر یافت نشد.'];
+    }
+
+    $histStmt = $pdo->prepare("
+        SELECT product_id, variant_id, field_changed, previous_value
+        FROM price_history
+        WHERE bulk_operation_id = ?
+        ORDER BY id DESC
+    ");
+    $histStmt->execute([$bulkOperationId]);
+    $historyRows = $histStmt->fetchAll();
+    if (empty($historyRows)) {
+        return ['ok' => false, 'error' => 'هیچ رکورد قیمتی برای بازگردانی این عملیات یافت نشد.'];
+    }
+
+    $undoReason = trim((string) $reason) ?: ('بازگردانی عملیات #' . $bulkOperationId);
+    $requestedChange = mb_substr('بازگردانی #' . $bulkOperationId, 0, 40);
+    $field = $op['field_changed'] === 'cost_price' ? 'cost_price' : 'sale_price';
+
+    $newOpStmt = $pdo->prepare("
+        INSERT INTO bulk_price_operations (admin_id, field_changed, method, requested_change, reason, product_count)
+        VALUES (?, ?, 'direct_value', ?, ?, 0)
+    ");
+    $newOpStmt->execute([$adminId, $field, $requestedChange, $undoReason]);
+    $undoBulkId = (int) $pdo->lastInsertId();
+
+    $restoredProducts = [];
+    $restoredCount = 0;
+    foreach ($historyRows as $hr) {
+        $pId = (int) $hr['product_id'];
+        $vId = $hr['variant_id'] !== null ? (int) $hr['variant_id'] : null;
+        $prevVal = (float) ($hr['previous_value'] ?? 0);
+        $hrField = $hr['field_changed'] === 'cost_price' ? 'cost_price' : 'sale_price';
+
+        $res = recordPriceChange($pId, $vId, $hrField, 'direct_value', $prevVal, $adminId, $undoReason, $undoBulkId, 0);
+        if ($res['ok']) {
+            $restoredCount++;
+            if ($vId === null) {
+                $restoredProducts[$pId] = true;
+            }
+        }
+    }
+
+    $pdo->prepare("UPDATE bulk_price_operations SET product_count = ? WHERE id = ?")
+        ->execute([count($restoredProducts) ?: $restoredCount, $undoBulkId]);
+
+    return ['ok' => true, 'restored' => count($restoredProducts) ?: $restoredCount, 'bulk_operation_id' => $undoBulkId];
 }
 
 /**

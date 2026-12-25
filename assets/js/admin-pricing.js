@@ -1,10 +1,16 @@
 /**
- * Admin Bulk Pricing Workstation Client-Side Engine
- * Real-time dynamic pricing calculation, live margin guards, and modal controls.
+ * Admin Bulk Pricing Workstation Client-Side Engine (ABKit v2)
+ * Instant client-side filtering/sorting, per-item manual overrides,
+ * live margin guards, mobile bottom-sheet, and operation undo modal.
  */
-document.addEventListener('DOMContentLoaded', function () {
-    // DOM Elements - Sidebar Controls
-    const targetBtns = document.querySelectorAll('.pricing-seg-btn');
+document.addEventListener('DOMContentLoaded', () => {
+    const fmt = (window.AB && window.AB.fmt) ? window.AB.fmt : null;
+    const fa = v => (fmt ? fmt.faDigits(v) : String(v));
+    const parseNum = v => parseFloat(fmt ? fmt.parseDigits(v, true) : String(v).replace(/,/g, '')) || 0;
+    const formatNum = n => fa(Math.round(n).toLocaleString('en-US'));
+
+    // Formula controls
+    const targetBtns = document.querySelectorAll('.pricing-target-btn');
     const methodBtns = document.querySelectorAll('.pricing-method-btn');
     const valueInput = document.getElementById('pricingValueInput');
     const unitLabel = document.getElementById('pricingUnitLabel');
@@ -15,465 +21,521 @@ document.addEventListener('DOMContentLoaded', function () {
     const applyToVariantsCheck = document.getElementById('pricingApplyVariants');
     const reasonInput = document.getElementById('pricingReasonInput');
 
-    // Hidden form fields
-    const formField = document.getElementById('formField');
-    const formMethod = document.getElementById('formMethod');
-    const formValue = document.getElementById('formValue');
-    const formRoundingStep = document.getElementById('formRoundingStep');
-    const formApplyVariants = document.getElementById('formApplyVariants');
-    const formAllowNegative = document.getElementById('formAllowNegative');
-    const formReason = document.getElementById('formReason');
-    const hiddenProductIdsContainer = document.getElementById('hiddenProductIdsContainer');
-    const bulkPricingForm = document.getElementById('bulkPricingForm');
-
-    // Sidebar Impact Elements
+    // Impact & CTA
     const impactSelectedCount = document.getElementById('impactSelectedCount');
     const impactAvgDelta = document.getElementById('impactAvgDelta');
     const impactAlertBox = document.getElementById('impactAlertBox');
     const impactAlertCount = document.getElementById('impactAlertCount');
+    const healthFill = document.getElementById('pricingHealthFill');
     const openModalBtn = document.getElementById('openPricingModalBtn');
+    const dockSelectedCount = document.getElementById('dockSelectedCount');
+    const dockFormulaSummary = document.getElementById('dockFormulaSummary');
+    const dockSubmitBtn = document.getElementById('dockSubmitBtn');
 
-    // Table & Selection Elements
+    // Filter controls
+    const searchInput = document.getElementById('pricingSearchInput');
+    const categoryFilter = document.getElementById('pricingCategoryFilter');
+    const brandFilter = document.getElementById('pricingBrandFilter');
+    const costFilter = document.getElementById('pricingCostFilter');
+    const stockFilter = document.getElementById('pricingStockFilter');
+    const sortSelect = document.getElementById('pricingSortSelect');
+    const resetFiltersBtn = document.getElementById('presetResetFilters');
+    const visibleCatalogCount = document.getElementById('visibleCatalogCount');
+    const emptyFilterEl = document.getElementById('pricingEmptyFilter');
+
+    // Matrix elements
+    const tableBody = document.getElementById('pricingTableBody');
+    const mobileCardsWrap = document.getElementById('pricingMobileCards');
     const masterCheckbox = document.getElementById('pricingMasterCheckbox');
-    const rowCheckboxes = document.querySelectorAll('.pricing-row-check');
-    const tableRows = document.querySelectorAll('.pricing-item-row');
     const selectionCounterBadge = document.getElementById('selectionCounterBadge');
+    const desktopRows = Array.from(document.querySelectorAll('.pricing-item-row'));
+    const mobileCards = Array.from(document.querySelectorAll('.pricing-m-card'));
 
-    // Preset Buttons
-    const presetSelectAll = document.getElementById('presetSelectAll');
-    const presetSelectNoCost = document.getElementById('presetSelectNoCost');
-    const presetSelectCategory = document.getElementById('presetSelectCategory');
-    const presetClearSelection = document.getElementById('presetClearSelection');
-
-    // Modal Elements
-    const modalBackdrop = document.getElementById('pricingModalBackdrop');
-    const modalCloseBtn = document.getElementById('pricingModalCloseBtn');
-    const modalCancelBtn = document.getElementById('pricingModalCancelBtn');
-    const modalConfirmBtn = document.getElementById('pricingModalConfirmBtn');
-    const modalStatCount = document.getElementById('modalStatCount');
-    const modalStatTarget = document.getElementById('modalStatTarget');
-    const modalStatFormula = document.getElementById('modalStatFormula');
-    const modalStatDelta = document.getElementById('modalStatDelta');
-    const modalDangerBox = document.getElementById('modalDangerBox');
-    const modalDangerCount = document.getElementById('modalDangerCount');
-    const modalAllowNegativeCheck = document.getElementById('modalAllowNegativeCheck');
+    // Mobile sheet
+    const formulaSheet = document.getElementById('pricingFormulaSheet');
+    const sheetBackdrop = document.getElementById('pricingSheetBackdrop');
+    const openSheetBtn = document.getElementById('pricingOpenSheetBtn');
+    const closeSheetBtn = document.getElementById('pricingSheetCloseBtn');
 
     // State
     let currentTarget = 'sale_price';
     let currentMethod = 'percentage';
-    let negativeMarginItemsCount = 0;
+    let negativeMarginCount = 0;
+    const selectedIds = new Set();
+    const overrides = new Map(); // pid -> manual price
 
-    // Helper: format number in Persian digits with commas
-    function formatToman(num) {
-        return Math.round(num).toLocaleString('fa-IR') + ' تومان';
-    }
+    // Undo buttons (History Tab)
+    document.querySelectorAll('.pricing-undo-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const opId = btn.dataset.undoOpId;
+            const label = btn.dataset.undoLabel || '';
+            const count = btn.dataset.undoCount || '0';
+            const idInput = document.getElementById('undoOpIdInput');
+            const summary = document.getElementById('undoOpSummary');
+            if (idInput) idInput.value = opId;
+            if (summary) summary.textContent = `#${fa(opId)} (${label} — ${fa(count)} کالا)`;
+            if (window.AB && AB.modal) AB.modal.open('pricingUndoModal');
+        });
+    });
 
-    const toPersian = str => (window.AB && window.AB.fmt ? window.AB.fmt.faDigits(str) : String(str));
+    if (!desktopRows.length && !mobileCards.length) return;
 
-
-    // Get Active Rounding Step
     function getRoundingStep() {
         if (!roundingSelect) return 0;
-        const val = roundingSelect.value;
-        if (val === 'custom') {
-            return Math.max(0, parseInt(customRoundingInput.value.replace(/,/g, ''), 10) || 0);
+        if (roundingSelect.value === 'custom') {
+            return Math.max(0, parseInt(parseNum(customRoundingInput?.value || '0'), 10) || 0);
         }
-        return Math.max(0, parseInt(val, 10) || 0);
+        return Math.max(0, parseInt(roundingSelect.value, 10) || 0);
     }
 
-    // 1. Recalculation Engine
-    function recalculate() {
-        const rawStr = (window.AB && AB.fmt) ? AB.fmt.parseDigits(valueInput.value, true) : valueInput.value.replace(/,/g, '');
-        const rawVal = parseFloat(rawStr) || 0;
+    function getFormulaSummaryText() {
+        const rawVal = valueInput ? parseNum(valueInput.value) : 0;
+        const sign = rawVal > 0 ? '+' : '';
+        if (currentMethod === 'percentage') return `${sign}${fa(rawVal)}٪`;
+        if (currentMethod === 'direct_value') return `= ${formatNum(rawVal)} تومان`;
+        return `${sign}${formatNum(rawVal)} تومان`;
+    }
+
+    function computeRowPrice(basePrice, pid) {
+        if (overrides.has(pid)) {
+            return overrides.get(pid);
+        }
+        const rawVal = valueInput ? parseNum(valueInput.value) : 0;
         const roundingStep = getRoundingStep();
+        let newVal = basePrice;
 
-        negativeMarginItemsCount = 0;
+        if (currentMethod === 'percentage') {
+            newVal = Math.round(basePrice * (1 + rawVal / 100));
+        } else if (currentMethod === 'direct_value') {
+            newVal = Math.round(rawVal);
+        } else {
+            newVal = Math.round(basePrice + rawVal);
+        }
+        newVal = Math.max(0, newVal);
+
+        if (roundingStep > 0 && newVal > 0) {
+            newVal = Math.max(0, Math.round(newVal / roundingStep) * roundingStep);
+        }
+        return newVal;
+    }
+
+    function updateItemUI(el, pid, salePrice, costPrice) {
+        const base = currentTarget === 'cost_price' ? costPrice : salePrice;
+        const newVal = computeRowPrice(base, pid);
+        const delta = newVal - base;
+        const isSelected = selectedIds.has(pid);
+        const hasOverride = overrides.has(pid);
+
+        el.classList.toggle('is-selected', isSelected);
+
+        const check = el.querySelector('.pricing-row-check, .pricing-m-check');
+        if (check) check.checked = isSelected;
+
+        const propNum = el.querySelector('.pricing-prop-num');
+        if (propNum) propNum.textContent = formatNum(newVal);
+
+        const ovBadge = el.querySelector('.pricing-override-badge');
+        if (ovBadge) ovBadge.hidden = !hasOverride;
+
+        const deltaTag = el.querySelector('.pricing-delta-tag');
+        if (deltaTag) {
+            if (delta > 0) {
+                deltaTag.textContent = '+' + formatNum(delta);
+                deltaTag.className = 'pricing-delta-tag up ab-num';
+            } else if (delta < 0) {
+                deltaTag.textContent = formatNum(delta);
+                deltaTag.className = 'pricing-delta-tag down ab-num';
+            } else {
+                deltaTag.textContent = '۰';
+                deltaTag.className = 'pricing-delta-tag neutral ab-num';
+            }
+        }
+
+        let isNeg = false;
+        if (currentTarget === 'sale_price' && costPrice > 0 && newVal < costPrice) isNeg = true;
+        if (currentTarget === 'cost_price' && salePrice > 0 && newVal > salePrice) isNeg = true;
+
+        el.classList.toggle('is-negative-margin', isNeg);
+        const alertBox = el.querySelector('.pricing-row-alert');
+        if (alertBox) {
+            alertBox.innerHTML = isNeg
+                ? `<span class="pricing-negative-badge">زیان‌ده (${formatNum(Math.abs(newVal - costPrice))} تومان)</span>`
+                : '';
+        }
+
+        return { delta, isNeg, isSelected };
+    }
+
+    function recalculate() {
+        negativeMarginCount = 0;
         let totalDelta = 0;
-        let selectedCount = 0;
+        let selCount = 0;
 
-        tableRows.forEach(row => {
-            const salePrice = parseInt(row.dataset.price, 10) || 0;
-            const costPrice = parseInt(row.dataset.cost, 10) || 0;
-            const isChecked = row.querySelector('.pricing-row-check')?.checked;
-
-            const base = (currentTarget === 'cost_price') ? costPrice : salePrice;
-            let newVal = base;
-
-            switch (currentMethod) {
-                case 'percentage':
-                    newVal = Math.round(base * (1 + rawVal / 100));
-                    break;
-                case 'direct_value':
-                    newVal = Math.round(rawVal);
-                    break;
-                case 'fixed_amount':
-                default:
-                    newVal = Math.round(base + rawVal);
-                    break;
-            }
-            newVal = Math.max(0, newVal);
-
-            if (roundingStep > 0 && newVal > 0) {
-                newVal = Math.round(newVal / roundingStep) * roundingStep;
-                newVal = Math.max(0, newVal);
-            }
-
-            const delta = newVal - base;
-            const propCell = row.querySelector('.pricing-prop-num');
-            const deltaCell = row.querySelector('.pricing-delta-tag');
-            const alertCell = row.querySelector('.pricing-row-alert');
-
-            if (propCell) {
-                propCell.textContent = newVal.toLocaleString('fa-IR');
-            }
-
-            if (deltaCell) {
-                if (delta > 0) {
-                    deltaCell.textContent = '+' + delta.toLocaleString('fa-IR');
-                    deltaCell.className = 'pricing-delta-tag up';
-                } else if (delta < 0) {
-                    deltaCell.textContent = delta.toLocaleString('fa-IR');
-                    deltaCell.className = 'pricing-delta-tag down';
-                } else {
-                    deltaCell.textContent = '۰';
-                    deltaCell.className = 'pricing-delta-tag neutral';
-                }
-            }
-
-            // Check negative margin
-            let isNegative = false;
-            if (currentTarget === 'sale_price') {
-                if (costPrice > 0 && newVal < costPrice) {
-                    isNegative = true;
-                }
-            } else if (currentTarget === 'cost_price') {
-                if (newVal > salePrice && salePrice > 0) {
-                    isNegative = true;
-                }
-            }
-
-            if (alertCell) {
-                if (isNegative) {
-                    alertCell.innerHTML = '<span class="pricing-negative-badge">⚠️ زیان‌ده (' + Math.abs(newVal - costPrice).toLocaleString('fa-IR') + '- تومان)</span>';
-                    row.classList.add('row-negative-margin');
-                    if (isChecked) negativeMarginItemsCount++;
-                } else {
-                    alertCell.innerHTML = '';
-                    row.classList.remove('row-negative-margin');
-                }
-            }
-
-            if (isChecked) {
-                selectedCount++;
-                totalDelta += delta;
+        desktopRows.forEach(row => {
+            const pid = parseInt(row.dataset.id, 10);
+            const sale = parseInt(row.dataset.price, 10) || 0;
+            const cost = parseInt(row.dataset.cost, 10) || 0;
+            const res = updateItemUI(row, pid, sale, cost);
+            if (res.isSelected) {
+                selCount++;
+                totalDelta += res.delta;
+                if (res.isNeg) negativeMarginCount++;
             }
         });
 
-        // Update Impact Box in Sidebar
-        if (impactSelectedCount) {
-            impactSelectedCount.textContent = toPersian(selectedCount) + ' کالا';
-        }
-        if (selectionCounterBadge) {
-            selectionCounterBadge.textContent = toPersian(selectedCount) + ' محصول انتخاب‌شده';
-        }
+        mobileCards.forEach(card => {
+            const pid = parseInt(card.dataset.id, 10);
+            const sale = parseInt(card.dataset.price, 10) || 0;
+            const cost = parseInt(card.dataset.cost, 10) || 0;
+            updateItemUI(card, pid, sale, cost);
+        });
+
+        const countText = `${fa(selCount)} کالا`;
+        if (impactSelectedCount) impactSelectedCount.textContent = countText;
+        if (dockSelectedCount) dockSelectedCount.textContent = countText;
+        if (selectionCounterBadge) selectionCounterBadge.textContent = `${fa(selCount)} کالا انتخاب‌شده`;
+        if (dockFormulaSummary) dockFormulaSummary.textContent = getFormulaSummaryText();
+
         if (impactAvgDelta) {
-            const avgDelta = selectedCount > 0 ? Math.round(totalDelta / selectedCount) : 0;
-            const prefix = avgDelta > 0 ? '+' : '';
-            impactAvgDelta.textContent = prefix + avgDelta.toLocaleString('fa-IR') + ' تومان';
-            impactAvgDelta.style.color = avgDelta > 0 ? '#059669' : (avgDelta < 0 ? '#dc2626' : '#64748b');
+            const avg = selCount > 0 ? Math.round(totalDelta / selCount) : 0;
+            const prefix = avg > 0 ? '+' : '';
+            impactAvgDelta.textContent = `${prefix}${formatNum(avg)} تومان`;
         }
 
-        // Show/hide negative alert in sidebar
+        if (healthFill) {
+            const pct = selCount > 0 ? Math.max(0, Math.round(((selCount - negativeMarginCount) / selCount) * 100)) : 100;
+            healthFill.style.width = `${pct}%`;
+        }
+
         if (impactAlertBox) {
-            if (negativeMarginItemsCount > 0) {
-                impactAlertBox.classList.add('active');
-                if (impactAlertCount) {
-                    impactAlertCount.textContent = toPersian(negativeMarginItemsCount);
-                }
-            } else {
-                impactAlertBox.classList.remove('active');
-            }
+            impactAlertBox.hidden = negativeMarginCount === 0;
+            if (impactAlertCount) impactAlertCount.textContent = fa(negativeMarginCount);
         }
 
-        // Toggle submit button
-        if (openModalBtn) {
-            openModalBtn.disabled = selectedCount === 0;
-        }
+        const disabled = selCount === 0;
+        if (openModalBtn) openModalBtn.disabled = disabled;
+        if (dockSubmitBtn) dockSubmitBtn.disabled = disabled;
     }
 
-    // 2. Target Segmented Control Switching
+    // Instant Client-Side Filtering & Sorting
+    function applyFiltersAndSort() {
+        const q = fmt ? fmt.normalizeText(searchInput?.value || '') : (searchInput?.value || '').trim().toLowerCase();
+        const cat = categoryFilter?.value || '';
+        const brand = brandFilter?.value || '';
+        const costSt = costFilter?.value || '';
+        const stockSt = stockFilter?.value || '';
+        const sortBy = sortSelect?.value || 'name_asc';
+
+        const hasActiveFilter = Boolean(q || cat || brand || costSt || stockSt);
+        if (resetFiltersBtn) resetFiltersBtn.hidden = !hasActiveFilter;
+
+        const matches = el => {
+            if (q && !(el.dataset.search || '').includes(q)) return false;
+            if (cat && el.dataset.category !== cat) return false;
+            if (brand && el.dataset.brand !== brand) return false;
+            const cost = parseInt(el.dataset.cost, 10) || 0;
+            if (costSt === 'has_cost' && cost <= 0) return false;
+            if (costSt === 'missing' && cost > 0) return false;
+            const stock = parseInt(el.dataset.stock, 10) || 0;
+            if (stockSt === 'in_stock' && stock <= 0) return false;
+            if (stockSt === 'out_of_stock' && stock > 0) return false;
+            return true;
+        };
+
+        const comparator = (a, b) => {
+            const pA = parseInt(a.dataset.price, 10) || 0;
+            const pB = parseInt(b.dataset.price, 10) || 0;
+            const mA = a.dataset.margin === '' ? -999 : parseFloat(a.dataset.margin);
+            const mB = b.dataset.margin === '' ? -999 : parseFloat(b.dataset.margin);
+            if (sortBy === 'price_desc') return pB - pA;
+            if (sortBy === 'price_asc') return pA - pB;
+            if (sortBy === 'margin_asc') return mA - mB;
+            if (sortBy === 'margin_desc') return mB - mA;
+            return (a.dataset.name || '').localeCompare(b.dataset.name || '', 'fa');
+        };
+
+        let visibleCount = 0;
+        desktopRows.sort(comparator).forEach(row => {
+            const ok = matches(row);
+            row.hidden = !ok;
+            if (ok) visibleCount++;
+            if (tableBody) tableBody.appendChild(row);
+        });
+
+        mobileCards.sort(comparator).forEach(card => {
+            const ok = matches(card);
+            card.hidden = !ok;
+            if (mobileCardsWrap) mobileCardsWrap.appendChild(card);
+        });
+
+        if (visibleCatalogCount) visibleCatalogCount.textContent = fa(visibleCount);
+        if (emptyFilterEl) emptyFilterEl.hidden = visibleCount > 0;
+        syncMasterCheckbox();
+    }
+
+    function syncMasterCheckbox() {
+        if (!masterCheckbox) return;
+        const visibleRows = desktopRows.filter(r => !r.hidden);
+        const checkedVisible = visibleRows.filter(r => selectedIds.has(parseInt(r.dataset.id, 10)));
+        masterCheckbox.checked = visibleRows.length > 0 && checkedVisible.length === visibleRows.length;
+        masterCheckbox.indeterminate = checkedVisible.length > 0 && checkedVisible.length < visibleRows.length;
+    }
+
+    // Filter listeners
+    [searchInput, categoryFilter, brandFilter, costFilter, stockFilter, sortSelect].forEach(el => {
+        if (!el) return;
+        el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', applyFiltersAndSort);
+    });
+
+    resetFiltersBtn?.addEventListener('click', () => {
+        if (searchInput) searchInput.value = '';
+        if (categoryFilter) categoryFilter.value = '';
+        if (brandFilter) brandFilter.value = '';
+        if (costFilter) costFilter.value = '';
+        if (stockFilter) stockFilter.value = '';
+        if (sortSelect) sortSelect.value = 'name_asc';
+        applyFiltersAndSort();
+    });
+
+    // Selection listeners
+    masterCheckbox?.addEventListener('change', () => {
+        desktopRows.filter(r => !r.hidden).forEach(r => {
+            const pid = parseInt(r.dataset.id, 10);
+            if (masterCheckbox.checked) selectedIds.add(pid);
+            else selectedIds.delete(pid);
+        });
+        recalculate();
+    });
+
+    desktopRows.forEach(row => {
+        const pid = parseInt(row.dataset.id, 10);
+        row.querySelector('.pricing-row-check')?.addEventListener('change', e => {
+            if (e.target.checked) selectedIds.add(pid);
+            else selectedIds.delete(pid);
+            syncMasterCheckbox();
+            recalculate();
+        });
+
+        // Desktop Per-Item Override
+        const propBtn = row.querySelector('.pricing-prop-btn');
+        const editor = row.querySelector('.pricing-override-editor');
+        const ovInput = row.querySelector('.pricing-override-input');
+        const ovReset = row.querySelector('.pricing-override-reset');
+
+        propBtn?.addEventListener('click', () => {
+            const base = currentTarget === 'cost_price' ? (parseInt(row.dataset.cost, 10) || 0) : (parseInt(row.dataset.price, 10) || 0);
+            propBtn.hidden = true;
+            if (editor) editor.hidden = false;
+            if (ovInput) {
+                ovInput.value = computeRowPrice(base, pid);
+                ovInput.focus();
+                ovInput.select();
+            }
+            selectedIds.add(pid);
+            syncMasterCheckbox();
+            recalculate();
+        });
+
+        ovInput?.addEventListener('input', () => {
+            const val = Math.max(0, Math.round(parseNum(ovInput.value)));
+            overrides.set(pid, val);
+            selectedIds.add(pid);
+            recalculate();
+        });
+
+        ovReset?.addEventListener('click', () => {
+            overrides.delete(pid);
+            if (editor) editor.hidden = true;
+            if (propBtn) propBtn.hidden = false;
+            recalculate();
+        });
+    });
+
+    mobileCards.forEach(card => {
+        const pid = parseInt(card.dataset.id, 10);
+        const check = card.querySelector('.pricing-m-check');
+        const mPropBtn = card.querySelector('.pricing-m-prop-btn');
+        const mOvRow = card.querySelector('.pricing-m-override-row');
+        const mOvInput = card.querySelector('.pricing-m-override-input');
+        const mOvReset = card.querySelector('.pricing-m-override-reset');
+
+        check?.addEventListener('change', () => {
+            if (check.checked) selectedIds.add(pid);
+            else selectedIds.delete(pid);
+            syncMasterCheckbox();
+            recalculate();
+        });
+
+        card.addEventListener('click', e => {
+            if (e.target.closest('button, input, label')) return;
+            if (selectedIds.has(pid)) selectedIds.delete(pid);
+            else selectedIds.add(pid);
+            syncMasterCheckbox();
+            recalculate();
+        });
+
+        mPropBtn?.addEventListener('click', e => {
+            e.stopPropagation();
+            const base = currentTarget === 'cost_price' ? (parseInt(card.dataset.cost, 10) || 0) : (parseInt(card.dataset.price, 10) || 0);
+            if (mOvRow) mOvRow.hidden = false;
+            if (mOvInput) {
+                mOvInput.value = computeRowPrice(base, pid);
+                mOvInput.focus();
+            }
+            selectedIds.add(pid);
+            recalculate();
+        });
+
+        mOvInput?.addEventListener('input', () => {
+            overrides.set(pid, Math.max(0, Math.round(parseNum(mOvInput.value))));
+            selectedIds.add(pid);
+            recalculate();
+        });
+
+        mOvReset?.addEventListener('click', e => {
+            e.stopPropagation();
+            overrides.delete(pid);
+            if (mOvRow) mOvRow.hidden = true;
+            recalculate();
+        });
+    });
+
+    // Presets
+    document.getElementById('presetSelectAll')?.addEventListener('click', () => {
+        desktopRows.filter(r => !r.hidden).forEach(r => selectedIds.add(parseInt(r.dataset.id, 10)));
+        syncMasterCheckbox();
+        recalculate();
+    });
+
+    document.getElementById('presetSelectNoCost')?.addEventListener('click', () => {
+        selectedIds.clear();
+        desktopRows.filter(r => !r.hidden && (parseInt(r.dataset.cost, 10) || 0) === 0)
+            .forEach(r => selectedIds.add(parseInt(r.dataset.id, 10)));
+        syncMasterCheckbox();
+        recalculate();
+    });
+
+    document.getElementById('presetClearSelection')?.addEventListener('click', () => {
+        selectedIds.clear();
+        syncMasterCheckbox();
+        recalculate();
+    });
+
+    // Formula controls
     targetBtns.forEach(btn => {
-        btn.addEventListener('click', function () {
-            targetBtns.forEach(b => b.classList.remove('active'));
-            this.classList.add('active');
-            currentTarget = this.dataset.target;
-            if (formField) formField.value = currentTarget;
+        btn.addEventListener('click', () => {
+            targetBtns.forEach(b => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            currentTarget = btn.dataset.target;
             recalculate();
         });
     });
 
-    // 3. Method Switching
     methodBtns.forEach(btn => {
-        btn.addEventListener('click', function () {
-            methodBtns.forEach(b => b.classList.remove('active'));
-            this.classList.add('active');
-            currentMethod = this.dataset.method;
-            if (formMethod) formMethod.value = currentMethod;
-
-            if (currentMethod === 'percentage') {
-                unitLabel.textContent = '٪';
-                valueInput.placeholder = 'مثلاً: 15 یا 10-';
-                valueInput.removeAttribute('data-ab-price-input');
-                valueInput.removeAttribute('data-ab-allow-negative');
-                if (window.AB && AB.priceInput) AB.priceInput.renderHint(valueInput);
-            } else if (currentMethod === 'direct_value') {
-                unitLabel.textContent = 'تومان';
-                valueInput.placeholder = 'مثلاً: 95,000';
-                valueInput.setAttribute('data-ab-price-input', '');
-                valueInput.removeAttribute('data-ab-allow-negative');
-                if (window.AB && AB.priceInput) AB.priceInput.refresh(valueInput);
-            } else {
-                unitLabel.textContent = 'تومان';
-                valueInput.placeholder = 'مثلاً: 25,000 یا -10,000';
-                valueInput.setAttribute('data-ab-price-input', '');
-                valueInput.setAttribute('data-ab-allow-negative', 'true');
-                if (window.AB && AB.priceInput) AB.priceInput.refresh(valueInput);
-            }
+        btn.addEventListener('click', () => {
+            methodBtns.forEach(b => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            currentMethod = btn.dataset.method;
+            if (unitLabel) unitLabel.textContent = currentMethod === 'percentage' ? '٪' : 'تومان';
             recalculate();
         });
     });
-
-    // 4. Value Input & Quick Chips
-    if (valueInput) {
-        valueInput.addEventListener('input', recalculate);
-    }
 
     quickChips.forEach(chip => {
-        chip.addEventListener('click', function () {
-            const chipVal = this.dataset.val;
-            // Switch to percentage if percentage chip
-            if (chipVal.includes('%')) {
-                const numeric = parseFloat(chipVal.replace('%', ''));
-                methodBtns.forEach(b => {
-                    if (b.dataset.method === 'percentage') b.click();
-                });
-                valueInput.value = numeric;
-            } else {
-                valueInput.value = chipVal;
-            }
+        chip.addEventListener('click', () => {
+            quickChips.forEach(c => c.classList.remove('is-active'));
+            chip.classList.add('is-active');
+            methodBtns.forEach(b => b.classList.toggle('is-active', b.dataset.method === 'percentage'));
+            currentMethod = 'percentage';
+            if (unitLabel) unitLabel.textContent = '٪';
+            if (valueInput) valueInput.value = chip.dataset.val.replace('%', '');
             recalculate();
         });
     });
 
-    // 5. Rounding Select & Custom Step
-    if (roundingSelect) {
-        roundingSelect.addEventListener('change', function () {
-            if (this.value === 'custom') {
-                customRoundingWrap.classList.add('active');
-                customRoundingInput.focus();
-            } else {
-                customRoundingWrap.classList.remove('active');
-            }
-            recalculate();
-        });
-    }
+    valueInput?.addEventListener('input', () => {
+        quickChips.forEach(c => c.classList.remove('is-active'));
+        recalculate();
+    });
 
-    if (customRoundingInput) {
-        customRoundingInput.addEventListener('input', recalculate);
-    }
+    roundingSelect?.addEventListener('change', () => {
+        if (customRoundingWrap) customRoundingWrap.hidden = roundingSelect.value !== 'custom';
+        recalculate();
+    });
+    customRoundingInput?.addEventListener('input', recalculate);
 
-    // 6. Selection Handling
-    function updateRowSelection(row, checked) {
-        const cb = row.querySelector('.pricing-row-check');
-        if (cb) cb.checked = checked;
-        if (checked) {
-            row.classList.add('row-selected');
-        } else {
-            row.classList.remove('row-selected');
+    // Mobile Bottom-Sheet
+    function toggleSheet(open) {
+        formulaSheet?.classList.toggle('is-open', open);
+        sheetBackdrop?.classList.toggle('is-open', open);
+        if (sheetBackdrop) sheetBackdrop.hidden = !open;
+    }
+    openSheetBtn?.addEventListener('click', () => toggleSheet(true));
+    closeSheetBtn?.addEventListener('click', () => toggleSheet(false));
+    sheetBackdrop?.addEventListener('click', () => toggleSheet(false));
+
+    // Confirmation Modal
+    function openConfirmModal() {
+        if (selectedIds.size === 0) return;
+        toggleSheet(false);
+        const statCount = document.getElementById('modalStatCount');
+        const statTarget = document.getElementById('modalStatTarget');
+        const statFormula = document.getElementById('modalStatFormula');
+        const dangerBox = document.getElementById('modalDangerBox');
+        const dangerCount = document.getElementById('modalDangerCount');
+        const allowNegCheck = document.getElementById('modalAllowNegativeCheck');
+
+        if (statCount) statCount.textContent = `${fa(selectedIds.size)} محصول`;
+        if (statTarget) statTarget.textContent = currentTarget === 'cost_price' ? 'بهای تمام‌شده' : 'قیمت فروش به مشتری';
+        if (statFormula) {
+            const ovCount = Array.from(selectedIds).filter(id => overrides.has(id)).length;
+            statFormula.textContent = getFormulaSummaryText() + (ovCount > 0 ? ` (+ ${fa(ovCount)} قیمت دستی)` : '');
         }
+        if (dangerBox) dangerBox.hidden = negativeMarginCount === 0;
+        if (dangerCount) dangerCount.textContent = fa(negativeMarginCount);
+        if (allowNegCheck) allowNegCheck.checked = false;
+
+        if (window.AB && AB.modal) AB.modal.open('pricingConfirmModal');
     }
 
-    rowCheckboxes.forEach(cb => {
-        cb.addEventListener('change', function () {
-            const row = this.closest('tr');
-            if (this.checked) {
-                row.classList.add('row-selected');
-            } else {
-                row.classList.remove('row-selected');
-            }
-            recalculate();
+    openModalBtn?.addEventListener('click', openConfirmModal);
+    dockSubmitBtn?.addEventListener('click', openConfirmModal);
+
+    document.getElementById('pricingModalConfirmBtn')?.addEventListener('click', () => {
+        const allowNegCheck = document.getElementById('modalAllowNegativeCheck');
+        if (negativeMarginCount > 0 && !allowNegCheck?.checked) {
+            if (window.AB && AB.toast) AB.toast('لطفاً تاییدیه فروش زیر قیمت خرید را تیک بزنید.', 'warning');
+            return;
+        }
+
+        document.getElementById('formField').value = currentTarget;
+        document.getElementById('formMethod').value = currentMethod;
+        document.getElementById('formValue').value = parseNum(valueInput?.value || '0');
+        document.getElementById('formRoundingStep').value = getRoundingStep();
+        document.getElementById('formApplyVariants').value = applyToVariantsCheck?.checked ? '1' : '0';
+        document.getElementById('formAllowNegative').value = allowNegCheck?.checked ? '1' : '0';
+        document.getElementById('formReason').value = reasonInput?.value.trim() || '';
+
+        const activeOverrides = {};
+        selectedIds.forEach(id => {
+            if (overrides.has(id)) activeOverrides[id] = overrides.get(id);
         });
+        document.getElementById('formOverridesJson').value = JSON.stringify(activeOverrides);
+
+        const idsContainer = document.getElementById('hiddenProductIdsContainer');
+        idsContainer.innerHTML = '';
+        selectedIds.forEach(id => {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'product_ids[]';
+            inp.value = String(id);
+            idsContainer.appendChild(inp);
+        });
+
+        document.getElementById('bulkPricingForm')?.submit();
     });
 
-    if (masterCheckbox) {
-        masterCheckbox.addEventListener('change', function () {
-            const isChecked = this.checked;
-            tableRows.forEach(row => {
-                if (row.style.display !== 'none') {
-                    updateRowSelection(row, isChecked);
-                }
-            });
-            recalculate();
-        });
-    }
-
-    // Preset Actions
-    if (presetSelectAll) {
-        presetSelectAll.addEventListener('click', function () {
-            tableRows.forEach(row => {
-                if (row.style.display !== 'none') {
-                    updateRowSelection(row, true);
-                }
-            });
-            if (masterCheckbox) masterCheckbox.checked = true;
-            recalculate();
-        });
-    }
-
-    if (presetSelectNoCost) {
-        presetSelectNoCost.addEventListener('click', function () {
-            tableRows.forEach(row => {
-                const cost = parseInt(row.dataset.cost, 10) || 0;
-                if (cost === 0 && row.style.display !== 'none') {
-                    updateRowSelection(row, true);
-                } else {
-                    updateRowSelection(row, false);
-                }
-            });
-            recalculate();
-        });
-    }
-
-    if (presetSelectCategory) {
-        presetSelectCategory.addEventListener('click', function () {
-            const catSelect = document.getElementById('pricingCategoryFilter');
-            const targetCat = catSelect ? catSelect.value : '';
-            if (!targetCat) {
-                tableRows.forEach(row => {
-                    if (row.style.display !== 'none') updateRowSelection(row, true);
-                });
-            } else {
-                tableRows.forEach(row => {
-                    if (row.dataset.category === targetCat && row.style.display !== 'none') {
-                        updateRowSelection(row, true);
-                    } else {
-                        updateRowSelection(row, false);
-                    }
-                });
-            }
-            recalculate();
-        });
-    }
-
-    if (presetClearSelection) {
-        presetClearSelection.addEventListener('click', function () {
-            tableRows.forEach(row => updateRowSelection(row, false));
-            if (masterCheckbox) masterCheckbox.checked = false;
-            recalculate();
-        });
-    }
-
-    // 7. Modal Confirmation Flow
-    if (openModalBtn) {
-        openModalBtn.addEventListener('click', function () {
-            // Count selected
-            let selectedCount = 0;
-            tableRows.forEach(row => {
-                if (row.querySelector('.pricing-row-check')?.checked) selectedCount++;
-            });
-
-            if (selectedCount === 0) {
-                alert('لطفاً حداقل یک محصول را از جدول انتخاب نمایید.');
-                return;
-            }
-
-            // Fill modal details
-            if (modalStatCount) modalStatCount.textContent = toPersian(selectedCount) + ' محصول';
-            if (modalStatTarget) modalStatTarget.textContent = (currentTarget === 'cost_price') ? 'بهای تمام‌شده (خرید)' : 'قیمت فروش به مشتری';
-
-            let formulaText = '';
-            const rawVal = parseFloat(valueInput.value.replace(/,/g, '')) || 0;
-            if (currentMethod === 'percentage') {
-                formulaText = (rawVal >= 0 ? '+' : '') + rawVal + '٪';
-            } else if (currentMethod === 'direct_value') {
-                formulaText = 'مبلغ ثابت ' + rawVal.toLocaleString('fa-IR') + ' تومان';
-            } else {
-                formulaText = (rawVal >= 0 ? '+' : '') + rawVal.toLocaleString('fa-IR') + ' تومان';
-            }
-
-            const rStep = getRoundingStep();
-            if (rStep > 0) {
-                formulaText += ' (رند به ' + rStep.toLocaleString('fa-IR') + ' تومان)';
-            }
-            if (modalStatFormula) modalStatFormula.textContent = formulaText;
-
-            // Handle negative margin guard
-            if (negativeMarginItemsCount > 0 && currentTarget === 'sale_price') {
-                modalDangerBox.classList.add('active');
-                if (modalDangerCount) modalDangerCount.textContent = toPersian(negativeMarginItemsCount);
-                modalAllowNegativeCheck.checked = false;
-                modalConfirmBtn.disabled = true;
-            } else {
-                modalDangerBox.classList.remove('active');
-                modalConfirmBtn.disabled = false;
-            }
-
-            modalBackdrop.classList.add('open');
-        });
-    }
-
-    if (modalAllowNegativeCheck) {
-        modalAllowNegativeCheck.addEventListener('change', function () {
-            modalConfirmBtn.disabled = !this.checked;
-        });
-    }
-
-    const hidePricingModal = () => {
-        if (modalBackdrop) modalBackdrop.classList.remove('open');
-    };
-
-    if (modalCloseBtn) modalCloseBtn.addEventListener('click', hidePricingModal);
-    if (modalCancelBtn) modalCancelBtn.addEventListener('click', hidePricingModal);
-    if (modalBackdrop) {
-        modalBackdrop.addEventListener('click', function (e) {
-            if (e.target === modalBackdrop) hidePricingModal();
-        });
-    }
-
-
-    // 8. Final Form Submission
-    if (modalConfirmBtn) {
-        modalConfirmBtn.addEventListener('click', function () {
-            // Populate hidden inputs
-            formField.value = currentTarget;
-            formMethod.value = currentMethod;
-            formValue.value = (window.AB && AB.fmt) ? AB.fmt.parseDigits(valueInput.value, true) : valueInput.value.replace(/,/g, '');
-            formRoundingStep.value = getRoundingStep();
-            formApplyVariants.value = applyToVariantsCheck?.checked ? '1' : '0';
-            formAllowNegative.value = (modalAllowNegativeCheck && modalAllowNegativeCheck.checked) ? '1' : '0';
-            formReason.value = reasonInput?.value || '';
-
-            // Inject checked product IDs
-            hiddenProductIdsContainer.innerHTML = '';
-            tableRows.forEach(row => {
-                const cb = row.querySelector('.pricing-row-check');
-                if (cb && cb.checked) {
-                    const input = document.createElement('input');
-                    input.type = 'hidden';
-                    input.name = 'product_ids[]';
-                    input.value = cb.value;
-                    hiddenProductIdsContainer.appendChild(input);
-                }
-            });
-
-            // UI feedback
-            modalConfirmBtn.disabled = true;
-            modalConfirmBtn.textContent = 'در حال ذخیره‌سازی...';
-
-            bulkPricingForm.submit();
-        });
-    }
-
-    // Initial calculation on load
+    // Initial render
+    applyFiltersAndSort();
     recalculate();
 });
