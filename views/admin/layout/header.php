@@ -45,6 +45,7 @@ $pageCssMap = [
     'categories.php'            => '/assets/css/admin-categories.css',
     'tags.php'                  => '/assets/css/admin-tags.css',
     'pricing.php'               => '/assets/css/admin-pricing.css',
+    'coupons.php'               => '/assets/css/admin-coupons.css',
     'gift_items.php'            => '/assets/css/admin-gift-items.css',
     'gift_item_edit.php'        => '/assets/css/admin-gift-items.css',
     'finance_dashboard.php'     => '/assets/css/admin-finance.css',

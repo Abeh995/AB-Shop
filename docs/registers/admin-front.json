@@ -116,6 +116,7 @@
       "controller": "app/controllers/admin/coupons.php",
       "partials_dir": "views/admin/coupons_partials",
       "status": "v2",
+      "css": ["assets/css/admin-coupons.css"],
       "js": ["assets/js/admin-coupons.js"],
       "description": "مدیریت کدهای تخفیف، محدودیت‌ها و گزارش عملکرد کوپن‌ها"
     },
@@ -532,6 +533,7 @@
   "page_assets": [
     { "type": "css_module", "path": "assets/css/admin-appearance.css" },
     { "type": "css_module", "path": "assets/css/admin-categories.css" },
+    { "type": "css_module", "path": "assets/css/admin-coupons.css" },
     { "type": "css_module", "path": "assets/css/admin-diagnostics.css" },
     { "type": "css_module", "path": "assets/css/admin-emails.css" },
     { "type": "css_module", "path": "assets/css/admin-finance.css" },

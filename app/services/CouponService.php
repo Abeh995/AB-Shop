@@ -182,6 +182,13 @@ class CouponService
             $sql .= " AND c.is_active = 0";
         }
 
+        // Discount type filter
+        $type = $filters['type'] ?? 'all';
+        if (in_array($type, ['percent', 'fixed', 'free_shipping'], true)) {
+            $sql .= " AND c.type = ?";
+            $params[] = $type;
+        }
+
         // Sorting
         $sort = $filters['sort'] ?? 'newest';
         $orderBy = match ($sort) {
@@ -382,7 +389,7 @@ class CouponService
         if (!$c) return ['ok' => false, 'error' => 'کد تخفیف یافت نشد.'];
         $newStatus = $c['is_active'] ? 0 : 1;
         db()->prepare("UPDATE coupons SET is_active = ? WHERE id = ?")->execute([$newStatus, $id]);
-        return ['ok' => true, 'error' => null];
+        return ['ok' => true, 'is_active' => $newStatus, 'error' => null];
     }
 
     /**

@@ -7,6 +7,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.55.1 — 2026-12-25
+
+### Admin Coupons & Promotions Dual-Viewport UI/UX Redesign (`admin/coupons.php`)
+
+- **Dual-Viewport Architecture (`assets/css/admin-coupons.css`, `views/admin/coupons_partials/_table.php`)**:
+  - Built container-query driven dual layout (`@container coupons-page`): high-density table on Desktop (`>= 56rem`) and dedicated full-detail Coupon Ticket Cards on Mobile (`< 56rem`) with zero hidden fields and `>= 44px` touch action bars.
+  - Added compact `2×2` Bento KPI grid on mobile with clickable quick-filter/sort cards (`_kpis.php`), horizontal scrollable status chip rail, removed duplicate add button, and added `type` & `sort` controls (`_toolbar.php`).
+- **Interactive Modal, Live Preview & ROI Drawer (`_modal.php`, `_drawer_stats.php`, `assets/js/admin-coupons.js`)**:
+  - Grouped coupon form into 3 logical sections with a real-time Live Coupon Ticket Preview (`#couponLivePreview`) and fixed missing modal/drawer close icons.
+  - Added instant client-side Edit hydration (no page reload), instant AJAX status toggle (`app/controllers/admin/coupons.php`), copy-code checkmark feedback, mobile `.admin-subnav-strip` auto-scroll, and Discount-to-Revenue ROI ratio bar in the analytics drawer.
+  - Extended `CouponService::getAllFiltered()` with read-only `type` filter (`percent`, `fixed`, `free_shipping`) and registered `admin-coupons.css` in `views/admin/layout/header.php` and `docs/registers/admin-front.json`.
+
+---
+
 ## 1.55.0 — 2026-12-25
 
 ### Admin Bulk Pricing Workstation ABKit v2 Dual-Viewport Redesign (`admin/pricing.php`)

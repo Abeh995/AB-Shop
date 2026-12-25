@@ -42,7 +42,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'toggle') {
         $id = (int)($_POST['id'] ?? 0);
         $res = CouponService::toggle($id);
-        redirect('/admin/coupons.php' . ($res['ok'] ? '?toggled=1' : '&error=' . urlencode($res['error'] ?? '')));
+        if ($isAjax) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($res);
+            exit;
+        }
+        redirect('/admin/coupons.php' . ($res['ok'] ? '?toggled=1' : '?error=' . urlencode($res['error'] ?? '')));
     } elseif ($action === 'delete') {
         $id = (int)($_POST['id'] ?? 0);
         $res = CouponService::delete($id);
@@ -51,9 +56,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $filters = [
-    'q' => trim($_GET['q'] ?? ''),
+    'q'      => trim($_GET['q'] ?? ''),
     'status' => trim($_GET['status'] ?? 'all'),
-    'sort' => trim($_GET['sort'] ?? 'newest'),
+    'type'   => trim($_GET['type'] ?? 'all'),
+    'sort'   => trim($_GET['sort'] ?? 'newest'),
 ];
 
 $coupons = CouponService::getAllFiltered($filters);

@@ -10,10 +10,13 @@
         <div class="ab-stack ab-stack--xs">
             <h3 class="ab-modal__title">عملکرد مالی و آمار سفارشات</h3>
             <div class="ab-cluster ab-cluster--xs">
-                <code class="ab-code ab-code--accent ab-num" id="drawerCouponCode" dir="ltr">COUPON_CODE</code>
+                <code class="ab-coupon-ticket-code ab-num" id="drawerCouponCode" dir="ltr">COUPON_CODE</code>
+                <button type="button" class="ab-btn ab-btn--outline ab-btn--sm" id="drawerEditBtn" hidden>ویرایش این کد</button>
             </div>
         </div>
-        <button type="button" class="ab-icon-btn ab-icon-btn--sm ab-modal__close" data-ab-modal-close aria-label="بستن پنل کشویی"></button>
+        <button type="button" class="ab-icon-btn ab-icon-btn--sm ab-modal__close" data-ab-modal-close aria-label="بستن پنل کشویی">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
     </header>
 
     <!-- Drawer Body -->
@@ -42,6 +45,20 @@
                 <div class="ab-metric-box">
                     <span class="ab-metric-box__title">میانگین ارزش سفارش (AOV)</span>
                     <span class="ab-metric-box__value ab-num" id="statAvgOrder">۰ تومان</span>
+                </div>
+            </div>
+
+            <!-- Visual Discount-to-Revenue ROI Bar -->
+            <div class="ab-roi-card" id="drawerRoiCard">
+                <div class="ab-cluster ab-cluster--between">
+                    <span class="ab-text-xs ab-font-bold">نسبت تخفیف اعطایی به فروش ناخالص</span>
+                    <span class="ab-text-xs ab-font-bold ab-num" id="drawerRoiLabel">۰٪</span>
+                </div>
+                <div class="ab-roi-bar" aria-hidden="true">
+                    <div class="ab-roi-bar__fill" id="drawerRoiFill"></div>
+                </div>
+                <div class="ab-text-xs ab-text-muted" id="drawerRoiNote">
+                    با ثبت سفارشات موفق، نسبت بازگشت سرمایه این کمپین محاسبه می‌شود.
                 </div>
             </div>
 
