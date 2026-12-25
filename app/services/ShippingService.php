@@ -17,12 +17,12 @@
 
 /**
  * Determine which shipping method applies to an order and what it costs.
- * Never trusts a client-supplied cost — only the province string and the
- * subtotal (itself always computed server-side by the caller) go in.
+ * Never trusts a client-supplied cost — only the province string, the
+ * subtotal (computed server-side), and optional cart context go in.
  *
- * @return array{method_id:?int, method_name:?string, cost:int, actual_cost:?int, is_free:bool}
+ * @return array{method_id:?int, method_name:?string, estimated_delivery?:?string, cost:int, actual_cost:?int, is_free:bool, free_reason:?string}
  */
-function calculateShippingCost(string $province, int $subtotal): array
+function calculateShippingCost(string $province, int $subtotal, array $cartContext = []): array
 {
     $methods = db()->query("SELECT * FROM shipping_methods WHERE is_active = 1 ORDER BY (match_type = 'province_contains') DESC, sort_order ASC, id ASC")->fetchAll();
 
@@ -41,17 +41,32 @@ function calculateShippingCost(string $province, int $subtotal): array
     }
 
     if (!$matched) {
-        return ['method_id' => null, 'method_name' => null, 'cost' => 0, 'actual_cost' => null, 'is_free' => false];
+        return ['method_id' => null, 'method_name' => null, 'cost' => 0, 'actual_cost' => null, 'is_free' => false, 'free_reason' => null];
     }
 
     $cost = (int) $matched['cost'];
     $actualCost = $matched['actual_cost'] !== null ? (int) $matched['actual_cost'] : null;
     $isFree = false;
-    if ($matched['free_above_amount'] !== null && $subtotal >= (int) $matched['free_above_amount']) {
+    $freeReason = null;
+
+    $minItems = max(0, (int) getSetting('box_free_shipping_min_items', '4'));
+    $hasBox = !empty($cartContext['has_box']);
+    $totalUnits = (int) ($cartContext['total_units_count'] ?? 0);
+
+    if ($hasBox) {
+        $cost = 0;
+        $isFree = true;
+        $freeReason = 'box';
+    } elseif ($minItems > 0 && $totalUnits >= $minItems) {
+        $cost = 0;
+        $isFree = true;
+        $freeReason = 'min_items';
+    } elseif ($matched['free_above_amount'] !== null && $subtotal >= (int) $matched['free_above_amount']) {
         // Waiving the charge to the customer doesn't waive what the store
         // actually pays the courier — only the revenue side becomes free.
         $cost = 0;
         $isFree = true;
+        $freeReason = 'amount';
     }
 
     return [
@@ -61,6 +76,36 @@ function calculateShippingCost(string $province, int $subtotal): array
         'cost' => $cost,
         'actual_cost' => $actualCost,
         'is_free' => $isFree,
+        'free_reason' => $freeReason,
+    ];
+}
+
+/**
+ * Compute free-shipping progress bar state for the storefront/cart UI.
+ *
+ * @return array{is_free:bool, reason:?string, current_units:int, target_units:int, remaining_units:int, percent:int, has_box:bool, bar_enabled:bool}
+ */
+function getFreeShippingProgress(array $cart): array
+{
+    $barEnabled = getSetting('box_free_shipping_bar_enabled', '1') === '1';
+    $targetUnits = max(1, (int) getSetting('box_free_shipping_min_items', '4'));
+    $hasBox = !empty($cart['has_box']);
+    $currentUnits = max(0, (int) ($cart['total_units_count'] ?? 0));
+
+    $isFree = $hasBox || ($currentUnits >= $targetUnits);
+    $reason = $hasBox ? 'box' : ($currentUnits >= $targetUnits ? 'min_items' : null);
+    $remainingUnits = $isFree ? 0 : max(0, $targetUnits - $currentUnits);
+    $percent = $isFree ? 100 : (int) min(100, round(($currentUnits / $targetUnits) * 100));
+
+    return [
+        'is_free' => $isFree,
+        'reason' => $reason,
+        'current_units' => $currentUnits,
+        'target_units' => $targetUnits,
+        'remaining_units' => $remainingUnits,
+        'percent' => $percent,
+        'has_box' => $hasBox,
+        'bar_enabled' => $barEnabled,
     ];
 }
 

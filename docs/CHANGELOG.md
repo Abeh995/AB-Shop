@@ -7,6 +7,23 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.57.0 — 2026-12-26
+
+### Interactive Box Builder & Smart Free Shipping System (Storefront & Admin)
+
+- **Database & Core Services (`database/migrations/041_v1.57.0_box_builder.sql`, `database/schema.sql`, `app/services/BoxService.php`, `app/core/cart.php`, `app/services/ShippingService.php`, `app/services/OrderService.php`)**:
+  - Added `box_templates`, `box_template_slots`, `cart_boxes`, `order_boxes`, and `order_items.order_box_id` / `box_slot_index` with a seeded 4-slot default template (`custom-4`).
+  - Implemented `BoxService.php` supporting sum/discount and fixed-price box modes, per-slot rules (`any|category|tag|product`, `is_locked`, `allow_repeats`), optional gift wrap/note, proportional per-slot price allocation, and admin KPIs.
+  - Extended `cart.php` (`cartAddBox`, `cartUpdateBoxQty`, `cartRemoveBox`, login merge), `ShippingService.php` (free shipping triggered by box presence, `box_free_shipping_min_items`, or subtotal threshold + `getFreeShippingProgress()`), and `OrderService.php` (transactional `order_boxes` + `order_items` cost snapshotting and atomic `UPDATE ... WHERE stock >= ?` stock locking).
+- **Admin Box Builder Workstation (`admin/boxes.php`, `app/controllers/admin/boxes.php`, `views/admin/boxes.php`, `assets/css/admin-boxes.css`, `assets/js/admin-boxes.js`)**:
+  - Built AB-Kit v2 management workstation for box templates, dynamic per-slot rule configuration, and global free-shipping threshold/bar settings.
+- **Dual-Viewport Storefront Box Studio & Live Free Shipping Bar (`/box-builder`, `views/site/box_builder.php`, `assets/css/client-box-builder.css`, `assets/js/client/box-builder.js`, `ajax/box_*.php`)**:
+  - **Desktop (`>= 860px`)**: Split-screen studio with a sticky 3D-perspective box tray, stitched slot compartments, 4/4 free-shipping seal, and filterable product shelf with inline variant pills.
+  - **Mobile (`< 860px` / `390px`)**: 2-column touch shelf paired with a sticky glassmorphic bottom box dock and `<dialog>` bottom sheet summary.
+  - Added sitewide and product-page live free-shipping progress bar (`views/site/partials/free_shipping_bar.php`), homepage box showcase (`views/site/partials/home_box_showcase.php`), and grouped box cards across cart, checkout, customer order detail, and admin order detail.
+
+---
+
 ## 1.56.0 — 2026-12-25
 
 ### Central Media Library, Dual-Viewport Inspector & AI Image Studio (`admin/media.php`)

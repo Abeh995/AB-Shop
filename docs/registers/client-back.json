@@ -404,6 +404,30 @@
       "csrf": true,
       "params": ["int $product_id", "?int $variant_id", "string $action"],
       "response": "json{ok: bool, subscribed: bool, target_count: int, total_count: int, social_proof_min: int, message: string}"
+    },
+    {
+      "name": "boxAdd",
+      "path": "ajax/box_add.php",
+      "method": "POST",
+      "csrf": true,
+      "params": ["int $template_id", "array|string $slots", "?bool $gift_wrap", "?string $gift_note", "?int $qty"],
+      "response": "json{ok: bool, message: string, box_uuid?: string, cartCount?: int, cart_count?: int, free_shipping?: array}"
+    },
+    {
+      "name": "boxUpdate",
+      "path": "ajax/box_update.php",
+      "method": "POST",
+      "csrf": true,
+      "params": ["string $box_uuid", "int $qty"],
+      "response": "json{ok: bool, message: string, cartCount: int, html: string, free_shipping: array} | redirect('/cart')"
+    },
+    {
+      "name": "boxRemove",
+      "path": "ajax/box_remove.php",
+      "method": "POST",
+      "csrf": true,
+      "params": ["string $box_uuid"],
+      "response": "json{ok: bool, message: string, cartCount: int, html: string, free_shipping: array} | redirect('/cart')"
     }
   ]
 }

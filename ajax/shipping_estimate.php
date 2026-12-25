@@ -13,7 +13,10 @@ $province = trim($_POST['province'] ?? '');
 // coupon, and post-order add-ons — using identical parameters to checkout.php.
 $cart = cartDetails();
 $subtotal = (float) ($cart['subtotal'] ?? 0);
-$shipping = calculateShippingCost($province, $subtotal);
+$shipping = calculateShippingCost($province, (int) $subtotal, [
+    'has_box' => !empty($cart['has_box']),
+    'total_units_count' => (int) ($cart['total_units_count'] ?? 0),
+]);
 
 $discount = 0;
 $appliedCoupon = $_SESSION['coupon'] ?? null;

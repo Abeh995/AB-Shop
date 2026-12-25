@@ -208,6 +208,10 @@ $heroModifier = $isSpotlightHero
             </section>
         <?php endif; ?>
 
+        <?php if (!empty($boxTemplates)): ?>
+            <?php require APP_ROOT . '/views/site/partials/home_box_showcase.php'; ?>
+        <?php endif; ?>
+
         <?php if (!empty($homeCategoryStripEnabled) && $hasCategories): ?>
             <section class="home-category-strip" id="home-category-strip" aria-labelledby="home-category-strip-title">
                 <div class="home-section__heading home-category-strip__heading">

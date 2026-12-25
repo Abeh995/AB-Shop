@@ -228,11 +228,13 @@ function respondCartMutation(bool $ok, string $message = '', bool $flashOnRedire
 {
     if (isStorefrontAjaxRequest()) {
         $workspace = getStorefrontCartWorkspaceData();
+        $lineCount = count($workspace['cart']['items'] ?? []) + count($workspace['cart']['boxes'] ?? []);
         jsonResponse(array_merge([
             'ok' => $ok,
             'message' => $message,
             'cartCount' => cartCount(),
-            'cartLineCount' => count($workspace['cart']['items'] ?? []),
+            'cartLineCount' => $lineCount,
+            'freeShipping' => getFreeShippingProgress($workspace['cart']),
             'html' => render_site_component('cart_workspace', $workspace),
         ], $extra));
     }

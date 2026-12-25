@@ -12,7 +12,7 @@ $pageTitle = 'تسویه حساب';
 $errors = [];
 $prefillCustomer = currentCustomer() ?: [];
 $cart = cartDetails();
-if (empty($cart['items'])) redirect('/cart');
+if (empty($cart['items']) && empty($cart['boxes'])) redirect('/cart');
 if (getSetting('store_order_status', 'active') === 'paused') { setFlash('error', getSetting('store_paused_message', 'ثبت سفارش موقتاً متوقف شده است.')); redirect('/cart'); }
 $minOrderAmount = (int) getSetting('min_order_amount', '0');
 if ($minOrderAmount > 0 && $cart['subtotal'] < $minOrderAmount) { setFlash('error', 'حداقل مبلغ سفارش ' . number_format($minOrderAmount) . ' تومان است.'); redirect('/cart'); }
@@ -44,7 +44,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!in_array($paymentMethod, ['zarinpal', 'card_to_card'], true)) $errors[] = 'روش پرداخت نامعتبر است.';
 
     if (!$errors && $paymentMethod === 'card_to_card') {
-        $shipEst = calculateShippingCost($formData['province'], $cart['subtotal']);
+        $shipEst = calculateShippingCost($formData['province'], $cart['subtotal'], [
+            'has_box' => !empty($cart['has_box']),
+            'total_units_count' => (int) ($cart['total_units_count'] ?? 0),
+        ]);
         $estDiscount = 0;
         if (!empty($_SESSION['coupon'])) {
             $estCheck = CouponService::validate($_SESSION['coupon']['code'], $cart['subtotal'], $formData['phone'] ?: ($prefillCustomer['phone'] ?? null), (int) $shipEst['cost'], $cart['items'] ?? [], (int) ($_SESSION['customer_id'] ?? 0) ?: null);
@@ -86,7 +89,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$shippingPreview = calculateShippingCost($formData['province'], $cart['subtotal']);
+$shippingPreview = calculateShippingCost($formData['province'], $cart['subtotal'], [
+    'has_box' => !empty($cart['has_box']),
+    'total_units_count' => (int) ($cart['total_units_count'] ?? 0),
+]);
 $appliedCoupon = $_SESSION['coupon'] ?? null;
 $discount = 0;
 if ($appliedCoupon) {

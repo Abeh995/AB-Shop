@@ -350,6 +350,40 @@
         cartCountPill.hidden = false;
       }
     }
+
+    const fs = detail && detail.freeShipping ? detail.freeShipping : null;
+    if (fs && fs.bar_enabled) {
+      const bars = document.querySelectorAll('[data-ab-free-shipping-bar]');
+      bars.forEach(function (bar) {
+        const isFree = !!fs.is_free;
+        const cur = Number(fs.current_units || 0);
+        const target = Math.max(1, Number(fs.target_units || 4));
+        const rem = Math.max(0, Number(fs.remaining_units || 0));
+        const pct = Math.max(0, Math.min(100, Number(fs.percent || 0)));
+
+        bar.classList.toggle('is-unlocked', isFree);
+        bar.classList.toggle('is-partial', !isFree && cur > 0);
+        bar.classList.toggle('is-empty', !isFree && cur === 0);
+        bar.style.setProperty('--fs-pct', pct + '%');
+
+        const track = bar.querySelector('[data-fs-track]');
+        if (track) track.setAttribute('aria-valuenow', String(pct));
+
+        const textEl = bar.querySelector('[data-fs-text]');
+        if (textEl) {
+          if (isFree) {
+            textEl.textContent = 'ارسال رایگان برای کل سفارش شما فعال شد! از اینجا به بعد هر چی اضافه کنی بدون هزینه ارسال میاد';
+          } else if (cur > 0) {
+            textEl.textContent = ABClient.fmt.toFaDigits(cur) + ' از ' + ABClient.fmt.toFaDigits(target) + ' جفت تا ارسال رایگان (فقط ' + ABClient.fmt.toFaDigits(rem) + ' جفت دیگر یا ساخت باکس!)';
+          } else {
+            textEl.textContent = 'با ساخت باکس ' + ABClient.fmt.toFaDigits(target) + ' جفتی یا خرید ' + ABClient.fmt.toFaDigits(target) + ' جفت جوراب، ارسال رایگان بگیرید';
+          }
+        }
+
+        const cta = bar.querySelector('[data-fs-cta]');
+        if (cta) cta.hidden = isFree;
+      });
+    }
   });
 
   // Behavior 1: Mobile Nav Drawer
@@ -1179,8 +1213,8 @@
 
       let focusKey = null;
       if (cartRoot && cartRoot.contains(document.activeElement)) {
-        const keyInput = formEl.querySelector('input[name="key"]');
-        if (keyInput) focusKey = { mode: mode, key: keyInput.value };
+        const keyInput = formEl.querySelector('input[name="key"], input[name="box_uuid"]');
+        if (keyInput) focusKey = { mode: mode, name: keyInput.getAttribute('name'), key: keyInput.value };
       }
 
       submitBtns.forEach(function (b) { b.disabled = true; });
@@ -1207,7 +1241,7 @@
             }
             if (focusKey) {
               const targetKeyInput = cartRoot.querySelector(
-                'form[data-ab-async-form="' + focusKey.mode + '"] input[name="key"][value="' + focusKey.key.replace(/"/g, '\\"') + '"]'
+                'form[data-ab-async-form="' + focusKey.mode + '"] input[name="' + focusKey.name + '"][value="' + focusKey.key.replace(/"/g, '\\"') + '"]'
               );
               const focusForm = targetKeyInput ? targetKeyInput.closest('form') : null;
               const focusTarget = focusForm ? focusForm.querySelector('input[name="qty"], button[type="submit"]') : null;
@@ -1231,6 +1265,7 @@
             ABClient.events.emit('cart:updated', {
               cartCount: data.cartCount,
               cartLineCount: typeof data.cartLineCount !== 'undefined' ? data.cartLineCount : undefined,
+              freeShipping: data.freeShipping || data.free_shipping || null,
               source: mode
             });
           }

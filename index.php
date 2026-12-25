@@ -65,6 +65,10 @@ switch ($page) {
         require $controllersDir . '/cart.php';
         break;
 
+    case 'box-builder':
+        require $controllersDir . '/box_builder.php';
+        break;
+
     case 'checkout':
         require $controllersDir . '/checkout.php';
         break;

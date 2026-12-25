@@ -8,10 +8,7 @@ $shippingSummaryLabel = 'هزینه ارسال' . ($shippingPreview['method_name
     ? ' (' . $shippingPreview['method_name'] . (!empty($shippingPreview['estimated_delivery']) ? ' • ' . $shippingPreview['estimated_delivery'] : '') . ')'
     : '');
 $grandTotal = max(0, (float) $cart['subtotal'] - (float) $discount + (float) ($postOrderResult['total'] ?? 0) + (float) ($shippingPreview['cost'] ?? 0));
-$cartCountTotal = 0;
-foreach (($cart['items'] ?? []) as $cItem) {
-    $cartCountTotal += (int) ($cItem['qty'] ?? 1);
-}
+$cartCountTotal = cartCount();
 $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
     . 'با انتخاب کارت‌به‌کارت، بعد از ثبت اطلاعات به صفحه پرداخت کارت‌به‌کارت منتقل می‌شوید؛ با انتخاب زرین‌پال، به درگاه پرداخت منتقل خواهید شد.'
     . '</p>';
@@ -43,6 +40,7 @@ $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
             site_component('order_summary', [
                 'title' => 'خلاصه سفارش',
                 'items' => $cart['items'],
+                'boxes' => $cart['boxes'] ?? [],
                 'giftLines' => $postOrderResult['lines'] ?? [],
                 'subtotal' => $cart['subtotal'],
                 'discount' => $appliedCoupon ? $discount : 0,
@@ -184,6 +182,7 @@ $checkoutFooterHtml = '<p class="c-text-xs c-text-muted c-mt-3 c-mb-0">'
             site_component('order_summary', [
                 'title' => 'خلاصه سفارش',
                 'items' => $cart['items'],
+                'boxes' => $cart['boxes'] ?? [],
                 'giftLines' => $postOrderResult['lines'] ?? [],
                 'subtotal' => $cart['subtotal'],
                 'discount' => $appliedCoupon ? $discount : 0,

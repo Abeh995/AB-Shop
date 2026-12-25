@@ -54,7 +54,8 @@
     site_component('order_summary', [
         'title' => 'جزئیات اقلام و فاکتور',
         'class' => 'c-max-w-md',
-        'items' => $items,
+        'items' => $standaloneItems ?? $items,
+        'boxes' => $orderBoxes ?? [],
         'giftLines' => $orderGiftItems,
         'subtotal' => $order['subtotal'],
         'discount' => $order['discount_total'],

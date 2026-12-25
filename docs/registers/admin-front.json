@@ -131,6 +131,16 @@
       "description": "مدیریت کدهای تخفیف، محدودیت‌ها و گزارش عملکرد کوپن‌ها"
     },
     {
+      "slug": "boxes",
+      "path": "views/admin/boxes.php",
+      "controller": "app/controllers/admin/boxes.php",
+      "partials_dir": "views/admin/boxes_partials",
+      "status": "v2",
+      "css": ["assets/css/admin-boxes.css"],
+      "js": ["assets/js/admin-boxes.js"],
+      "description": "مدیریت قالب‌های باکس جوراب، اسلات‌ها و تنظیمات ارسال رایگان"
+    },
+    {
       "slug": "gift_items",
       "path": "views/admin/gift_items.php",
       "controller": "app/controllers/admin/gift_items.php",

@@ -46,7 +46,7 @@ $minOrderRemaining = max(0, $minOrderAmount - $subtotal);
     <?php endif; ?>
 <?php endif; ?>
 
-<?php if (empty($cart['items'])): ?>
+<?php if (empty($cart['items']) && empty($cart['boxes'])): ?>
     <section class="c-cart-empty" aria-label="سبد خرید خالی">
         <div class="c-cart-empty__art" aria-hidden="true">
             <svg width="96" height="96" viewBox="0 0 96 96" fill="none">
@@ -80,6 +80,96 @@ $minOrderRemaining = max(0, $minOrderAmount - $subtotal);
             <?php endif; ?>
 
             <ul class="c-cart-list" aria-label="کالاهای سبد خرید">
+                <?php foreach (($cart['boxes'] ?? []) as $box):
+                    $boxUuid = (string) ($box['box_uuid'] ?? '');
+                    $boxTitle = (string) ($box['template_title'] ?? 'باکس سفارشی');
+                    $boxQty = max(1, (int) ($box['qty'] ?? 1));
+                    $boxImgMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $box['template_image'] ?? null, [
+                        'sizes' => '(max-width: 680px) 68px, 84px',
+                        'preferredWidth' => 320,
+                        'maxSrcsetWidth' => 640,
+                        'targetWidth' => 84,
+                    ]);
+                ?>
+                <li class="c-cart-card c-cart-box">
+                    <div class="c-cart-card__top">
+                        <div class="c-cart-card__product">
+                            <img src="<?= e($boxImgMedia['src']) ?>"
+                                 <?= $boxImgMedia['srcset'] !== '' ? 'srcset="' . e($boxImgMedia['srcset']) . '" sizes="(max-width: 680px) 68px, 84px"' : '' ?>
+                                 alt="<?= e($boxTitle) ?>"
+                                 width="<?= (int) ($boxImgMedia['width'] ?: 84) ?>"
+                                 height="<?= (int) ($boxImgMedia['height'] ?: 84) ?>"
+                                 loading="eager"
+                                 decoding="async"
+                                 class="c-cart-card__img">
+                            <div class="c-cart-card__info">
+                                <span class="c-cart-card__name"><?= e($boxTitle) ?></span>
+                                <div class="c-cart-card__badges">
+                                    <span class="c-cart-card__meta-pill"><?= toPersianDigits((string) ($box['slot_count'] ?? count($box['slots'] ?? []))) ?> جفت</span>
+                                    <span class="c-cart-card__lock-pill">ارسال رایگان</span>
+                                    <?php if (!empty($box['gift_wrap'])): ?>
+                                        <span class="c-cart-card__meta-pill">بسته‌بندی هدیه<?php if (!empty($box['gift_wrap_price'])): ?> (<?= formatPrice((int) $box['gift_wrap_price']) ?>)<?php endif; ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if (($box['gift_note'] ?? '') !== ''): ?>
+                                    <p class="c-cart-box__note">یادداشت هدیه: <?= e($box['gift_note']) ?></p>
+                                <?php endif; ?>
+                                <?php if (!empty($box['stock_issue'])): ?>
+                                    <p class="c-cart-box__error" role="alert"><?= e($box['stock_error'] ?? 'موجودی یکی از اقلام این باکس کافی نیست.') ?></p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <form method="post" action="/ajax/box_remove.php" data-ab-async-form="box-remove" class="c-cart-card__remove-form">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="box_uuid" value="<?= e($boxUuid) ?>">
+                            <button type="submit" class="c-cart-card__remove" aria-label="حذف <?= e($boxTitle) ?>" title="حذف باکس">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                            </button>
+                        </form>
+                    </div>
+
+                    <?php if (!empty($box['slots'])): ?>
+                        <ul class="c-cart-box__slots" aria-label="اقلام داخل <?= e($boxTitle) ?>">
+                            <?php foreach ($box['slots'] as $slot): ?>
+                                <li class="c-cart-box__slot">
+                                    <span class="c-cart-box__slot-num"><?= toPersianDigits((string) max(1, (int) ($slot['slot_index'] ?? 1))) ?></span>
+                                    <span class="c-cart-box__slot-name"><?= e($slot['product_name'] ?? '') ?></span>
+                                    <?php if (!empty($slot['variant_label'])): ?>
+                                        <span class="c-cart-box__slot-variant"><?= e($slot['variant_label']) ?></span>
+                                    <?php endif; ?>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+
+                    <div class="c-cart-card__controls">
+                        <div class="c-cart-card__unit">
+                            <span class="c-cart-card__label">قیمت واحد باکس</span>
+                            <span class="c-cart-card__price"><?= formatPrice((int) ($box['final_unit_price'] ?? 0)) ?></span>
+                        </div>
+
+                        <form method="post" action="/ajax/box_update.php" data-ab-async-form="box-update" class="c-cart-card__qty-form" novalidate>
+                            <?= csrfField() ?>
+                            <input type="hidden" name="box_uuid" value="<?= e($boxUuid) ?>">
+                            <?php site_component('qty_stepper', [
+                                'name' => 'qty',
+                                'value' => $boxQty,
+                                'min' => 1,
+                                'max' => 20,
+                                'autoSubmit' => true,
+                                'ariaLabel' => 'تعداد ' . $boxTitle,
+                            ]); ?>
+                        </form>
+
+                        <div class="c-cart-card__total-wrap">
+                            <span class="c-cart-card__label">جمع</span>
+                            <span class="c-cart-card__total"><?= formatPrice((int) ($box['line_total'] ?? 0)) ?></span>
+                        </div>
+                    </div>
+                </li>
+                <?php endforeach; ?>
+
                 <?php foreach ($cart['items'] as $idx => $item):
                     $p = $item['product'];
                     $cartImgMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $p['image'] ?? null, [

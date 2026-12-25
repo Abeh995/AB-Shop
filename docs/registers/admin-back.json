@@ -404,6 +404,22 @@
         { "name": "deleteMediaAssetSafely", "params": ["int $id", "bool $force = false"], "returns": "array" },
         { "name": "createMediaBulkZip", "params": ["array $ids"], "returns": "array" }
       ]
+    },
+    {
+      "module": "Box",
+      "path": "app/services/BoxService.php",
+      "sensitivity": "financial",
+      "description": "مدیریت قالب‌های باکس‌ساز، قوانین اسلات‌ها، قیمت‌گذاری باکس و شاخص‌های فروش باکس",
+      "functions": [
+        { "name": "getBoxTemplates", "params": ["bool $activeOnly = false"], "returns": "array" },
+        { "name": "getBoxTemplateByIdOrSlug", "params": ["$idOrSlug"], "returns": "?array" },
+        { "name": "saveBoxTemplate", "params": ["array $data", "array $slots"], "returns": "array" },
+        { "name": "deleteBoxTemplate", "params": ["int $id"], "returns": "array" },
+        { "name": "toggleBoxTemplate", "params": ["int $id"], "returns": "array" },
+        { "name": "getBoxBuilderCatalog", "params": ["array $filters = []"], "returns": "array" },
+        { "name": "validateAndPriceBoxSelection", "params": ["int $templateId", "array $slotSelections", "bool $giftWrap = false", "string $giftNote = ''"], "returns": "array" },
+        { "name": "getAdminBoxKpis", "params": [], "returns": "array" }
+      ]
     }
   ],
   "ajax": [

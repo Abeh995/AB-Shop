@@ -37,9 +37,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$itemsStmt = db()->prepare("SELECT * FROM order_items WHERE order_id = ?");
+$itemsStmt = db()->prepare("SELECT * FROM order_items WHERE order_id = ? ORDER BY box_slot_index ASC, id ASC");
 $itemsStmt->execute([$order['id']]);
 $items = $itemsStmt->fetchAll();
+
+$orderBoxes = OrderService::getOrderBoxes((int) $order['id']);
+$boxSlotsMap = [];
+$standaloneItems = [];
+foreach ($items as $it) {
+    $bid = (int) ($it['order_box_id'] ?? 0);
+    if ($bid > 0) {
+        $boxSlotsMap[$bid][] = $it;
+    } else {
+        $standaloneItems[] = $it;
+    }
+}
+foreach ($orderBoxes as &$ob) {
+    $ob['slots'] = $boxSlotsMap[(int) $ob['id']] ?? [];
+}
+unset($ob);
 
 // Post-order add-ons the customer paid for on this order (free gifts are
 // intentionally excluded here — they're an internal/admin-facing record,
@@ -60,6 +76,6 @@ $paymentMethodLabels = ['zarinpal' => 'زرین‌پال', 'card_to_card' => 'ک
 
 $pageTitle = 'سفارش ' . $order['order_code'];
 renderView('site/account_order', compact(
-    'pageTitle', 'order', 'items', 'statusLabels', 'orderGiftItems',
+    'pageTitle', 'order', 'items', 'orderBoxes', 'standaloneItems', 'statusLabels', 'orderGiftItems',
     'paymentLabels', 'paymentMethodLabels', 'canRetryPayment', 'canUploadReceipt', 'canCancelOrder'
 ));

@@ -131,6 +131,87 @@
     box-shadow: var(--co-card-shadow);
   }
 
+  /* ---------- Cart Box Cards & Summary Box Slots ---------- */
+  .c-cart-box {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .c-cart-box .c-cart-card__controls {
+    justify-content: space-between;
+    border-top: 1px solid var(--color-border-subtle);
+    padding-top: var(--space-3);
+  }
+
+  .c-cart-box__note {
+    margin: var(--space-1) 0 0;
+    font-size: 0.78rem;
+    color: var(--color-muted);
+  }
+
+  .c-cart-box__error {
+    margin: var(--space-1) 0 0;
+    font-size: 0.78rem;
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+
+  .c-cart-box__slots {
+    list-style: none;
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: var(--space-2);
+  }
+
+  .c-cart-box__slot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 0.8rem;
+    color: var(--color-text);
+  }
+
+  .c-cart-box__slot-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--color-primary-light);
+    color: var(--color-primary-dark);
+    font-size: 0.7rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .c-cart-box__slot-variant {
+    font-size: 0.74rem;
+    color: var(--color-muted);
+  }
+
+  .c-order-summary__box {
+    border-bottom: 1px dashed var(--color-border-subtle);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  .c-order-summary__box-slots {
+    list-style: disc;
+    margin: var(--space-1) 0 0;
+    padding-inline-start: var(--space-4);
+    font-size: 0.76rem;
+    color: var(--color-muted);
+    display: grid;
+    gap: 2px;
+  }
+
   /* Desktop cart row: group delete button neatly with controls & keep unit/total labeled */
   @media (min-width: 53.75rem) {
     .c-cart-card__controls {

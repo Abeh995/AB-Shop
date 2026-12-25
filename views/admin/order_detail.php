@@ -152,14 +152,78 @@ if (!empty($order['postal_code'])) {
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($items as $it): ?>
+                                <?php foreach (($orderBoxes ?? []) as $box):
+                                    $boxRows = $boxItemsByBoxId[(int) $box['id']] ?? [];
+                                ?>
+                                <tr class="od-box-group-row">
+                                    <td colspan="4" class="od-box-group-title">
+                                        <span>🎁 <?= e($box['box_title']) ?></span>
+                                        <span class="od-box-tag"><?= toPersianDigits((string) $box['slot_count']) ?> جفت</span>
+                                        <span class="od-box-tag">تعداد باکس: <?= toPersianDigits((string) $box['quantity']) ?></span>
+                                        <?php if (!empty($box['gift_wrap'])): ?>
+                                            <span class="od-box-tag">بسته‌بندی هدیه</span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($box['gift_note'])): ?>
+                                            <div class="od-box-note">یادداشت هدیه: <?= e($box['gift_note']) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="od-box-price"><?= formatPrice($box['unit_box_price']) ?></td>
+                                    <td class="od-box-total"><?= formatPrice($box['line_total']) ?></td>
+                                </tr>
+                                <?php foreach ($boxRows as $it): ?>
                                 <tr>
                                     <td class="od-col-thumb">
-                                        <div class="od-table-thumb-wrap" onclick="openProductGallery(this)" title="مشاهده تصاویر بزرگ محصول" data-title="<?= e($it['product_name']) ?>" data-variant="<?= e($it['variant_label'] ?? '') ?>" data-images="<?= htmlspecialchars(json_encode($it['images']), ENT_QUOTES, 'UTF-8') ?>">
-                                            <img src="<?= e($it['thumb_url']) ?>" alt="<?= e($it['product_name']) ?>" class="od-table-thumb-img" onerror="this.src='/assets/img/placeholder-sock.svg'">
-                                            <span class="od-table-thumb-zoom-icon">🔍</span>
+                                        <div class="od-slot-thumb-wrap" onclick="openProductGallery(this)" title="مشاهده تصاویر بزرگ محصول" data-title="<?= e($it['product_name']) ?>" data-variant="<?= e($it['variant_label'] ?? '') ?>" data-images="<?= htmlspecialchars(json_encode($it['images']), ENT_QUOTES, 'UTF-8') ?>">
+                                            <img src="<?= e($it['thumb_url']) ?>" alt="<?= e($it['product_name']) ?>" class="od-slot-thumb-img" onerror="this.src='/assets/img/placeholder-sock.svg'">
+                                            <span class="od-slot-thumb-zoom">🔍</span>
                                             <?php if (!empty($it['images']) && count($it['images']) > 1): ?>
-                                                <span class="od-table-thumb-badge"><?= toPersianDigits((string)count($it['images'])) ?></span>
+                                                <span class="od-slot-thumb-count"><?= toPersianDigits((string)count($it['images'])) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="od-box-slot-name">
+                                            <span class="od-box-tag">اسلات <?= toPersianDigits((string) max(1, (int) ($it['box_slot_index'] ?? 1))) ?></span>
+                                            <?= e($it['product_name']) ?>
+                                        </div>
+                                        <?php if (!empty($it['variant_label'])): ?>
+                                            <div class="od-mobile-variant"><span class="od-box-tag"><?= e($it['variant_label']) ?></span></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if (!empty($it['variant_label'])): ?>
+                                            <span class="od-box-tag"><?= e($it['variant_label']) ?></span>
+                                        <?php else: ?>
+                                            <span class="od-box-slot-muted">تک سایز / استاندارد</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="od-box-slot-qty">
+                                        <?= toPersianDigits((string)$it['quantity']) ?>
+                                    </td>
+                                    <td class="od-box-slot-price">
+                                        <?= formatPrice($it['unit_price']) ?>
+                                    </td>
+                                    <td class="od-box-slot-price">
+                                        جزئی از باکس
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                                <?php endforeach; ?>
+
+                                <?php if (!empty($orderBoxes) && !empty($standaloneItems)): ?>
+                                <tr class="od-box-standalone-row">
+                                    <td colspan="6" class="od-box-standalone-title">اقلام تکی خارج از باکس</td>
+                                </tr>
+                                <?php endif; ?>
+
+                                <?php foreach (($standaloneItems ?? $items) as $it): ?>
+                                <tr>
+                                    <td class="od-col-thumb">
+                                        <div class="od-slot-thumb-wrap" onclick="openProductGallery(this)" title="مشاهده تصاویر بزرگ محصول" data-title="<?= e($it['product_name']) ?>" data-variant="<?= e($it['variant_label'] ?? '') ?>" data-images="<?= htmlspecialchars(json_encode($it['images']), ENT_QUOTES, 'UTF-8') ?>">
+                                            <img src="<?= e($it['thumb_url']) ?>" alt="<?= e($it['product_name']) ?>" class="od-slot-thumb-img" onerror="this.src='/assets/img/placeholder-sock.svg'">
+                                            <span class="od-slot-thumb-zoom">🔍</span>
+                                            <?php if (!empty($it['images']) && count($it['images']) > 1): ?>
+                                                <span class="od-slot-thumb-count"><?= toPersianDigits((string)count($it['images'])) ?></span>
                                             <?php endif; ?>
                                         </div>
                                     </td>
@@ -194,7 +258,52 @@ if (!empty($order['postal_code'])) {
 
                 <!-- Mobile Card-View for Order Items (Screens <= 680px) -->
                 <div class="od-items-cards-mobile">
-                    <?php foreach ($items as $it): ?>
+                    <?php foreach (($orderBoxes ?? []) as $box):
+                        $boxRows = $boxItemsByBoxId[(int) $box['id']] ?? [];
+                    ?>
+                        <div class="od-box-mobile-group">
+                            <div class="od-box-mobile-head">
+                                <strong>🎁 <?= e($box['box_title']) ?> (× <?= toPersianDigits((string) $box['quantity']) ?>)</strong>
+                                <span class="od-item-total"><?= formatPrice($box['line_total']) ?></span>
+                            </div>
+                            <div class="od-box-mobile-tags">
+                                <span class="od-box-tag"><?= toPersianDigits((string) $box['slot_count']) ?> جفت</span>
+                                <?php if (!empty($box['gift_wrap'])): ?>
+                                    <span class="od-box-tag">بسته‌بندی هدیه</span>
+                                <?php endif; ?>
+                            </div>
+                            <?php if (!empty($box['gift_note'])): ?>
+                                <p class="od-box-note">یادداشت هدیه: <?= e($box['gift_note']) ?></p>
+                            <?php endif; ?>
+                        </div>
+                        <?php foreach ($boxRows as $it): ?>
+                        <div class="od-box-mobile-slot">
+                            <div class="od-item-thumb" onclick="openProductGallery(this)" title="مشاهده بزرگنمایی و گالری تصاویر" data-title="<?= e($it['product_name']) ?>" data-variant="<?= e($it['variant_label'] ?? '') ?>" data-images="<?= htmlspecialchars(json_encode($it['images']), ENT_QUOTES, 'UTF-8') ?>">
+                                <img src="<?= e($it['thumb_url']) ?>" alt="<?= e($it['product_name']) ?>" class="od-item-thumb-img" onerror="this.src='/assets/img/placeholder-sock.svg'">
+                                <span class="od-item-thumb-tap-hint">🔍</span>
+                            </div>
+                            <div class="od-item-body">
+                                <div class="od-item-title">
+                                    <span class="od-box-tag">اسلات <?= toPersianDigits((string) max(1, (int) ($it['box_slot_index'] ?? 1))) ?></span>
+                                    <?= e($it['product_name']) ?>
+                                </div>
+                                <div class="od-item-variant">
+                                    <?php if (!empty($it['variant_label'])): ?>
+                                        <span class="od-box-tag"><?= e($it['variant_label']) ?></span>
+                                    <?php else: ?>
+                                        <span class="od-box-slot-muted">تک سایز / استاندارد</span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="od-item-pricing">
+                                    <span class="od-item-calc">تعداد: <?= toPersianDigits((string)$it['quantity']) ?></span>
+                                    <span class="od-box-slot-muted">جزئی از باکس</span>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    <?php endforeach; ?>
+
+                    <?php foreach (($standaloneItems ?? $items) as $it): ?>
                     <div class="od-item-card">
                         <div class="od-item-thumb" onclick="openProductGallery(this)" title="مشاهده بزرگنمایی و گالری تصاویر" data-title="<?= e($it['product_name']) ?>" data-variant="<?= e($it['variant_label'] ?? '') ?>" data-images="<?= htmlspecialchars(json_encode($it['images']), ENT_QUOTES, 'UTF-8') ?>">
                             <img src="<?= e($it['thumb_url']) ?>" alt="<?= e($it['product_name']) ?>" class="od-item-thumb-img" onerror="this.src='/assets/img/placeholder-sock.svg'">

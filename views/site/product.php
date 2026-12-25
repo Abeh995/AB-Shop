@@ -272,6 +272,13 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
                         <?= $isInitialOutOfStock ? 'این گزینه ناموجود است' : 'افزودن به سبد خرید' ?>
                     </button>
                 </div>
+                <?php if (!empty($headerFreeShipping['bar_enabled'])): ?>
+                    <?php
+                    $freeShipping = $headerFreeShipping;
+                    $fsCompact = true;
+                    require APP_ROOT . '/views/site/partials/free_shipping_bar.php';
+                    ?>
+                <?php endif; ?>
             </form>
             <?php endif; ?>
 

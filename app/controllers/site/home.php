@@ -49,6 +49,7 @@ $homeCategoryStripTitle = getSetting('home_category_strip_title', 'دسته‌ب
 $categories = ($homeCategoriesEnabled || $homeCategoryStripEnabled) ? getHomeCategories() : [];
 $featured = $homeFeaturedEnabled ? getHomeFeaturedProducts($homeFeaturedLimit) : [];
 $newest = $homeNewestEnabled ? getHomeNewestProducts($homeNewestLimit) : [];
+$boxTemplates = getBoxTemplates(true);
 
 // Prefer the admin-managed wide banner; otherwise build a real-product interactive hero deck.
 $homeHeroImage = null;
@@ -97,7 +98,7 @@ $pageScripts = count($homeHeroDeckSlides) >= 2 ? ['/assets/js/client/hero-deck.j
 
 renderView('site/home', compact(
     'pageTitle', 'canonicalUrl', 'metaDescription', 'jsonLd', 'preloadHeroImage', 'preloadHeroImageAttrs', 'pageStylesheets', 'pageScripts',
-    'categories', 'featured', 'newest',
+    'categories', 'featured', 'newest', 'boxTemplates',
     'homeIntroEnabled', 'homeIntroTitle', 'homeIntroSubtitle',
     'heroBannerEnabled', 'heroBannerImage', 'heroBannerBadge',
     'heroBannerTitle', 'heroBannerSubtitle', 'heroBannerCtaText', 'heroBannerCtaUrl',

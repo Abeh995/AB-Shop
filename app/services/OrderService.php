@@ -109,10 +109,12 @@ class OrderService
         }
 
         $cart = cartDetails();
-        if (empty($cart['items'])) {
+        if (empty($cart['items']) && empty($cart['boxes'])) {
             return ['ok' => false, 'error' => 'سبد خرید شما خالی است.', 'order_id' => null, 'order_code' => null, 'total' => null];
         }
 
+        // Validate individual items, boxes, and combined stock across regular items + box slots
+        $combinedNeeds = [];
         foreach ($cart['items'] as $item) {
             if (($item['stock_issue'] ?? null) === 'unavailable_variant') {
                 return ['ok' => false, 'error' => 'تنوع انتخاب‌شده برای «' . $item['product']['name'] . '» دیگر موجود نیست. لطفاً سبد خرید را به‌روزرسانی کنید.', 'order_id' => null, 'order_code' => null, 'total' => null];
@@ -120,9 +122,38 @@ class OrderService
             if ($item['qty'] > $item['stock']) {
                 return ['ok' => false, 'error' => 'موجودی «' . $item['product']['name'] . '» کافی نیست.', 'order_id' => null, 'order_code' => null, 'total' => null];
             }
+            $vid = !empty($item['variant']['id']) ? (int) $item['variant']['id'] : null;
+            $key = $vid ? ('v:' . $vid) : ('p:' . (int) $item['product']['id']);
+            if (!isset($combinedNeeds[$key])) {
+                $combinedNeeds[$key] = ['qty' => 0, 'stock' => (int) $item['stock'], 'name' => $item['product']['name']];
+            }
+            $combinedNeeds[$key]['qty'] += (int) $item['qty'];
         }
 
-        $shipping = calculateShippingCost($data['province'], $cart['subtotal']);
+        foreach ($cart['boxes'] ?? [] as $box) {
+            if (!empty($box['stock_issue'])) {
+                $errMsg = $box['stock_error'] ?? ('موجودی یکی از اقلام باکس «' . ($box['template_title'] ?? '') . '» کافی نیست.');
+                return ['ok' => false, 'error' => $errMsg, 'order_id' => null, 'order_code' => null, 'total' => null];
+            }
+            $boxQty = max(1, (int) ($box['qty'] ?? 1));
+            foreach ($box['unit_requirements'] ?? [] as $reqKey => $req) {
+                if (!isset($combinedNeeds[$reqKey])) {
+                    $combinedNeeds[$reqKey] = ['qty' => 0, 'stock' => (int) $req['stock'], 'name' => $req['name']];
+                }
+                $combinedNeeds[$reqKey]['qty'] += ((int) $req['qty'] * $boxQty);
+            }
+        }
+
+        foreach ($combinedNeeds as $need) {
+            if ($need['qty'] > $need['stock']) {
+                return ['ok' => false, 'error' => 'موجودی «' . $need['name'] . '» برای مجموع اقلام و باکس‌های سبد خرید کافی نیست.', 'order_id' => null, 'order_code' => null, 'total' => null];
+            }
+        }
+
+        $shipping = calculateShippingCost($data['province'], (int) $cart['subtotal'], [
+            'has_box' => !empty($cart['has_box']),
+            'total_units_count' => (int) ($cart['total_units_count'] ?? 0),
+        ]);
         $shippingCost = $shipping['cost'];
 
         $couponRow = null;
@@ -193,8 +224,8 @@ class OrderService
             }
 
             $itemStmt = $pdo->prepare("INSERT INTO order_items
-                (order_id, product_id, variant_id, product_name, variant_label, unit_price, unit_cost_price, quantity, line_total)
-                VALUES (?,?,?,?,?,?,?,?,?)");
+                (order_id, order_box_id, box_slot_index, product_id, variant_id, product_name, variant_label, unit_price, unit_cost_price, quantity, line_total)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)");
 
             foreach ($cart['items'] as $item) {
                 $variantLabel = $item['variant'] ? trim(($item['variant']['size'] ?? '') . ' ' . ($item['variant']['color'] ?? '')) : null;
@@ -203,7 +234,7 @@ class OrderService
                     : null;
                 $unitCostPrice = $variantCost ?? $item['product']['cost_price'] ?? null;
                 $itemStmt->execute([
-                    $orderId, $item['product']['id'], $item['variant']['id'] ?? null,
+                    $orderId, null, null, $item['product']['id'], $item['variant']['id'] ?? null,
                     $item['product']['name'], $variantLabel ?: null,
                     $item['unit_price'], $unitCostPrice, $item['qty'], $item['line_total'],
                 ]);
@@ -217,6 +248,64 @@ class OrderService
                 }
                 if ($dec->rowCount() === 0) {
                     throw new Exception('موجودی کافی نیست: ' . $item['product']['name']);
+                }
+            }
+
+            if (!empty($cart['boxes'])) {
+                $boxStmt = $pdo->prepare("INSERT INTO order_boxes
+                    (order_id, template_id, box_title, box_slug, slot_count, pricing_mode,
+                     items_subtotal, discount_amount, gift_wrap, gift_wrap_price, gift_note,
+                     unit_box_price, quantity, line_total)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+
+                foreach ($cart['boxes'] as $box) {
+                    $boxQty = max(1, (int) ($box['qty'] ?? 1));
+                    $boxStmt->execute([
+                        $orderId,
+                        $box['template_id'],
+                        $box['template_title'],
+                        $box['template_slug'] ?? null,
+                        (int) $box['slot_count'],
+                        $box['pricing_mode'],
+                        (int) $box['items_subtotal'],
+                        (int) $box['discount_amount'],
+                        !empty($box['gift_wrap']) ? 1 : 0,
+                        (int) ($box['gift_wrap_price'] ?? 0),
+                        ($box['gift_note'] ?? '') !== '' ? $box['gift_note'] : null,
+                        (int) $box['unit_box_price'],
+                        $boxQty,
+                        (int) $box['line_total'],
+                    ]);
+                    $orderBoxId = (int) $pdo->lastInsertId();
+
+                    foreach ($box['slots'] as $slot) {
+                        $slotUnitPrice = (int) $slot['allocated_unit_price'];
+                        $slotLineTotal = $slotUnitPrice * $boxQty;
+                        $itemStmt->execute([
+                            $orderId,
+                            $orderBoxId,
+                            (int) $slot['slot_index'],
+                            $slot['product_id'],
+                            $slot['variant_id'],
+                            $slot['product_name'],
+                            $slot['variant_label'] ?: null,
+                            $slotUnitPrice,
+                            $slot['unit_cost_price'],
+                            $boxQty,
+                            $slotLineTotal,
+                        ]);
+
+                        if (!empty($slot['variant_id'])) {
+                            $dec = $pdo->prepare("UPDATE product_variants SET stock = stock - ? WHERE id = ? AND stock >= ?");
+                            $dec->execute([$boxQty, $slot['variant_id'], $boxQty]);
+                        } else {
+                            $dec = $pdo->prepare("UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?");
+                            $dec->execute([$boxQty, $slot['product_id'], $boxQty]);
+                        }
+                        if ($dec->rowCount() === 0) {
+                            throw new Exception('موجودی کافی نیست: ' . $slot['product_name']);
+                        }
+                    }
                 }
             }
 
@@ -1311,6 +1400,20 @@ class OrderService
         unset($it);
 
         return $items;
+    }
+
+    /**
+     * Fetch box snapshots attached to an order.
+     */
+    public static function getOrderBoxes(int $orderId): array
+    {
+        try {
+            $stmt = db()->prepare("SELECT * FROM order_boxes WHERE order_id = ? ORDER BY id ASC");
+            $stmt->execute([$orderId]);
+            return $stmt->fetchAll();
+        } catch (Throwable $e) {
+            return [];
+        }
     }
 
     /**

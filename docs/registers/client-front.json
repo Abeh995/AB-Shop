@@ -138,6 +138,12 @@
       "description": "شرایط و قوانین استفاده و خرید از فروشگاه"
     },
     {
+      "slug": "box_builder",
+      "path": "views/site/box_builder.php",
+      "status": "active",
+      "description": "استودیوی تعاملی ساخت باکس اختصاصی جوراب با پیش‌نمایش سه‌بعدی، قوانین جایگاه و محاسبه زنده قیمت"
+    },
+    {
       "slug": "not_found",
       "path": "views/site/404.php",
       "status": "active",
@@ -710,6 +716,12 @@
       "selector": "[data-ab-stock-notify]",
       "path": "assets/js/client/product.js",
       "description": "ثبت و لغو تک‌کلیکی درخواست اطلاع‌رسانی موجود شدن محصول یا واریانت خاص"
+    },
+    {
+      "name": "box-builder",
+      "selector": "[data-ab-box-builder]",
+      "path": "assets/js/client/box-builder.js",
+      "description": "استودیوی ساخت باکس جوراب با سینی سه‌بعدی دسکتاپ، داک و شیت موبایل، فیلتر قفسه و ارسال AJAX"
     }
   ]
 }

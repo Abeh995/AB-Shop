@@ -401,6 +401,8 @@ CREATE TABLE IF NOT EXISTS order_gift_items (
 CREATE TABLE IF NOT EXISTS order_items (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     order_id INT UNSIGNED NOT NULL,
+    order_box_id INT UNSIGNED DEFAULT NULL,
+    box_slot_index TINYINT UNSIGNED DEFAULT NULL,
     product_id INT UNSIGNED DEFAULT NULL,
     variant_id INT UNSIGNED DEFAULT NULL,
     product_name VARCHAR(180) NOT NULL,   -- snapshot در لحظه خرید
@@ -411,7 +413,8 @@ CREATE TABLE IF NOT EXISTS order_items (
     line_total DECIMAL(12,0) NOT NULL,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
-    INDEX idx_order (order_id)
+    INDEX idx_order (order_id),
+    INDEX idx_order_box (order_box_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 1;
@@ -479,6 +482,8 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     ('price_guarantee_days', '7'),
     ('show_product_tags', '1'),
     ('default_variant_strategy', 'highest_stock'),
+    ('box_free_shipping_min_items', '4'),
+    ('box_free_shipping_bar_enabled', '1'),
     ('seo_indexing_enabled', '0'),
     ('site_logo', ''),
     ('announcement_bar_enabled', '0'),
@@ -842,6 +847,82 @@ CREATE TABLE IF NOT EXISTS media_assets (
     INDEX idx_media_color (color_family),
     INDEX idx_media_alpha (has_alpha),
     INDEX idx_media_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Custom Sock Box Builder (v1.57.0)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS box_templates (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    slug VARCHAR(120) NOT NULL UNIQUE,
+    title VARCHAR(180) NOT NULL,
+    subtitle VARCHAR(255) DEFAULT NULL,
+    description TEXT DEFAULT NULL,
+    image VARCHAR(255) DEFAULT NULL,
+    slot_count TINYINT UNSIGNED NOT NULL DEFAULT 4,
+    pricing_mode ENUM('sum', 'fixed', 'percent_discount', 'fixed_discount') NOT NULL DEFAULT 'sum',
+    pricing_value DECIMAL(12,0) NOT NULL DEFAULT 0,
+    gift_wrap_price DECIMAL(12,0) NOT NULL DEFAULT 0,
+    allow_gift_note TINYINT(1) NOT NULL DEFAULT 1,
+    allow_repeats TINYINT(1) NOT NULL DEFAULT 1,
+    badge_text VARCHAR(60) DEFAULT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_box_active_sort (is_active, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS box_template_slots (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    template_id INT UNSIGNED NOT NULL,
+    slot_index TINYINT UNSIGNED NOT NULL,
+    label VARCHAR(120) NOT NULL,
+    rule_type ENUM('any', 'category', 'tag', 'product') NOT NULL DEFAULT 'any',
+    rule_value VARCHAR(191) DEFAULT NULL,
+    is_locked TINYINT(1) NOT NULL DEFAULT 0,
+    default_product_id INT UNSIGNED DEFAULT NULL,
+    default_variant_id INT UNSIGNED DEFAULT NULL,
+    FOREIGN KEY (template_id) REFERENCES box_templates(id) ON DELETE CASCADE,
+    FOREIGN KEY (default_product_id) REFERENCES products(id) ON DELETE SET NULL,
+    UNIQUE KEY uniq_template_slot (template_id, slot_index)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS cart_boxes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT UNSIGNED NOT NULL,
+    box_uuid VARCHAR(64) NOT NULL,
+    template_id INT UNSIGNED NOT NULL,
+    selections_json MEDIUMTEXT NOT NULL,
+    gift_wrap TINYINT(1) NOT NULL DEFAULT 0,
+    gift_note VARCHAR(500) DEFAULT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_customer_box_uuid (customer_id, box_uuid),
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+    FOREIGN KEY (template_id) REFERENCES box_templates(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS order_boxes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id INT UNSIGNED NOT NULL,
+    template_id INT UNSIGNED DEFAULT NULL,
+    box_title VARCHAR(180) NOT NULL,
+    box_slug VARCHAR(120) DEFAULT NULL,
+    slot_count TINYINT UNSIGNED NOT NULL DEFAULT 4,
+    pricing_mode VARCHAR(30) NOT NULL DEFAULT 'sum',
+    items_subtotal DECIMAL(12,0) NOT NULL DEFAULT 0,
+    discount_amount DECIMAL(12,0) NOT NULL DEFAULT 0,
+    gift_wrap TINYINT(1) NOT NULL DEFAULT 0,
+    gift_wrap_price DECIMAL(12,0) NOT NULL DEFAULT 0,
+    gift_note VARCHAR(500) DEFAULT NULL,
+    unit_box_price DECIMAL(12,0) NOT NULL DEFAULT 0,
+    quantity INT NOT NULL DEFAULT 1,
+    line_total DECIMAL(12,0) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (template_id) REFERENCES box_templates(id) ON DELETE SET NULL,
+    INDEX idx_order_boxes_order (order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

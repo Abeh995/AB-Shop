@@ -36,6 +36,9 @@ $searchMinChars = max(1, min(5, (int) getSetting('search_min_chars', '2')));
 $desktopActiveHub = resolveStorefrontActiveHub(null, true);
 $headerCartQty = cartCount();
 $headerLoggedIn = isCustomerLoggedIn();
+$headerFreeShipping = getSetting('box_free_shipping_bar_enabled', '1') === '1'
+    ? getFreeShippingProgress(cartDetails())
+    : ['bar_enabled' => false];
 ?>
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -357,6 +360,14 @@ if (!empty($jsonLd)) {
         <?php endif; ?>
     </div>
 </div>
+<?php endif; ?>
+
+<?php if (!empty($headerFreeShipping['bar_enabled'])): ?>
+    <?php
+    $freeShipping = $headerFreeShipping;
+    $fsCompact = false;
+    require APP_ROOT . '/views/site/partials/free_shipping_bar.php';
+    ?>
 <?php endif; ?>
 
 <div id="abFlashContainer" data-ab-pjax-flash>

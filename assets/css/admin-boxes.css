@@ -1,0 +1,143 @@
+@layer pages {
+  /* ========================================================================
+   * Admin Box Builder & Free-Shipping Workstation (assets/css/admin-boxes.css)
+   * Strictly token-driven from admin-tokens.css (zero raw hex).
+   * ======================================================================== */
+
+  .ab-boxes-page {
+    container-type: inline-size;
+    container-name: boxes-page;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .ab-boxes-shipping-grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.4fr) auto;
+    gap: var(--space-4);
+    align-items: end;
+  }
+
+  .ab-boxes-switch-card {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+
+  .ab-boxes-switch-card input[type="checkbox"] {
+    margin-top: 0.25rem;
+    flex-shrink: 0;
+  }
+
+  .ab-boxes-switch-card__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
+  }
+
+  .ab-boxes-switch-card__text small {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .ab-boxes-slug {
+    padding: 0.15rem 0.45rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-2);
+    border: 1px solid var(--border-subtle);
+    font-size: var(--text-xs);
+  }
+
+  .ab-inline-form {
+    display: inline-flex;
+  }
+
+  .ab-boxes-section {
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .ab-boxes-section__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 700;
+    font-size: var(--text-sm);
+    color: var(--text);
+  }
+
+  .ab-boxes-section__num {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--c-purple-500) 14%, var(--surface));
+    color: var(--c-purple-500);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+
+  .ab-boxes-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .ab-boxes-slots-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .ab-box-slot-row {
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .ab-box-slot-row__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .ab-box-slot-row__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .ab-is-hidden {
+    display: none;
+  }
+
+  @container boxes-page (max-width: 55.99rem) {
+    .ab-boxes-shipping-grid {
+      grid-template-columns: 1fr;
+      align-items: stretch;
+    }
+  }
+}

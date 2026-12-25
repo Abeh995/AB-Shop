@@ -6,6 +6,7 @@
  * Props:
  * - title (string): heading text
  * - items (array): product/order line items
+ * - boxes (array): custom box items (cart boxes or order boxes with slots)
  * - giftLines (array): post-order or gift line items
  * - subtotal (float|int|null): merchandise subtotal
  * - discount (float|int): applied discount total
@@ -26,6 +27,7 @@
  */
 $title = isset($title) && (string) $title !== '' ? (string) $title : 'خلاصه سفارش';
 $items = !empty($items) && is_array($items) ? $items : [];
+$boxes = !empty($boxes) && is_array($boxes) ? $boxes : [];
 $giftLines = !empty($giftLines) && is_array($giftLines) ? $giftLines : [];
 $showItems = $showItems ?? true;
 $subtotal = $subtotal ?? null;
@@ -48,6 +50,38 @@ $extraClass = isset($class) ? trim((string) $class) : '';
     <h3 class="c-order-summary__title"><?= e($title) ?></h3>
 
     <?php if ($showItems): ?>
+        <?php foreach ($boxes as $box):
+            $bTitle = (string) ($box['template_title'] ?? ($box['box_title'] ?? 'باکس سفارشی'));
+            $bQty = (int) ($box['qty'] ?? ($box['quantity'] ?? 1));
+            $bTotal = (float) ($box['line_total'] ?? 0);
+            $bSlots = !empty($box['slots']) && is_array($box['slots']) ? $box['slots'] : [];
+            $bGiftWrap = !empty($box['gift_wrap']);
+            $bGiftNote = trim((string) ($box['gift_note'] ?? ''));
+        ?>
+            <div class="c-order-summary__box">
+                <div class="c-order-summary__item item-line">
+                    <span><?= e($bTitle) ?> × <?= toPersianDigits((string) $bQty) ?></span>
+                    <span><?= formatPrice($bTotal) ?></span>
+                </div>
+                <?php if ($bSlots !== [] || $bGiftWrap || $bGiftNote !== ''): ?>
+                    <ul class="c-order-summary__box-slots">
+                        <?php foreach ($bSlots as $slot):
+                            $sName = (string) ($slot['product_name'] ?? '');
+                            $sVar = (string) ($slot['variant_label'] ?? '');
+                        ?>
+                            <li><?= e($sName) ?><?= $sVar !== '' ? ' (' . e($sVar) . ')' : '' ?></li>
+                        <?php endforeach; ?>
+                        <?php if ($bGiftWrap): ?>
+                            <li>بسته‌بندی هدیه</li>
+                        <?php endif; ?>
+                        <?php if ($bGiftNote !== ''): ?>
+                            <li>یادداشت: <?= e($bGiftNote) ?></li>
+                        <?php endif; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        <?php endforeach; ?>
+
         <?php foreach ($items as $item):
             $itemName = (string) ($item['product']['name'] ?? ($item['product_name'] ?? ($item['name'] ?? '')));
             $variantLabel = (string) ($item['variant_label'] ?? '');

@@ -90,6 +90,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $items = OrderService::getOrderItemsWithGallery($id);
+$orderBoxes = OrderService::getOrderBoxes($id);
+$boxItemsByBoxId = [];
+$standaloneItems = [];
+foreach ($items as $it) {
+    $bid = (int) ($it['order_box_id'] ?? 0);
+    if ($bid > 0) {
+        $boxItemsByBoxId[$bid][] = $it;
+    } else {
+        $standaloneItems[] = $it;
+    }
+}
 $orderGiftItems = getOrderGiftItems($id);
 $giftableItems = getGiftableItems();
 
@@ -97,5 +108,5 @@ $pageTitle = 'سفارش ' . $order['order_code'];
 $profitability = getOrderProfitability($id);
 $invoiceFooterNote = getSetting('invoice_footer_note', 'از خرید و اعتماد شما به جوراب AB سپاسگزاریم.');
 
-renderView('admin/order_detail', compact('pageTitle', 'order', 'items', 'statusLabels', 'orderGiftItems', 'giftableItems', 'profitability', 'invoiceFooterNote'));
+renderView('admin/order_detail', compact('pageTitle', 'order', 'items', 'orderBoxes', 'boxItemsByBoxId', 'standaloneItems', 'statusLabels', 'orderGiftItems', 'giftableItems', 'profitability', 'invoiceFooterNote'));
 
