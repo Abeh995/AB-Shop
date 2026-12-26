@@ -9,7 +9,8 @@ require APP_ROOT . '/views/admin/layout/header.php';
 
 <div class="ab-media-page" id="abMediaPage"
      data-csrf="<?= e(csrfToken()) ?>"
-     data-gemini-ready="<?= !empty($geminiReady) ? '1' : '0' ?>">
+     data-gemini-ready="<?= !empty($geminiReady) ? '1' : '0' ?>"
+     data-missing-thumbs="<?= (int) ($kpis['missing_thumbs_count'] ?? 0) ?>">
 
     <div class="ab-media-head">
         <div>
@@ -17,6 +18,9 @@ require APP_ROOT . '/views/admin/layout/header.php';
             <p class="ab-media-head__sub">مدیریت متمرکز تصاویر محصولات و برندینگ، برش با پس‌زمینه شفاف و حذف پس‌زمینه با Gemini AI</p>
         </div>
         <div class="ab-media-head__actions">
+            <button type="button" class="ab-btn ab-btn--outline" id="abMediaGenThumbsBtn"<?= empty($kpis['missing_thumbs_count']) ? ' hidden' : '' ?>>
+                ساخت بندانگشتی‌ها (<?= e(toPersianDigits((string) ((int) ($kpis['missing_thumbs_count'] ?? 0)))) ?>)
+            </button>
             <button type="button" class="ab-btn ab-btn--outline" id="abMediaReorgBtn">سازماندهی هوشمند</button>
             <button type="button" class="ab-btn ab-btn--outline" id="abMediaSyncBtn">همگام‌سازی فایل‌های دیسک</button>
             <label class="ab-btn ab-btn--primary ab-media-upload-btn" for="abMediaUploadInput" id="abMediaUploadLabel">

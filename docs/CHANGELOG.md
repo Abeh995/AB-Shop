@@ -7,6 +7,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.58.2 — 2026-12-27
+
+### Media Library Performance: Thumbnails, Concurrency Queue & Load More Pagination
+
+- **Lightweight Thumbnails & Batch Generator (`app/services/MediaLibraryService.php`, `ajax/admin_media.php`, `docs/registers/admin-back.json`)**:
+  - Added `mediaResolveThumbInfo()` (prefers `-w320.webp` / `-w160.webp` / `-w480.webp`, skips `.svg` and `.ico`, falls back to full `url`) and exposed `thumb_url`, `has_thumb`, and `missing_thumbs_count` in `getMediaLibraryData()`.
+  - Auto-generates responsive `-w320.webp` / `-w640.webp` variants on new uploads and Studio saves, and added `generateMissingMediaThumbsBatch()` + `POST action=generate_thumbs_batch` for legacy files on shared hosting without SSH.
+- **Shared Image Concurrency Queue & Load More (`assets/js/admin-media-picker.js`, `assets/js/admin-media.js`, `app/controllers/admin/media.php`, `views/admin/media.php`, `views/admin/media_partials/_grid.php`, `assets/css/admin-media.css`)**:
+  - Added reusable `window.ABMediaImgQueue` (max 4 concurrent loads on mobile `< 768px`, max 6 on desktop) with `IntersectionObserver` (`rootMargin: 200px`), single retry after 600ms, and accessible error fallback with keyboard-operable retry button.
+  - Replaced eager 36–48 full-resolution `1280×1280` bursts with responsive **Load More** pagination (`24` desktop / `12` mobile on `media.php`, `18` desktop / `12` mobile in `#abMediaPickerModal`), locked `perPage` sequencing, and `data-asset-id` deduplication while preserving selections.
+  - Added conditional `#abMediaGenThumbsBtn` header action when legacy images lack thumbnails and token-based loading/error CSS states (zero raw `#hex`).
+
+---
+
 ## 1.58.1 — 2026-12-26
 
 ### Hotfix: Nested-Path Usage Detection & Picker Thumbnail Sizing

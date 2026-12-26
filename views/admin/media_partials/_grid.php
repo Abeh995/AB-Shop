@@ -31,11 +31,15 @@
                 $itemJson = json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 ?>
                 <article class="ab-media-card<?= $isTrash ? ' is-trashed' : '' ?>" data-asset-id="<?= $id ?>" data-asset='<?= e($itemJson ?: '{}') ?>'>
-                    <div class="ab-media-card__thumb ab-checkerboard">
+                    <div class="ab-media-card__thumb ab-checkerboard is-img-loading">
                         <label class="ab-media-card__check" title="انتخاب">
                             <input type="checkbox" class="ab-media-select-cb" value="<?= $id ?>">
                         </label>
-                        <img src="<?= e($item['url']) ?>" alt="<?= e($item['alt_text'] ?? $item['filename']) ?>" loading="lazy" decoding="async">
+                        <img data-src="<?= e($item['thumb_url'] ?? $item['url']) ?>" alt="" decoding="async">
+                        <div class="ab-media-card__img-fallback">
+                            <span class="ab-media-card__img-fallback-label">خطا در بارگذاری</span>
+                            <button type="button" class="ab-btn ab-btn--sm ab-btn--outline ab-media-img-retry">تلاش مجدد</button>
+                        </div>
                         <div class="ab-media-card__badges">
                             <?php if ($isTrash): ?>
                                 <span class="ab-media-badge ab-media-badge--danger"><?= e(toPersianDigits((string) $daysRem)) ?> روز باقی‌مانده</span>
@@ -76,5 +80,23 @@
         <?php endif; ?>
     </div>
 
-    <div id="abMediaPagination" class="ab-media-pagination"></div>
+    <?php
+    $pgPage = max(1, (int) ($pagination['page'] ?? 1));
+    $pgPerPage = max(1, (int) ($pagination['per_page'] ?? 24));
+    $pgTotalItems = (int) ($pagination['total_items'] ?? 0);
+    $pgTotalPages = max(1, (int) ($pagination['total_pages'] ?? 1));
+    $pgRemaining = max(0, $pgTotalItems - count($items));
+    ?>
+    <div id="abMediaPagination" class="ab-media-pagination"
+         data-page="<?= $pgPage ?>"
+         data-per-page="<?= $pgPerPage ?>"
+         data-total-items="<?= $pgTotalItems ?>"
+         data-total-pages="<?= $pgTotalPages ?>">
+        <?php if ($pgRemaining > 0 && $pgPage < $pgTotalPages): ?>
+            <button type="button" class="ab-btn ab-btn--outline ab-media-load-more" id="abMediaLoadMoreBtn"
+                    data-next-page="<?= $pgPage + 1 ?>">
+                بارگذاری بیشتر (<?= e(toPersianDigits((string) $pgRemaining)) ?> باقی‌مانده)
+            </button>
+        <?php endif; ?>
+    </div>
 </div>

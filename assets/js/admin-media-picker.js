@@ -24,6 +24,168 @@
 (function () {
     'use strict';
 
+    // =========================================================================
+    // Shared Image Concurrency Queue (reused by admin-media.js via window.ABMediaImgQueue)
+    // Max 4 concurrent loads on mobile (< 768px), 6 on desktop.
+    // IntersectionObserver (rootMargin: 200px) + 1 retry after 600ms.
+    // =========================================================================
+    const imgQueue = (function () {
+        const pending = [];
+        const queuedSet = new WeakSet();
+        let activeCount = 0;
+        let observer = null;
+
+        function maxConcurrent() {
+            return window.innerWidth < 768 ? 4 : 6;
+        }
+
+        function getThumbWrap(img) {
+            return img.closest('.ab-media-card__thumb, .ab-picker__thumb') || img.parentElement;
+        }
+
+        function markLoaded(img) {
+            const wrap = getThumbWrap(img);
+            if (wrap) {
+                wrap.classList.remove('is-img-loading', 'is-img-error');
+            }
+            img.dataset.abLoaded = '1';
+        }
+
+        function markError(img) {
+            const wrap = getThumbWrap(img);
+            if (wrap) {
+                wrap.classList.remove('is-img-loading');
+                wrap.classList.add('is-img-error');
+            }
+        }
+
+        function loadSingle(img) {
+            const src = img.dataset.src || '';
+            if (!src || !img.isConnected) {
+                return false;
+            }
+            const wrap = getThumbWrap(img);
+            if (wrap) {
+                wrap.classList.remove('is-img-error');
+                wrap.classList.add('is-img-loading');
+            }
+
+            activeCount++;
+            let finished = false;
+            const done = () => {
+                if (finished) return;
+                finished = true;
+                activeCount = Math.max(0, activeCount - 1);
+                pump();
+            };
+
+            const onLoad = () => {
+                cleanup();
+                markLoaded(img);
+                done();
+            };
+            const onError = () => {
+                cleanup();
+                const retried = img.dataset.abRetried === '1';
+                if (!retried) {
+                    img.dataset.abRetried = '1';
+                    setTimeout(() => {
+                        if (!img.isConnected) {
+                            done();
+                            return;
+                        }
+                        img.addEventListener('load', onLoad, { once: true });
+                        img.addEventListener('error', onFinalError, { once: true });
+                        img.src = src;
+                    }, 600);
+                    return;
+                }
+                markError(img);
+                done();
+            };
+            const onFinalError = () => {
+                img.removeEventListener('load', onLoad);
+                markError(img);
+                done();
+            };
+            const cleanup = () => {
+                img.removeEventListener('load', onLoad);
+                img.removeEventListener('error', onError);
+                img.removeEventListener('error', onFinalError);
+            };
+
+            img.addEventListener('load', onLoad, { once: true });
+            img.addEventListener('error', onError, { once: true });
+            img.src = src;
+            return true;
+        }
+
+        function pump() {
+            const limit = maxConcurrent();
+            while (activeCount < limit && pending.length > 0) {
+                const img = pending.shift();
+                queuedSet.delete(img);
+                if (!img.isConnected || img.dataset.abLoaded === '1') {
+                    continue;
+                }
+                loadSingle(img);
+            }
+        }
+
+        function enqueue(img) {
+            if (!img || !img.dataset.src || img.dataset.abLoaded === '1' || queuedSet.has(img)) {
+                return;
+            }
+            queuedSet.add(img);
+            pending.push(img);
+            pump();
+        }
+
+        function ensureObserver() {
+            if (observer || typeof IntersectionObserver === 'undefined') {
+                return observer;
+            }
+            observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (!entry.isIntersecting) return;
+                    const img = entry.target;
+                    observer.unobserve(img);
+                    enqueue(img);
+                });
+            }, { rootMargin: '200px' });
+            return observer;
+        }
+
+        function observe(root) {
+            const scope = root || document;
+            const imgs = scope.querySelectorAll('img[data-src]');
+            if (!imgs.length) return;
+            const obs = ensureObserver();
+            imgs.forEach((img) => {
+                if (img.dataset.abLoaded === '1' || img.dataset.abObserved === '1') {
+                    return;
+                }
+                img.dataset.abObserved = '1';
+                if (obs) {
+                    obs.observe(img);
+                } else {
+                    enqueue(img);
+                }
+            });
+        }
+
+        function retry(img) {
+            if (!img || !img.dataset.src) return;
+            img.dataset.abRetried = '0';
+            img.dataset.abLoaded = '0';
+            enqueue(img);
+        }
+
+        return { observe, retry };
+    })();
+
+    window.ABMediaImgQueue = imgQueue;
+
     let dialog = null;
     let state = {
         trigger: null,
@@ -37,6 +199,10 @@
         onSelect: null,
         selected: new Map(), // relative_path -> asset
         items: [],
+        page: 1,
+        totalItems: 0,
+        totalPages: 1,
+        loadingMore: false,
         folderTree: null,
         searchTimer: null,
     };
@@ -85,14 +251,14 @@
             clearTimeout(state.searchTimer);
             state.searchTimer = setTimeout(() => {
                 state.search = e.target.value.trim();
-                loadPickerItems();
+                loadPickerItems(false);
             }, 220);
         });
         dialog.querySelector('#abPickerFolderSelect').addEventListener('change', (e) => {
             state.folder = e.target.value;
             state.brand = 'all';
             renderBrandChips();
-            loadPickerItems();
+            loadPickerItems(false);
         });
         dialog.querySelector('#abPickerConfirmBtn').addEventListener('click', confirmSelection);
         dialog.querySelector('#abPickerBrands').addEventListener('click', (e) => {
@@ -104,7 +270,31 @@
                 dialog.querySelector('#abPickerFolderSelect').value = 'products';
             }
             renderBrandChips();
-            loadPickerItems();
+            loadPickerItems(false);
+        });
+        dialog.querySelector('#abPickerGrid').addEventListener('click', (e) => {
+            const retryBtn = e.target.closest('.ab-picker__img-retry');
+            if (retryBtn) {
+                e.stopPropagation();
+                const thumb = retryBtn.closest('.ab-picker__thumb');
+                const img = thumb && thumb.querySelector('img[data-src]');
+                if (img) imgQueue.retry(img);
+                return;
+            }
+            const loadMoreBtn = e.target.closest('#abPickerLoadMoreBtn');
+            if (loadMoreBtn) {
+                loadPickerItems(true);
+            }
+        });
+        dialog.querySelector('#abPickerGrid').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const retryBtn = e.target.closest('.ab-picker__img-retry');
+            if (!retryBtn) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const thumb = retryBtn.closest('.ab-picker__thumb');
+            const img = thumb && thumb.querySelector('img[data-src]');
+            if (img) imgQueue.retry(img);
         });
 
         return dialog;
@@ -194,16 +384,90 @@
         }
     }
 
-    async function loadPickerItems() {
-        const grid = dialog.querySelector('#abPickerGrid');
-        grid.innerHTML = '<div class="ab-picker__state">در حال بارگذاری...</div>';
+    function buildPickerCardHtml(item, idx) {
+        const isSelected = state.selected.has(item.relative_path);
+        const thumbUrl = item.thumb_url || item.url;
+        return `
+            <button type="button" class="ab-picker__card${isSelected ? ' is-selected' : ''}"
+                    data-idx="${idx}"
+                    data-rel="${AB.fmt.esc(item.relative_path)}"
+                    aria-pressed="${isSelected ? 'true' : 'false'}">
+                <span class="ab-picker__check" aria-hidden="true">✓</span>
+                <div class="ab-picker__thumb is-img-loading">
+                    <img data-src="${AB.fmt.esc(thumbUrl)}" alt="" decoding="async">
+                    <div class="ab-picker__img-fallback">
+                        <span>خطا</span>
+                        <span class="ab-picker__img-retry" role="button" tabindex="0">تلاش مجدد</span>
+                    </div>
+                </div>
+                <div class="ab-picker__meta">
+                    <span class="ab-picker__name" dir="ltr">${AB.fmt.esc(item.filename)}</span>
+                </div>
+            </button>`;
+    }
 
+    function bindPickerCardEvents(card) {
+        card.addEventListener('click', (e) => {
+            if (e.target.closest('.ab-picker__img-retry')) return;
+            onCardClick(card);
+        });
+        card.addEventListener('dblclick', (e) => {
+            if (e.target.closest('.ab-picker__img-retry')) return;
+            if (!state.multi) {
+                const idx = Number(card.dataset.idx);
+                const asset = state.items[idx];
+                if (asset) {
+                    state.selected.clear();
+                    state.selected.set(asset.relative_path, asset);
+                    confirmSelection();
+                }
+            }
+        });
+    }
+
+    function renderPickerLoadMore(grid) {
+        const oldWrap = grid.querySelector('.ab-picker__load-more');
+        if (oldWrap) oldWrap.remove();
+
+        const remaining = Math.max(0, state.totalItems - state.items.length);
+        if (remaining > 0 && state.page < state.totalPages) {
+            const wrap = document.createElement('div');
+            wrap.className = 'ab-picker__load-more';
+            wrap.innerHTML = `<button type="button" class="ab-btn ab-btn--sm ab-btn--outline" id="abPickerLoadMoreBtn">بارگذاری بیشتر (${AB.fmt.faDigits(remaining)} باقی‌مانده)</button>`;
+            grid.appendChild(wrap);
+        }
+    }
+
+    async function loadPickerItems(append) {
+        const grid = dialog.querySelector('#abPickerGrid');
+        if (append) {
+            if (state.loadingMore || state.page >= state.totalPages) return;
+            state.loadingMore = true;
+            const loadMoreBtn = grid.querySelector('#abPickerLoadMoreBtn');
+            if (loadMoreBtn) {
+                loadMoreBtn.disabled = true;
+                loadMoreBtn.textContent = 'در حال بارگذاری...';
+            }
+        } else {
+            state.page = 1;
+            state.items = [];
+            state.totalItems = 0;
+            state.totalPages = 1;
+            grid.innerHTML = '<div class="ab-picker__state">در حال بارگذاری...</div>';
+        }
+
+        const nextPage = append ? (state.page + 1) : 1;
+        if (!append || !state.perPage) {
+            state.perPage = window.innerWidth < 768 ? 12 : 18;
+        }
+        const perPage = state.perPage;
         const params = new URLSearchParams({
             action: 'list',
             folder: state.folder,
             brand: state.brand,
             q: state.search,
-            per_page: '48',
+            page: String(nextPage),
+            per_page: String(perPage),
         });
 
         try {
@@ -211,45 +475,44 @@
             const data = await res.json();
             if (!data.ok) throw new Error(data.error || 'خطا در دریافت لیست رسانه');
 
-            state.items = Array.isArray(data.items) ? data.items : [];
-            if (state.items.length === 0) {
-                grid.innerHTML = '<div class="ab-picker__state">تصویری یافت نشد.</div>';
-                return;
+            const fetched = Array.isArray(data.items) ? data.items : [];
+            const pg = data.pagination || {};
+            state.page = Number(pg.page || nextPage);
+            state.totalItems = Number(pg.total_items || fetched.length);
+            state.totalPages = Math.max(1, Number(pg.total_pages || 1));
+
+            if (!append) {
+                state.items = fetched;
+                if (state.items.length === 0) {
+                    grid.innerHTML = '<div class="ab-picker__state">تصویری یافت نشد.</div>';
+                    return;
+                }
+                grid.innerHTML = state.items.map((item, idx) => buildPickerCardHtml(item, idx)).join('');
+                grid.querySelectorAll('.ab-picker__card').forEach(bindPickerCardEvents);
+            } else {
+                const startIdx = state.items.length;
+                const oldMore = grid.querySelector('.ab-picker__load-more');
+                if (oldMore) oldMore.remove();
+                const frag = document.createElement('div');
+                frag.innerHTML = fetched.map((item, i) => buildPickerCardHtml(item, startIdx + i)).join('');
+                Array.from(frag.children).forEach((card) => {
+                    bindPickerCardEvents(card);
+                    grid.appendChild(card);
+                });
+                state.items = state.items.concat(fetched);
             }
 
-            grid.innerHTML = state.items.map((item, idx) => {
-                const isSelected = state.selected.has(item.relative_path);
-                return `
-                    <button type="button" class="ab-picker__card${isSelected ? ' is-selected' : ''}"
-                            data-idx="${idx}"
-                            data-rel="${AB.fmt.esc(item.relative_path)}"
-                            aria-pressed="${isSelected ? 'true' : 'false'}">
-                        <span class="ab-picker__check" aria-hidden="true">✓</span>
-                        <div class="ab-picker__thumb">
-                            <img src="${AB.fmt.esc(item.url)}" alt="${AB.fmt.esc(item.alt_text || '')}" loading="lazy">
-                        </div>
-                        <div class="ab-picker__meta">
-                            <span class="ab-picker__name" dir="ltr">${AB.fmt.esc(item.filename)}</span>
-                        </div>
-                    </button>`;
-            }).join('');
-
-            grid.querySelectorAll('.ab-picker__card').forEach((card) => {
-                card.addEventListener('click', () => onCardClick(card));
-                card.addEventListener('dblclick', () => {
-                    if (!state.multi) {
-                        const idx = Number(card.dataset.idx);
-                        const asset = state.items[idx];
-                        if (asset) {
-                            state.selected.clear();
-                            state.selected.set(asset.relative_path, asset);
-                            confirmSelection();
-                        }
-                    }
-                });
-            });
+            renderPickerLoadMore(grid);
+            imgQueue.observe(grid);
         } catch (err) {
-            grid.innerHTML = `<div class="ab-picker__state ab-picker__state--error">${AB.fmt.esc(err.message)}</div>`;
+            if (append) {
+                renderPickerLoadMore(grid);
+                AB.toast(err.message || 'خطا در بارگذاری ادامه لیست', 'error');
+            } else {
+                grid.innerHTML = `<div class="ab-picker__state ab-picker__state--error">${AB.fmt.esc(err.message)}</div>`;
+            }
+        } finally {
+            state.loadingMore = false;
         }
     }
 

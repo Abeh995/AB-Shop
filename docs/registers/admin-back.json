@@ -401,6 +401,7 @@
         { "name": "mediaBuildProductUploadDir", "params": ["string $brandSlug", "string $productSlug"], "returns": "string" },
         { "name": "mediaBuildSmartFilename", "params": ["string $brandSlug", "string $colorSlug", "string $typeSlug", "string $descSlug", "string $dir", "string $ext = 'webp'"], "returns": "string" },
         { "name": "mediaResolveRelativePath", "params": ["string $relativePath"], "returns": "?array" },
+        { "name": "mediaResolveThumbInfo", "params": ["string $relativePath", "string $fallbackUrl", "int $origWidth = 0"], "returns": "array" },
         { "name": "getMediaAssetRelativePath", "params": ["int $id"], "returns": "?string" },
         { "name": "syncDiskMediaToLibrary", "params": [], "returns": "array" },
         { "name": "mediaGetFolderTree", "params": [], "returns": "array" },
@@ -419,7 +420,8 @@
         { "name": "previewMediaReorganization", "params": ["int $limit = 200"], "returns": "array" },
         { "name": "runMediaReorganizationBatch", "params": ["int $batchSize = 10"], "returns": "array" },
         { "name": "createMediaBulkZip", "params": ["array $ids"], "returns": "array" },
-        { "name": "mediaResolveTrashPreviewFile", "params": ["int $id"], "returns": "array" }
+        { "name": "mediaResolveTrashPreviewFile", "params": ["int $id"], "returns": "array" },
+        { "name": "generateMissingMediaThumbsBatch", "params": ["int $batchSize = 10"], "returns": "array" }
       ]
     },
     {
@@ -462,7 +464,7 @@
       "name": "admin_media",
       "path": "ajax/admin_media.php",
       "method": "GET|POST",
-      "description": "عملیات AJAX گالری مرکزی رسانه شامل لیست، درخت پوشه‌ها (folder_tree)، آپلود، همگام‌سازی، سطل زباله ۳۰ روزه (trash_list، trash_preview، bulk_trash، restore، permanent_delete، empty_trash)، تغییر نام امن (rename)، پیش‌نمایش و اجرای دسته‌ای سازمان‌دهی (reorganize_preview، reorganize_batch)، ذخیره استودیو، حذف پس‌زمینه و Alt با Gemini AI و دانلود ZIP"
+      "description": "عملیات AJAX گالری مرکزی رسانه شامل لیست، درخت پوشه‌ها (folder_tree)، آپلود، همگام‌سازی، سطل زباله ۳۰ روزه (trash_list، trash_preview، bulk_trash، restore، permanent_delete، empty_trash)، تغییر نام امن (rename)، پیش‌نمایش و اجرای دسته‌ای سازمان‌دهی (reorganize_preview، reorganize_batch)، ساخت دسته‌ای بندانگشتی‌ها (generate_thumbs_batch)، ذخیره استودیو، حذف پس‌زمینه و Alt با Gemini AI و دانلود ZIP"
     }
   ]
 }

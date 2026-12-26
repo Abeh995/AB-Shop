@@ -31,6 +31,11 @@
         trash: 'سطل زباله'
     };
 
+    const initPaginationEl = document.getElementById('abMediaPagination');
+    function getPerPage() {
+        return window.innerWidth < 768 ? 12 : 24;
+    }
+
     const state = {
         mode: 'folder',      // 'folder' | 'no_brand' | 'orphan' | 'trash'
         folder: 'all',
@@ -41,12 +46,31 @@
         alpha: 'all',
         search: '',
         sort: 'newest',
-        page: 1,
+        page: Number(initPaginationEl?.dataset.page || 1),
+        perPage: Number(initPaginationEl?.dataset.perPage || 0) || getPerPage(),
+        totalItems: Number(initPaginationEl?.dataset.totalItems || 0),
+        totalPages: Math.max(1, Number(initPaginationEl?.dataset.totalPages || 1)),
+        loadingMore: false,
         selectedIds: new Set(),
         activeAsset: null,
         items: [],
         folderTree: null
     };
+
+    function observeGridImages() {
+        if (window.ABMediaImgQueue && typeof window.ABMediaImgQueue.observe === 'function') {
+            window.ABMediaImgQueue.observe(grid);
+            return;
+        }
+        // Safe fallback if shared queue script is unavailable
+        grid.querySelectorAll('img[data-src]').forEach((img) => {
+            if (img.dataset.abLoaded === '1') return;
+            img.src = img.dataset.src;
+            img.dataset.abLoaded = '1';
+            const wrap = img.closest('.ab-media-card__thumb');
+            if (wrap) wrap.classList.remove('is-img-loading');
+        });
+    }
 
     let searchTimer = null;
     let confirmDialogEl = null;
@@ -329,15 +353,27 @@
     // =========================================================================
     // Media Listing & Rendering
     // =========================================================================
-    async function fetchMediaList() {
+    async function fetchMediaList(append = false) {
         const isTrash = state.mode === 'trash';
+        if (append) {
+            if (state.loadingMore || state.page >= state.totalPages) return;
+            state.loadingMore = true;
+            const moreBtn = document.getElementById('abMediaLoadMoreBtn');
+            if (moreBtn) setBtnLoading(moreBtn, true, 'در حال بارگذاری...');
+        } else {
+            state.page = 1;
+            state.perPage = getPerPage();
+        }
+
+        const targetPage = append ? (state.page + 1) : state.page;
         const params = new URLSearchParams({
             action: isTrash ? 'trash_list' : 'list',
             color: state.color,
             alpha: state.alpha,
             q: state.search,
             sort: state.sort,
-            page: String(state.page)
+            page: String(targetPage),
+            per_page: String(state.perPage)
         });
         if (!isTrash) {
             params.set('folder', state.folder);
@@ -351,15 +387,44 @@
             const res = await fetch('/ajax/admin_media.php?' + params.toString(), { credentials: 'same-origin' });
             const data = await res.json();
             if (!data.ok) throw new Error(data.error || 'خطا در دریافت لیست');
-            state.items = Array.isArray(data.items) ? data.items : [];
+
+            const fetched = Array.isArray(data.items) ? data.items : [];
+            const pg = data.pagination || {};
+            const totalItems = Number(pg.total_items ?? pg.total ?? fetched.length);
+            const totalPages = Math.max(1, Number(pg.total_pages || 1));
+
+            state.page = Number(pg.page || targetPage);
+            state.totalItems = totalItems;
+            state.totalPages = totalPages;
+
             renderKpis(data.kpis);
-            renderGrid(state.items);
-            renderPagination(data.pagination);
-            if (resultCountEl && data.pagination) {
-                resultCountEl.textContent = AB.fmt.faDigits(data.pagination.total || 0) + ' مورد';
+            if (append) {
+                state.items = state.items.concat(fetched);
+                appendGridItems(fetched);
+            } else {
+                state.items = fetched;
+                renderGrid(state.items);
             }
+            renderPagination({
+                page: state.page,
+                total_items: state.totalItems,
+                total_pages: state.totalPages
+            });
+            if (resultCountEl) {
+                resultCountEl.textContent = AB.fmt.faDigits(totalItems) + ' مورد';
+            }
+            observeGridImages();
         } catch (err) {
             AB.toast(err.message || 'خطا در بارگذاری گالری', 'error');
+            if (append) {
+                renderPagination({
+                    page: state.page,
+                    total_items: state.totalItems,
+                    total_pages: state.totalPages
+                });
+            }
+        } finally {
+            state.loadingMore = false;
         }
     }
 
@@ -372,12 +437,22 @@
         const trashEl = document.getElementById('kpiTrashCount');
         const quotaTextEl = document.getElementById('kpiQuotaText');
         const quotaProgEl = document.getElementById('kpiQuotaProgress');
+        const genThumbsBtn = document.getElementById('abMediaGenThumbsBtn');
 
         if (totalEl) totalEl.textContent = AB.fmt.faDigits(kpis.total_count || 0) + ' فایل';
         if (sizeEl) sizeEl.textContent = AB.fmt.bytes(kpis.total_bytes || 0);
         if (orphanEl) orphanEl.textContent = AB.fmt.faDigits(kpis.orphan_count || 0) + ' مورد';
         if (altEl) altEl.textContent = AB.fmt.faDigits(kpis.missing_alt_count ?? kpis.no_alt_count ?? 0) + ' مورد';
         if (trashEl) trashEl.textContent = AB.fmt.faDigits(kpis.trash_count || 0) + ' فایل';
+
+        if (genThumbsBtn && kpis.missing_thumbs_count !== undefined && !genThumbsBtn.classList.contains('is-loading')) {
+            const missingCount = Number(kpis.missing_thumbs_count || 0);
+            page.dataset.missingThumbs = String(missingCount);
+            genThumbsBtn.hidden = missingCount <= 0;
+            if (missingCount > 0) {
+                genThumbsBtn.textContent = `ساخت بندانگشتی‌ها (${AB.fmt.faDigits(missingCount)})`;
+            }
+        }
 
         const pct = Math.min(100, Math.round(((Number(kpis.total_bytes || 0) / QUOTA_BYTES) * 1000)) / 10);
         if (quotaTextEl) quotaTextEl.textContent = AB.fmt.faDigits(pct) + '٪ از ۱.۵ GB';
@@ -386,6 +461,57 @@
             quotaProgEl.classList.toggle('is-warn', pct >= 65 && pct < 85);
             quotaProgEl.classList.toggle('is-danger', pct >= 85);
         }
+    }
+
+    function buildCardHtml(item, isTrashMode) {
+        const id = Number(item.id);
+        const isTrash = isTrashMode || Boolean(item.deleted_at);
+        const checked = state.selectedIds.has(id) ? 'checked' : '';
+        const selectedCls = (state.activeAsset && Number(state.activeAsset.id) === id) ? 'is-selected' : '';
+        const dims = Number(item.width) > 0 ? `${AB.fmt.faDigits(item.width)}×${AB.fmt.faDigits(item.height)}` : 'SVG';
+        const kb = AB.fmt.faDigits(Math.round(Number(item.file_size || 0) / 1024)) + ' KB';
+        const displayTitle = (item.title && item.title.trim() !== '') ? item.title : item.filename;
+        const colorFamily = item.color_family && item.color_family !== 'all' ? item.color_family : '';
+        const dotHtml = colorFamily ? `<span class="ab-color-dot ab-color-dot--${AB.fmt.esc(colorFamily)}" title="${AB.fmt.esc(colorFamily)}"></span>` : '';
+        const thumbUrl = item.thumb_url || item.url;
+
+        let badgesHtml = '';
+        if (isTrash) {
+            const daysRem = item.days_remaining !== undefined ? Number(item.days_remaining) : 30;
+            badgesHtml = `<span class="ab-media-badge ab-media-badge--danger">${AB.fmt.faDigits(daysRem)} روز باقی‌مانده</span>`;
+        } else {
+            const alphaBadge = Number(item.has_alpha) === 1 ? '<span class="ab-media-badge ab-media-badge--alpha">شفاف</span>' : '<span></span>';
+            const usageBadge = Number(item.usage_count) === 0
+                ? '<span class="ab-media-badge ab-media-badge--orphan">یتیم</span>'
+                : `<span class="ab-media-badge">${AB.fmt.faDigits(item.usage_count)} محصول</span>`;
+            badgesHtml = alphaBadge + usageBadge;
+        }
+
+        const trashActions = isTrash ? `
+            <div class="ab-media-card__trash-actions">
+                <button type="button" class="ab-btn ab-btn--sm ab-btn--outline" data-trash-restore="${id}">بازگردانی</button>
+                <button type="button" class="ab-btn ab-btn--sm ab-btn--danger" data-trash-delete="${id}">حذف دائم</button>
+            </div>` : '';
+
+        return `
+            <article class="ab-media-card${isTrash ? ' is-trashed' : ''} ${selectedCls}" data-asset-id="${id}">
+                <div class="ab-media-card__thumb ab-checkerboard is-img-loading">
+                    <label class="ab-media-card__check" title="انتخاب">
+                        <input type="checkbox" class="ab-media-select-cb" value="${id}" ${checked}>
+                    </label>
+                    <img data-src="${AB.fmt.esc(thumbUrl)}" alt="" decoding="async">
+                    <div class="ab-media-card__img-fallback">
+                        <span class="ab-media-card__img-fallback-label">خطا در بارگذاری</span>
+                        <button type="button" class="ab-btn ab-btn--sm ab-btn--outline ab-media-img-retry">تلاش مجدد</button>
+                    </div>
+                    <div class="ab-media-card__badges">${badgesHtml}</div>
+                </div>
+                <div class="ab-media-card__meta">
+                    <div class="ab-media-card__title-row">${dotHtml}<div class="ab-media-card__name" title="${AB.fmt.esc(item.filename)}">${AB.fmt.esc(displayTitle)}</div></div>
+                    <div class="ab-media-card__sub"><span>${dims}</span><span>${kb}</span></div>
+                    ${trashActions}
+                </div>
+            </article>`;
     }
 
     function renderGrid(items) {
@@ -401,75 +527,55 @@
         }
 
         const isTrashMode = state.mode === 'trash';
-        grid.innerHTML = items.map(item => {
-            const id = Number(item.id);
-            const isTrash = isTrashMode || Boolean(item.deleted_at);
-            const checked = state.selectedIds.has(id) ? 'checked' : '';
-            const selectedCls = (state.activeAsset && Number(state.activeAsset.id) === id) ? 'is-selected' : '';
-            const dims = Number(item.width) > 0 ? `${AB.fmt.faDigits(item.width)}×${AB.fmt.faDigits(item.height)}` : 'SVG';
-            const kb = AB.fmt.faDigits(Math.round(Number(item.file_size || 0) / 1024)) + ' KB';
-            const displayTitle = (item.title && item.title.trim() !== '') ? item.title : item.filename;
-            const colorFamily = item.color_family && item.color_family !== 'all' ? item.color_family : '';
-            const dotHtml = colorFamily ? `<span class="ab-color-dot ab-color-dot--${AB.fmt.esc(colorFamily)}" title="${AB.fmt.esc(colorFamily)}"></span>` : '';
-
-            let badgesHtml = '';
-            if (isTrash) {
-                const daysRem = item.days_remaining !== undefined ? Number(item.days_remaining) : 30;
-                badgesHtml = `<span class="ab-media-badge ab-media-badge--danger">${AB.fmt.faDigits(daysRem)} روز باقی‌مانده</span>`;
-            } else {
-                const alphaBadge = Number(item.has_alpha) === 1 ? '<span class="ab-media-badge ab-media-badge--alpha">شفاف</span>' : '<span></span>';
-                const usageBadge = Number(item.usage_count) === 0
-                    ? '<span class="ab-media-badge ab-media-badge--orphan">یتیم</span>'
-                    : `<span class="ab-media-badge">${AB.fmt.faDigits(item.usage_count)} محصول</span>`;
-                badgesHtml = alphaBadge + usageBadge;
-            }
-
-            const trashActions = isTrash ? `
-                <div class="ab-media-card__trash-actions">
-                    <button type="button" class="ab-btn ab-btn--sm ab-btn--outline" data-trash-restore="${id}">بازگردانی</button>
-                    <button type="button" class="ab-btn ab-btn--sm ab-btn--danger" data-trash-delete="${id}">حذف دائم</button>
-                </div>` : '';
-
-            return `
-                <article class="ab-media-card${isTrash ? ' is-trashed' : ''} ${selectedCls}" data-asset-id="${id}">
-                    <div class="ab-media-card__thumb ab-checkerboard">
-                        <label class="ab-media-card__check" title="انتخاب">
-                            <input type="checkbox" class="ab-media-select-cb" value="${id}" ${checked}>
-                        </label>
-                        <img src="${AB.fmt.esc(item.url)}" alt="${AB.fmt.esc(item.alt_text || item.filename)}" loading="lazy" decoding="async">
-                        <div class="ab-media-card__badges">${badgesHtml}</div>
-                    </div>
-                    <div class="ab-media-card__meta">
-                        <div class="ab-media-card__title-row">${dotHtml}<div class="ab-media-card__name" title="${AB.fmt.esc(item.filename)}">${AB.fmt.esc(displayTitle)}</div></div>
-                        <div class="ab-media-card__sub"><span>${dims}</span><span>${kb}</span></div>
-                        ${trashActions}
-                    </div>
-                </article>`;
-        }).join('');
-
+        grid.innerHTML = items.map(item => buildCardHtml(item, isTrashMode)).join('');
         grid.querySelectorAll('.ab-media-card').forEach((card, idx) => {
             card._assetData = items[idx];
         });
     }
 
+    function appendGridItems(items) {
+        if (!items || items.length === 0) return;
+        const isTrashMode = state.mode === 'trash';
+        const existingIds = new Set(
+            Array.from(grid.querySelectorAll('.ab-media-card[data-asset-id]'))
+                .map(el => el.dataset.assetId)
+        );
+        const fresh = items.filter(item => !existingIds.has(String(item.id)));
+        if (fresh.length === 0) return;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = fresh.map(item => buildCardHtml(item, isTrashMode)).join('');
+        Array.from(wrap.children).forEach((card, idx) => {
+            card._assetData = fresh[idx];
+            grid.appendChild(card);
+        });
+    }
+
     function renderPagination(pg) {
         const box = document.getElementById('abMediaPagination');
-        if (!box || !pg || pg.total_pages <= 1) {
-            if (box) box.innerHTML = '';
+        if (!box) return;
+        const loadedCount = grid.querySelectorAll('.ab-media-card').length;
+        const totalItems = Number((pg && (pg.total_items ?? pg.total)) || 0);
+        const currentPage = Number((pg && pg.page) || 1);
+        const totalPages = Math.max(1, Number((pg && pg.total_pages) || 1));
+
+        box.dataset.page = String(currentPage);
+        box.dataset.perPage = String(state.perPage);
+        box.dataset.totalItems = String(totalItems);
+        box.dataset.totalPages = String(totalPages);
+
+        const remaining = Math.max(0, totalItems - loadedCount);
+        const hasMore = currentPage < totalPages && remaining > 0;
+
+        if (!hasMore) {
+            box.innerHTML = '';
             return;
         }
-        let html = '';
-        for (let p = 1; p <= pg.total_pages; p++) {
-            const cls = p === pg.page ? 'ab-btn ab-btn--sm ab-btn--primary' : 'ab-btn ab-btn--sm ab-btn--outline';
-            html += `<button type="button" class="${cls}" data-page="${p}">${AB.fmt.faDigits(p)}</button>`;
+
+        box.innerHTML = `<button type="button" class="ab-btn ab-btn--outline ab-media-load-more" id="abMediaLoadMoreBtn" data-next-page="${currentPage + 1}">بارگذاری بیشتر (${AB.fmt.faDigits(remaining)} باقی‌مانده)</button>`;
+        const btn = box.querySelector('#abMediaLoadMoreBtn');
+        if (btn) {
+            btn.addEventListener('click', () => fetchMediaList(true));
         }
-        box.innerHTML = html;
-        box.querySelectorAll('[data-page]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                state.page = Number(btn.dataset.page);
-                fetchMediaList();
-            });
-        });
     }
 
     // =========================================================================
@@ -923,6 +1029,18 @@
 
     // Grid click delegation
     grid.addEventListener('click', (e) => {
+        const retryBtn = e.target.closest('.ab-media-img-retry');
+        if (retryBtn) {
+            e.stopPropagation();
+            const thumb = retryBtn.closest('.ab-media-card__thumb');
+            const img = thumb && thumb.querySelector('img[data-src]');
+            if (img && window.ABMediaImgQueue) {
+                window.ABMediaImgQueue.retry(img);
+            } else if (img && img.dataset.src) {
+                img.src = img.dataset.src;
+            }
+            return;
+        }
         const restoreBtn = e.target.closest('[data-trash-restore]');
         if (restoreBtn) {
             e.stopPropagation();
@@ -1129,6 +1247,47 @@
     document.getElementById('abReorgRunBtn')?.addEventListener('click', runReorgBatches);
     document.getElementById('abReorgStopBtn')?.addEventListener('click', () => { reorgStopRequested = true; });
 
+    document.getElementById('abMediaGenThumbsBtn')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        if (btn.classList.contains('is-loading')) return;
+        let totalGenerated = 0;
+        let totalErrors = 0;
+
+        setBtnLoading(btn, true, 'در حال ساخت بندانگشتی...');
+        try {
+            while (true) {
+                const res = await AB.api.post('/ajax/admin_media.php', {
+                    action: 'generate_thumbs_batch',
+                    batch_size: 10
+                });
+                const generated = Number(res.generated || 0);
+                const remaining = Number(res.remaining || 0);
+                const errs = Array.isArray(res.errors) ? res.errors : [];
+
+                totalGenerated += generated;
+                totalErrors += errs.length;
+                btn.textContent = `در حال ساخت... (${AB.fmt.faDigits(remaining)} باقی‌مانده)`;
+
+                if (remaining === 0 || (generated === 0 && errs.length === 0)) {
+                    break;
+                }
+                if (generated === 0 && errs.length > 0) {
+                    break;
+                }
+            }
+            if (totalErrors > 0) {
+                AB.toast(`${AB.fmt.faDigits(totalGenerated)} بندانگشتی ساخته شد (${AB.fmt.faDigits(totalErrors)} خطا).`, 'warning');
+            } else {
+                AB.toast(`ساخت بندانگشتی‌ها کامل شد (${AB.fmt.faDigits(totalGenerated)} تصویر).`, 'success');
+            }
+        } catch (err) {
+            AB.toast(err.message || 'خطا در ساخت بندانگشتی‌ها', 'error');
+        } finally {
+            setBtnLoading(btn, false);
+            fetchMediaList(false);
+        }
+    });
+
     document.getElementById('abMediaSyncBtn')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;
         setBtnLoading(btn, true, 'در حال همگام‌سازی...');
@@ -1238,7 +1397,15 @@
         window.location.href = '/ajax/admin_media.php?action=zip_download&ids=' + encodeURIComponent(ids);
     });
 
-    // Initial load
+    // Bind initial SSR Load More button
+    document.getElementById('abMediaLoadMoreBtn')?.addEventListener('click', () => fetchMediaList(true));
+
+    // Initial load — defer image queue observation so footer.php (admin-media-picker.js) has loaded
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', observeGridImages, { once: true });
+    } else {
+        observeGridImages();
+    }
     fetchFolderTree();
     renderBreadcrumb();
 })();

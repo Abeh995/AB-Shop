@@ -253,6 +253,12 @@ switch ($action) {
         jsonResponse($res, $res['ok'] ? 200 : 500);
         break;
 
+    case 'generate_thumbs_batch':
+        $batchSize = max(1, min(20, (int) ($_POST['batch_size'] ?? 10)));
+        $res = generateMissingMediaThumbsBatch($batchSize);
+        jsonResponse($res, $res['ok'] ? 200 : 500);
+        break;
+
     case 'ai_edit':
         $imageData = (string) ($_POST['image_data_url'] ?? '');
         $mimeType  = (string) ($_POST['mime_type'] ?? 'image/png');

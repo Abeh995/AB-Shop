@@ -17,7 +17,7 @@ $filters = [
 ];
 $page = max(1, (int) ($_GET['page'] ?? 1));
 
-$data = getMediaLibraryData($filters, $page, 36);
+$data = getMediaLibraryData($filters, $page, 24);
 $backgrounds = function_exists('getProductBackgroundsList') ? getProductBackgroundsList() : [];
 $geminiStatus = function_exists('getGeminiConfigurationStatus') ? getGeminiConfigurationStatus() : ['configured' => false];
 

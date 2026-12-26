@@ -191,6 +191,50 @@ function mediaResolveRelativePath(string $relativePath): ?array
 }
 
 /**
+ * Resolve lightweight thumbnail URL (-w320.webp / -w160.webp / -w480.webp) for a media asset.
+ * Images that are already <= 320px wide or SVG are treated as already lightweight (has_thumb = true).
+ *
+ * @return array{thumb_url: string, has_thumb: bool}
+ */
+function mediaResolveThumbInfo(string $relativePath, string $fallbackUrl, int $origWidth = 0): array
+{
+    $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
+    if ($ext === 'svg' || $ext === 'ico') {
+        return ['thumb_url' => $fallbackUrl, 'has_thumb' => true];
+    }
+
+    $resolved = mediaResolveRelativePath($relativePath);
+    if (!$resolved) {
+        return ['thumb_url' => $fallbackUrl, 'has_thumb' => false];
+    }
+
+    $folders = mediaLibraryFolders();
+    $folderUrl = $folders[$resolved['folder']]['url'] ?? '/uploads/' . $resolved['folder'] . '/';
+    $subDirRel = '';
+    $slashPos = strrpos($resolved['subpath'], '/');
+    if ($slashPos !== false) {
+        $subDirRel = substr($resolved['subpath'], 0, $slashPos + 1);
+    }
+
+    foreach ([320, 160, 480] as $w) {
+        $variantName = mediaVariantFilename($resolved['filename'], $w);
+        $variantAbs = $resolved['dir'] . $variantName;
+        if (is_file($variantAbs) && (int) @filesize($variantAbs) > 0) {
+            return [
+                'thumb_url' => $folderUrl . $subDirRel . $variantName,
+                'has_thumb' => true,
+            ];
+        }
+    }
+
+    if ($origWidth > 0 && $origWidth <= 320) {
+        return ['thumb_url' => $fallbackUrl, 'has_thumb' => true];
+    }
+
+    return ['thumb_url' => $fallbackUrl, 'has_thumb' => false];
+}
+
+/**
  * Look up a media asset's relative_path by ID (avoids raw SQL in AJAX controllers).
  */
 function getMediaAssetRelativePath(int $id): ?string
@@ -1152,13 +1196,14 @@ function deleteMediaAssetSafely(int $id, bool $force = false): array
 function getMediaLibraryData(array $filters = [], int $page = 1, int $perPage = 36): array
 {
     $kpis = [
-        'total_count'       => 0,
-        'total_bytes'       => 0,
-        'trash_count'       => 0,
-        'orphan_count'      => 0,
-        'no_alt_count'      => 0,
-        'missing_alt_count' => 0,
-        'alpha_count'       => 0,
+        'total_count'          => 0,
+        'total_bytes'          => 0,
+        'trash_count'          => 0,
+        'orphan_count'         => 0,
+        'no_alt_count'         => 0,
+        'missing_alt_count'    => 0,
+        'alpha_count'          => 0,
+        'missing_thumbs_count' => 0,
     ];
 
     try {
@@ -1177,6 +1222,7 @@ function getMediaLibraryData(array $filters = [], int $page = 1, int $perPage = 
         $activeRows = $pdo->query("SELECT * FROM media_assets WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC")->fetchAll(PDO::FETCH_ASSOC);
 
         $kpis['total_count'] = count($activeRows);
+        $thumbCache = [];
         foreach ($activeRows as $row) {
             $rel = (string) $row['relative_path'];
             $kpis['total_bytes'] += (int) $row['file_size'];
@@ -1189,6 +1235,17 @@ function getMediaLibraryData(array $filters = [], int $page = 1, int $perPage = 
             }
             if ((int) $row['has_alpha'] === 1) {
                 $kpis['alpha_count']++;
+            }
+            $resolvedRow = mediaResolveRelativePath($rel);
+            $fullUrl = $resolvedRow ? $resolvedRow['url'] : '/uploads/' . $rel;
+            $thumbInfo = mediaResolveThumbInfo($rel, $fullUrl, (int) ($row['width'] ?? 0));
+            $thumbCache[$rel] = [
+                'url'       => $fullUrl,
+                'thumb_url' => $thumbInfo['thumb_url'],
+                'has_thumb' => $thumbInfo['has_thumb'],
+            ];
+            if (!$thumbInfo['has_thumb']) {
+                $kpis['missing_thumbs_count']++;
             }
         }
 
@@ -1267,12 +1324,24 @@ function getMediaLibraryData(array $filters = [], int $page = 1, int $perPage = 
 
             if ($isTrashMode) {
                 $row['url'] = '/ajax/admin_media.php?action=trash_preview&id=' . (int) $row['id'];
+                $row['thumb_url'] = $row['url'];
+                $row['has_thumb'] = true;
                 $deletedTs = !empty($row['deleted_at']) ? strtotime((string) $row['deleted_at']) : $nowTs;
                 $elapsedDays = max(0, (int) floor(($nowTs - ($deletedTs ?: $nowTs)) / 86400));
                 $row['days_remaining'] = max(0, MEDIA_TRASH_RETENTION_DAYS - $elapsedDays);
             } else {
-                $resolved = mediaResolveRelativePath($rel);
-                $row['url'] = $resolved ? $resolved['url'] : '/uploads/' . $rel;
+                if (isset($thumbCache[$rel])) {
+                    $row['url'] = $thumbCache[$rel]['url'];
+                    $row['thumb_url'] = $thumbCache[$rel]['thumb_url'];
+                    $row['has_thumb'] = $thumbCache[$rel]['has_thumb'];
+                } else {
+                    $resolved = mediaResolveRelativePath($rel);
+                    $fullUrl = $resolved ? $resolved['url'] : '/uploads/' . $rel;
+                    $thumbInfo = mediaResolveThumbInfo($rel, $fullUrl, (int) ($row['width'] ?? 0));
+                    $row['url'] = $fullUrl;
+                    $row['thumb_url'] = $thumbInfo['thumb_url'];
+                    $row['has_thumb'] = $thumbInfo['has_thumb'];
+                }
             }
 
             $row['usages'] = $usages;
@@ -1452,8 +1521,10 @@ function saveMediaAssetFromDataUrl(
         @chmod($absPath, 0644);
     }
 
-    $widths = ($folder === 'branding') ? MEDIA_LOGO_WIDTHS : MEDIA_PRODUCT_WIDTHS;
-    mediaGenerateVariants($targetDir, $filename, $widths, MEDIA_PRODUCT_QUALITY, true);
+    $widths = ($folder === 'branding') ? [192, 320, 640] : MEDIA_PRODUCT_WIDTHS;
+    if (function_exists('imagewebp')) {
+        mediaGenerateVariants($targetDir, $filename, $widths, MEDIA_PRODUCT_QUALITY, true);
+    }
 
     $info = mediaAnalyzeImageFile($absPath);
 
@@ -1486,6 +1557,9 @@ function saveMediaAssetFromDataUrl(
         if ($asset) {
             $resolvedOut = mediaResolveRelativePath($relPath);
             $asset['url'] = $resolvedOut ? $resolvedOut['url'] : '';
+            $thumbInfo = mediaResolveThumbInfo($relPath, $asset['url'], (int) ($asset['width'] ?? 0));
+            $asset['thumb_url'] = $thumbInfo['thumb_url'];
+            $asset['has_thumb'] = $thumbInfo['has_thumb'];
             $asset['usages'] = getMediaUsageMap([$relPath])[$relPath] ?? [];
             $asset['usage_count'] = count($asset['usages']);
         }
@@ -1563,8 +1637,10 @@ function saveMediaAssetFromUpload(array $file, string $folder = 'products', ?int
     }
     @chmod($absPath, 0644);
 
-    $widths = ($folder === 'branding') ? MEDIA_LOGO_WIDTHS : MEDIA_PRODUCT_WIDTHS;
-    mediaGenerateVariants($targetDir, $filename, $widths, MEDIA_PRODUCT_QUALITY, false);
+    $widths = ($folder === 'branding') ? [192, 320, 640] : MEDIA_PRODUCT_WIDTHS;
+    if (function_exists('imagewebp')) {
+        mediaGenerateVariants($targetDir, $filename, $widths, MEDIA_PRODUCT_QUALITY, false);
+    }
 
     $info = mediaAnalyzeImageFile($absPath);
     $relPath = $folder . '/' . $filename;
@@ -1587,6 +1663,9 @@ function saveMediaAssetFromUpload(array $file, string $folder = 'products', ?int
         $asset = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
         if ($asset) {
             $asset['url'] = $folders[$folder]['url'] . $filename;
+            $thumbInfo = mediaResolveThumbInfo($relPath, $asset['url'], (int) ($asset['width'] ?? 0));
+            $asset['thumb_url'] = $thumbInfo['thumb_url'];
+            $asset['has_thumb'] = $thumbInfo['has_thumb'];
             $asset['usages'] = [];
             $asset['usage_count'] = 0;
         }
@@ -2055,5 +2134,83 @@ function mediaResolveTrashPreviewFile(int $id): array
     } catch (Throwable $e) {
         error_log('MediaLibraryService::mediaResolveTrashPreviewFile error: ' . $e->getMessage());
         return ['ok' => false, 'error' => 'خطا در بازیابی پیش‌نمایش.'];
+    }
+}
+
+/**
+ * Generate missing -w320.webp / -w640.webp thumbnails for legacy raster media assets in safe batches.
+ * Skips SVGs, images already <= 320px wide, and files that already have a thumbnail variant.
+ *
+ * @return array{ok: bool, generated: int, remaining: int, errors: string[]}
+ */
+function generateMissingMediaThumbsBatch(int $batchSize = 10): array
+{
+    $safeBatch = max(1, min(20, $batchSize));
+    if (!function_exists('imagewebp') || !function_exists('imagecopyresampled')) {
+        return [
+            'ok'        => false,
+            'generated' => 0,
+            'remaining' => 0,
+            'errors'    => ['پشتیبانی GD WebP روی سرور فعال نیست.'],
+        ];
+    }
+
+    try {
+        $pdo = db();
+        $rows = $pdo->query(
+            "SELECT id, relative_path, width FROM media_assets WHERE deleted_at IS NULL ORDER BY id ASC"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $candidates = [];
+        foreach ($rows as $row) {
+            $rel = (string) ($row['relative_path'] ?? '');
+            $resolved = mediaResolveRelativePath($rel);
+            if (!$resolved || !is_file($resolved['abs_path'])) {
+                continue;
+            }
+            $thumbInfo = mediaResolveThumbInfo($rel, $resolved['url'], (int) ($row['width'] ?? 0));
+            if (!$thumbInfo['has_thumb']) {
+                $candidates[] = [
+                    'id'       => (int) $row['id'],
+                    'rel'      => $rel,
+                    'resolved' => $resolved,
+                ];
+            }
+        }
+
+        $slice = array_slice($candidates, 0, $safeBatch);
+        $generated = 0;
+        $errors = [];
+
+        foreach ($slice as $item) {
+            $res = mediaGenerateVariants(
+                $item['resolved']['dir'],
+                $item['resolved']['filename'],
+                [320, 640],
+                MEDIA_PRODUCT_QUALITY,
+                false
+            );
+            if (!empty($res['created'])) {
+                $generated++;
+            } elseif (!$res['ok'] && !empty($res['errors'])) {
+                $errors[] = '#' . $item['id'] . ' (' . $item['rel'] . '): ' . implode(', ', $res['errors']);
+            }
+        }
+
+        $remaining = max(0, count($candidates) - count($slice));
+        return [
+            'ok'        => true,
+            'generated' => $generated,
+            'remaining' => $remaining,
+            'errors'    => $errors,
+        ];
+    } catch (Throwable $e) {
+        error_log('MediaLibraryService::generateMissingMediaThumbsBatch error: ' . $e->getMessage());
+        return [
+            'ok'        => false,
+            'generated' => 0,
+            'remaining' => 0,
+            'errors'    => [$e->getMessage()],
+        ];
     }
 }
