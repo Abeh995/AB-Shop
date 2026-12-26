@@ -11,7 +11,7 @@
  * 5) Load services (app/services) — payment gateway, SMS, coupons
  */
 
-define('APP_VERSION', '1.57.0');
+define('APP_VERSION', '1.58.0');
 define('APP_ROOT', dirname(__DIR__));
 
 // ---------- Secure session settings, applied before the session starts ----------
@@ -35,6 +35,14 @@ if (!defined('BRANDING_UPLOAD_DIR')) {
 }
 if (!defined('BRANDING_UPLOAD_URL')) {
     define('BRANDING_UPLOAD_URL', dirname(rtrim(UPLOAD_URL, '/')) . '/branding/');
+}
+
+// Storage for brand/label reference assets used by Gemini Vision and Media Library.
+if (!defined('BRANDS_UPLOAD_DIR')) {
+    define('BRANDS_UPLOAD_DIR', dirname(rtrim(UPLOAD_DIR, '/')) . '/brands/');
+}
+if (!defined('BRANDS_UPLOAD_URL')) {
+    define('BRANDS_UPLOAD_URL', dirname(rtrim(UPLOAD_URL, '/')) . '/brands/');
 }
 
 // Private storage for card-to-card payment receipts; files are never served directly.

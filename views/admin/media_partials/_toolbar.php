@@ -5,6 +5,7 @@ $colorSwatches = [
     'white'   => ['label' => 'سفید', 'dot' => 'white'],
     'neutral' => ['label' => 'خاکستری/طوسی', 'dot' => 'neutral'],
     'red'     => ['label' => 'قرمز', 'dot' => 'red'],
+    'pink'    => ['label' => 'صورتی', 'dot' => 'pink'],
     'orange'  => ['label' => 'نارنجی/قهوه‌ای', 'dot' => 'orange'],
     'yellow'  => ['label' => 'زرد/کرم', 'dot' => 'yellow'],
     'green'   => ['label' => 'سبز', 'dot' => 'green'],
@@ -17,10 +18,10 @@ $colorSwatches = [
         <div class="ab-media-search">
             <input type="search" class="ab-input" id="abMediaSearchInput"
                    value="<?= e($filters['search'] ?? '') ?>"
-                   placeholder="جستجو بر اساس نام فایل، عنوان، Alt یا تگ...">
+                   placeholder="جستجو بر اساس نام فایل، برند، عنوان، Alt یا تگ...">
         </div>
 
-        <select class="ab-select ab-media-control-h" id="abMediaFolderSelect">
+        <select class="ab-select ab-media-control-h" id="abMediaFolderSelect" aria-label="فیلتر پوشه">
             <option value="all">همه پوشه‌ها</option>
             <?php foreach ($folders as $fKey => $fMeta): ?>
                 <option value="<?= e($fKey) ?>" <?= ($filters['folder'] ?? 'all') === $fKey ? 'selected' : '' ?>>
@@ -29,13 +30,13 @@ $colorSwatches = [
             <?php endforeach; ?>
         </select>
 
-        <select class="ab-select ab-media-control-h" id="abMediaUsageSelect">
+        <select class="ab-select ab-media-control-h" id="abMediaUsageSelect" aria-label="وضعیت کاربرد">
             <option value="all">همه وضعیت‌های کاربرد</option>
             <option value="used" <?= ($filters['usage'] ?? '') === 'used' ? 'selected' : '' ?>>در حال استفاده</option>
             <option value="orphan" <?= ($filters['usage'] ?? '') === 'orphan' ? 'selected' : '' ?>>بلااستفاده (یتیم)</option>
         </select>
 
-        <select class="ab-select ab-media-control-h" id="abMediaSortSelect">
+        <select class="ab-select ab-media-control-h" id="abMediaSortSelect" aria-label="مرتب‌سازی">
             <option value="newest">جدیدترین</option>
             <option value="oldest">قدیمی‌ترین</option>
             <option value="largest">بیشترین حجم</option>

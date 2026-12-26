@@ -21,13 +21,44 @@ if (!defined('MEDIA_LOGO_QUALITY')) {
 }
 
 /**
+ * Sanitize a relative media subpath (supports flat filenames and nested folders
+ * like "nike/air-crew/nike-black-crew-air-01.webp") while blocking traversal.
+ */
+function mediaSanitizeRelativeSubpath(string $filename): string
+{
+    $clean = ltrim(str_replace('\\', '/', trim($filename)), '/');
+    if ($clean === '' || strpos($clean, "\0") !== false || strpos($clean, '..') !== false) {
+        return '';
+    }
+
+    $segments = array_values(array_filter(explode('/', $clean), static fn($s) => $s !== ''));
+    if (empty($segments)) {
+        return '';
+    }
+    foreach ($segments as $seg) {
+        if ($seg === '.' || $seg === '..' || $seg[0] === '.') {
+            return '';
+        }
+    }
+
+    return implode('/', $segments);
+}
+
+/**
  * Derive the deterministic WebP variant filename for a given width.
  * Example: product-12-main-b270.webp + 480 -> product-12-main-b270-w480.webp
+ * Nested:  nike/air/item-01.webp + 480 -> nike/air/item-01-w480.webp
  */
 function mediaVariantFilename(string $filename, int $width): string
 {
-    $base = pathinfo($filename, PATHINFO_FILENAME);
-    return $base . '-w' . $width . '.webp';
+    $safe = mediaSanitizeRelativeSubpath($filename);
+    if ($safe === '') {
+        $safe = basename($filename);
+    }
+    $slashPos = strrpos($safe, '/');
+    $prefix = $slashPos !== false ? substr($safe, 0, $slashPos + 1) : '';
+    $base = pathinfo($safe, PATHINFO_FILENAME);
+    return $prefix . $base . '-w' . $width . '.webp';
 }
 
 /**
@@ -123,16 +154,17 @@ function mediaGenerateVariants(
     bool $force = false
 ): array {
     $dir = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR;
-    $sourcePath = $dir . basename($filename);
+    $safeRel = mediaSanitizeRelativeSubpath($filename);
+    $sourcePath = $safeRel !== '' ? $dir . str_replace('/', DIRECTORY_SEPARATOR, $safeRel) : '';
     $created = [];
     $skipped = [];
     $errors = [];
 
-    if ($filename === '' || !is_file($sourcePath)) {
+    if ($safeRel === '' || !is_file($sourcePath)) {
         return ['ok' => false, 'created' => [], 'skipped' => [], 'errors' => ['Source file not found.']];
     }
 
-    $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    $ext = strtolower(pathinfo($safeRel, PATHINFO_EXTENSION));
     if ($ext === 'svg' || $ext === 'ico') {
         return ['ok' => true, 'created' => [], 'skipped' => ['vector-or-ico'], 'errors' => []];
     }
@@ -156,8 +188,8 @@ function mediaGenerateVariants(
             $skipped[] = "w{$w}(>=orig)";
             continue;
         }
-        $variantName = mediaVariantFilename($filename, $w);
-        $variantPath = $dir . $variantName;
+        $variantName = mediaVariantFilename($safeRel, $w);
+        $variantPath = $dir . str_replace('/', DIRECTORY_SEPARATOR, $variantName);
         if (!$force && is_file($variantPath) && filesize($variantPath) > 0) {
             $skipped[] = $variantName;
             continue;
@@ -198,9 +230,13 @@ function mediaGenerateVariants(
 
         imagecopyresampled($dstIm, $srcIm, 0, 0, 0, 0, $targetW, $targetH, $srcW, $srcH);
 
-        $variantName = mediaVariantFilename($filename, $targetW);
-        $variantPath = $dir . $variantName;
-        $tmpPath = $dir . '.tmp_' . bin2hex(random_bytes(4)) . '_' . $variantName;
+        $variantName = mediaVariantFilename($safeRel, $targetW);
+        $variantPath = $dir . str_replace('/', DIRECTORY_SEPARATOR, $variantName);
+        $variantDir = dirname($variantPath);
+        if (!is_dir($variantDir)) {
+            @mkdir($variantDir, 0755, true);
+        }
+        $tmpPath = $variantDir . DIRECTORY_SEPARATOR . '.tmp_' . bin2hex(random_bytes(4)) . '_' . basename($variantName);
 
         $saved = @imagewebp($dstIm, $tmpPath, $quality);
         imagedestroy($dstIm);
@@ -237,19 +273,23 @@ function mediaDeleteWithVariants(string $dir, ?string $filename): void
     }
 
     $dir = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR;
-    $safeName = basename($filename);
-    $mainPath = $dir . $safeName;
+    $safeRel = mediaSanitizeRelativeSubpath($filename);
+    if ($safeRel === '') {
+        return;
+    }
+    $mainPath = $dir . str_replace('/', DIRECTORY_SEPARATOR, $safeRel);
 
     if (is_file($mainPath)) {
         @unlink($mainPath);
     }
 
-    $base = pathinfo($safeName, PATHINFO_FILENAME);
+    $base = pathinfo($safeRel, PATHINFO_FILENAME);
     if ($base === '') {
         return;
     }
 
-    $variants = glob($dir . $base . '-w*.webp');
+    $targetDir = dirname($mainPath) . DIRECTORY_SEPARATOR;
+    $variants = glob($targetDir . $base . '-w*.webp');
     if ($variants) {
         foreach ($variants as $vPath) {
             if (is_file($vPath) && preg_match('/-w\d+\.webp$/i', $vPath)) {
@@ -314,10 +354,10 @@ function mediaBuildResponsiveAttrs(
 
     $dir = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR;
     $urlPrefix = rtrim($urlPrefix, '/') . '/';
-    $safeName = basename($filename);
-    $absPath = $dir . $safeName;
+    $safeRel = mediaSanitizeRelativeSubpath($filename);
+    $absPath = $safeRel !== '' ? $dir . str_replace('/', DIRECTORY_SEPARATOR, $safeRel) : '';
 
-    if (!is_file($absPath)) {
+    if ($safeRel === '' || !is_file($absPath)) {
         return [
             'src'          => $fallbackUrl,
             'srcset'       => '',
@@ -331,8 +371,8 @@ function mediaBuildResponsiveAttrs(
         ];
     }
 
-    $origUrl = $urlPrefix . $safeName;
-    $ext = strtolower(pathinfo($safeName, PATHINFO_EXTENSION));
+    $origUrl = $urlPrefix . $safeRel;
+    $ext = strtolower(pathinfo($safeRel, PATHINFO_EXTENSION));
     $mimeMap = [
         'webp' => 'image/webp',
         'jpg'  => 'image/jpeg',
@@ -384,8 +424,8 @@ function mediaBuildResponsiveAttrs(
         if ($w <= 0) {
             continue;
         }
-        $vName = mediaVariantFilename($safeName, $w);
-        if (is_file($dir . $vName)) {
+        $vName = mediaVariantFilename($safeRel, $w);
+        if (is_file($dir . str_replace('/', DIRECTORY_SEPARATOR, $vName))) {
             $availableVariants[$w] = $urlPrefix . $vName;
         }
     }

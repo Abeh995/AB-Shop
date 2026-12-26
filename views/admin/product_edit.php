@@ -367,6 +367,7 @@
                         <label for="aiLabelImageInput" class="ai-label-upload-title">عکس لیبل / کاغذ برند (اختیاری — برای خواندن دقیق درصد نخ‌پنبه، شستشو و نام کارگاه):</label>
                         <div class="ai-label-upload-controls">
                             <input type="file" id="aiLabelImageInput" accept="image/*,.heic,.heif" class="form-control form-control-sm" data-optimize-image="product" data-max-dimension="1600" data-default-quality="0.99">
+                            <button type="button" class="ab-btn ab-btn--outline ab-btn--sm" data-ab-media-picker data-ab-picker-file="#aiLabelImageInput" data-ab-picker-folder="brands">انتخاب از گالری برندها</button>
                             <button type="button" id="aiLabelImageClearBtn" class="ab-btn ab-btn--outline ab-btn--sm" hidden>حذف لیبل</button>
                         </div>
                     </div>
@@ -750,31 +751,48 @@
                     <span class="ab-badge ab-ai-badge" data-state="primary">ورودی اصلی AI</span>
                 </h3>
 
+                <?php $coverSrc = !empty($product['image']) ? (UPLOAD_URL . e($product['image'])) : ''; ?>
                 <div style="text-align: center; margin-bottom: 14px;">
-                    <?php if (!empty($product['image'])): ?>
-                        <div style="width: 100%; height: 220px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--color-border); background: #f9fafb; margin-bottom: 10px;">
-                            <img src="<?= UPLOAD_URL . e($product['image']) ?>" alt="" style="width: 100%; height: 100%; object-fit: cover;">
-                        </div>
-                    <?php else: ?>
-                        <div style="width: 100%; height: 160px; border-radius: var(--radius-md); border: 2px dashed var(--color-border); background: #f9fafb; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--color-muted); margin-bottom: 10px;">
-                            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom: 6px; opacity: 0.6;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                            <span style="font-size: 0.85rem;">هنوز تصویری انتخاب نشده است</span>
-                        </div>
-                    <?php endif; ?>
+                    <div id="productCoverPreviewWrap" style="width: 100%; height: 220px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--color-border); background: #f9fafb; margin-bottom: 10px;" <?= $coverSrc === '' ? 'hidden' : '' ?>>
+                        <img id="productCoverPreview" src="<?= $coverSrc ?>" data-initial-src="<?= $coverSrc ?>" alt="" style="width: 100%; height: 100%; object-fit: cover;">
+                    </div>
+                    <div id="productCoverPlaceholder" style="width: 100%; height: 160px; border-radius: var(--radius-md); border: 2px dashed var(--color-border); background: #f9fafb; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--color-muted); margin-bottom: 10px;" <?= $coverSrc !== '' ? 'hidden' : '' ?>>
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom: 6px; opacity: 0.6;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        <span style="font-size: 0.85rem;">هنوز تصویری انتخاب نشده است</span>
+                    </div>
                 </div>
 
+                <input type="hidden" name="existing_image_path" id="existingImagePath" value="">
+
                 <div class="form-group" style="margin-bottom: 0;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-                        <label style="font-size: 0.85rem; font-weight: 600; margin:0;">بارگذاری یا جایگزینی تصویر</label>
-                        <button type="button" class="ab-btn ab-btn--sm ab-btn--outline" data-ab-media-picker data-ab-picker-file="input[name='image']" data-ab-picker-folder="products">انتخاب از گالری</button>
+                    <div class="pe-cover-actions">
+                        <label class="pe-cover-label">بارگذاری یا جایگزینی تصویر</label>
+                        <div class="pe-cover-actions__btns">
+                            <button type="button" id="productCoverClearBtn" class="ab-btn ab-btn--sm ab-btn--outline" hidden>لغو انتخاب جدید</button>
+                            <button type="button" class="ab-btn ab-btn--sm ab-btn--outline"
+                                    id="productCoverPickerBtn"
+                                    data-ab-media-picker
+                                    data-ab-picker-folder="products"
+                                    data-picker-ref-input="#existingImagePath"
+                                    data-picker-preview="#productCoverPreview">انتخاب از گالری</button>
+                        </div>
                     </div>
                     <input class="form-control" type="file" name="image" accept="image/*,.heic,.heif" data-optimize-image="product" data-max-dimension="1600" data-default-quality="0.99">
                 </div>
             </div>
 
             <!-- 3. Additional Gallery Images -->
-            <div class="admin-card">
-                <h3 style="margin-top: 0; margin-bottom: 14px; font-size: 1.05rem;">گالری تصاویر بیشتر</h3>
+            <div class="admin-card" id="productGalleryCard">
+                <div class="pe-gallery-header">
+                    <h3 class="pe-gallery-header__title">گالری تصاویر بیشتر</h3>
+                    <button type="button" class="ab-btn ab-btn--sm ab-btn--outline"
+                            id="productGalleryPickerBtn"
+                            data-ab-media-picker
+                            data-ab-picker-folder="products"
+                            data-picker-multi="1"
+                            data-picker-ref-input="#pickedGalleryInputs"
+                            data-picker-preview="#pickedGalleryPreview">انتخاب چندتایی از گالری</button>
+                </div>
 
                 <?php if (!empty($galleryImages)): ?>
                 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px;">
@@ -789,10 +807,13 @@
                 </div>
                 <?php endif; ?>
 
+                <div id="pickedGalleryInputs" data-input-name="existing_gallery_paths[]"></div>
+                <div id="pickedGalleryPreview" class="pe-picked-gallery" hidden></div>
+
                 <div class="form-group" style="margin-bottom: 0;">
                     <label style="font-size: 0.85rem; font-weight: 600;">افزودن عکس‌های جدید به گالری</label>
                     <input class="form-control" type="file" name="gallery_images[]" accept="image/*,.heic,.heif" multiple data-optimize-image="gallery" data-max-dimension="1600" data-default-quality="0.99">
-                    <p style="font-size: 0.75rem; color: var(--color-muted); margin-top: 4px;">می‌توانید چند عکس را هم‌زمان انتخاب کنید.</p>
+                    <p style="font-size: 0.75rem; color: var(--color-muted); margin-top: 4px;">می‌توانید چند عکس را هم‌زمان آپلود یا از گالری رسانه انتخاب کنید.</p>
                 </div>
             </div>
 

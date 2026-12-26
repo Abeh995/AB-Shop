@@ -827,6 +827,9 @@ CREATE TABLE IF NOT EXISTS stock_notifications (
 CREATE TABLE IF NOT EXISTS media_assets (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     folder VARCHAR(64) NOT NULL DEFAULT 'products',
+    brand_slug VARCHAR(80) DEFAULT NULL,
+    product_id INT UNSIGNED DEFAULT NULL,
+    product_slug VARCHAR(140) DEFAULT NULL,
     filename VARCHAR(255) NOT NULL,
     relative_path VARCHAR(255) NOT NULL UNIQUE,
     mime_type VARCHAR(64) NOT NULL DEFAULT 'image/webp',
@@ -841,11 +844,17 @@ CREATE TABLE IF NOT EXISTS media_assets (
     tags VARCHAR(255) DEFAULT NULL,
     source_asset_id INT UNSIGNED DEFAULT NULL,
     created_by INT UNSIGNED DEFAULT NULL,
+    deleted_at DATETIME DEFAULT NULL,
+    trash_path VARCHAR(255) DEFAULT NULL,
+    original_relative_path VARCHAR(255) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_media_folder (folder),
+    INDEX idx_media_brand (brand_slug),
+    INDEX idx_media_product (product_id),
     INDEX idx_media_color (color_family),
     INDEX idx_media_alpha (has_alpha),
+    INDEX idx_media_deleted (deleted_at),
     INDEX idx_media_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

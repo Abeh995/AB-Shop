@@ -855,11 +855,148 @@
         input.addEventListener('input', syncActive);
     };
 
+    var initMediaPickerIntegration = function () {
+        var coverCard = document.getElementById('productCoverCard');
+        var coverInput = document.querySelector('input[name="image"]');
+        var existingRefInput = document.getElementById('existingImagePath');
+        var coverPreviewWrap = document.getElementById('productCoverPreviewWrap');
+        var coverPreviewImg = document.getElementById('productCoverPreview');
+        var coverPlaceholder = document.getElementById('productCoverPlaceholder');
+        var coverClearBtn = document.getElementById('productCoverClearBtn');
+        var coverPickerBtn = document.getElementById('productCoverPickerBtn');
+        var initialCoverSrc = coverPreviewImg ? (coverPreviewImg.getAttribute('data-initial-src') || '') : '';
+        var initialHasSaved = coverCard ? (coverCard.getAttribute('data-has-saved-image') === '1') : false;
+
+        var showCoverPreview = function (src, hasImage) {
+            if (coverPreviewWrap && coverPreviewImg) {
+                if (src) {
+                    coverPreviewImg.src = src;
+                    coverPreviewWrap.hidden = false;
+                } else {
+                    coverPreviewImg.src = '';
+                    coverPreviewWrap.hidden = true;
+                }
+            }
+            if (coverPlaceholder) {
+                coverPlaceholder.hidden = Boolean(src);
+            }
+            if (coverCard) {
+                coverCard.setAttribute('data-has-saved-image', hasImage ? '1' : '0');
+            }
+            if (coverInput) {
+                coverInput.dispatchEvent(new Event('aio:synced', { bubbles: true }));
+            }
+        };
+
+        var currentObjectUrl = null;
+        var revokeObjectUrl = function () {
+            if (currentObjectUrl) {
+                URL.revokeObjectURL(currentObjectUrl);
+                currentObjectUrl = null;
+            }
+        };
+
+        if (coverPickerBtn && existingRefInput) {
+            coverPickerBtn.addEventListener('ab:media-picked', function (e) {
+                var asset = (e.detail && e.detail.asset) ? e.detail.asset : e.detail;
+                if (!asset || !asset.relative_path) return;
+                revokeObjectUrl();
+                if (coverInput) coverInput.value = '';
+                existingRefInput.value = asset.relative_path;
+                showCoverPreview(asset.url || '', true);
+                if (coverClearBtn) coverClearBtn.hidden = false;
+            });
+        }
+
+        if (coverInput) {
+            coverInput.addEventListener('change', function () {
+                if (coverInput.files && coverInput.files.length > 0) {
+                    if (existingRefInput) existingRefInput.value = '';
+                    revokeObjectUrl();
+                    currentObjectUrl = URL.createObjectURL(coverInput.files[0]);
+                    showCoverPreview(currentObjectUrl, true);
+                    if (coverClearBtn) coverClearBtn.hidden = false;
+                } else if (!existingRefInput || existingRefInput.value === '') {
+                    revokeObjectUrl();
+                    showCoverPreview(initialCoverSrc, initialHasSaved);
+                    if (coverClearBtn) coverClearBtn.hidden = true;
+                }
+            });
+        }
+
+        if (coverClearBtn) {
+            coverClearBtn.addEventListener('click', function () {
+                revokeObjectUrl();
+                if (existingRefInput) existingRefInput.value = '';
+                if (coverInput) coverInput.value = '';
+                showCoverPreview(initialCoverSrc, initialHasSaved);
+                coverClearBtn.hidden = true;
+            });
+        }
+
+        // Multi-select gallery picker preview chips + hidden inputs sync
+        var galleryPickerBtn = document.getElementById('productGalleryPickerBtn');
+        var galleryInputsWrap = document.getElementById('pickedGalleryInputs');
+        var galleryPreviewWrap = document.getElementById('pickedGalleryPreview');
+        var pickedGalleryItems = []; // [{ relative_path, url, filename }]
+
+        var renderPickedGallery = function () {
+            if (!galleryInputsWrap || !galleryPreviewWrap) return;
+
+            galleryInputsWrap.innerHTML = pickedGalleryItems.map(function (item) {
+                return '<input type="hidden" name="existing_gallery_paths[]" value="' + AB.fmt.esc(item.relative_path) + '">';
+            }).join('');
+
+            if (pickedGalleryItems.length === 0) {
+                galleryPreviewWrap.innerHTML = '';
+                galleryPreviewWrap.hidden = true;
+                return;
+            }
+
+            galleryPreviewWrap.hidden = false;
+            galleryPreviewWrap.innerHTML = pickedGalleryItems.map(function (item, idx) {
+                return '<div class="pe-picked-gallery__item" style="border: 1px solid var(--color-border); border-radius: 8px; padding: 4px; background: #fff; text-align: center;">' +
+                    '<img src="' + AB.fmt.esc(item.url) + '" alt="' + AB.fmt.esc(item.filename) + '" style="width: 100%; height: 70px; object-fit: cover; border-radius: 6px; display: block; margin-bottom: 4px;">' +
+                    '<button type="button" class="ab-btn ab-btn--sm ab-btn--outline pe-picked-gallery__remove" data-remove-idx="' + idx + '" style="width:100%;font-size:0.72rem;padding:2px 6px;color:var(--color-danger);">حذف</button>' +
+                '</div>';
+            }).join('');
+        };
+
+        if (galleryPickerBtn && galleryInputsWrap && galleryPreviewWrap) {
+            galleryPickerBtn.addEventListener('ab:media-picked', function (e) {
+                var list = (e.detail && Array.isArray(e.detail.assets)) ? e.detail.assets : (e.detail ? [e.detail] : []);
+                var existingSet = {};
+                pickedGalleryItems.forEach(function (it) { existingSet[it.relative_path] = true; });
+                list.forEach(function (asset) {
+                    if (!asset || !asset.relative_path || existingSet[asset.relative_path]) return;
+                    pickedGalleryItems.push({
+                        relative_path: asset.relative_path,
+                        url: asset.url || '',
+                        filename: asset.filename || ''
+                    });
+                    existingSet[asset.relative_path] = true;
+                });
+                renderPickedGallery();
+            });
+
+            galleryPreviewWrap.addEventListener('click', function (e) {
+                var btn = e.target.closest('.pe-picked-gallery__remove');
+                if (!btn) return;
+                var idx = parseInt(btn.getAttribute('data-remove-idx') || '-1', 10);
+                if (idx >= 0 && idx < pickedGalleryItems.length) {
+                    pickedGalleryItems.splice(idx, 1);
+                    renderPickedGallery();
+                }
+            });
+        }
+    };
+
     var bootProductEdit = function () {
         initVariantManagement();
         initProfitMarginCalculator();
         initTagTokenizer();
         initBrandPicker();
+        initMediaPickerIntegration();
         initGeminiProductAssistant(function () {
             return tagTokenizerInstance;
         });

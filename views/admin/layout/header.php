@@ -18,6 +18,7 @@ $pendingC2CCount = class_exists('OrderService') ? OrderService::getPendingCardTo
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title><?= e($pageTitle) ?> | مدیریت <?= e(SITE_NAME) ?></title>
 <meta name="robots" content="noindex, nofollow">
+<meta name="csrf-token" content="<?= e(csrfToken()) ?>">
 <?php $adminFavicon = siteFaviconUrl(); ?>
 <?php if ($adminFavicon): ?>
 <link rel="icon" href="<?= e($adminFavicon) ?>">
@@ -41,21 +42,21 @@ $pageCssMap = [
     'order_detail.php'          => '/assets/css/admin-orders.css',
     'card_to_card_payments.php' => '/assets/css/admin-orders.css',
     'products.php'              => '/assets/css/admin-products.css',
-    'product_edit.php'          => '/assets/css/admin-products.css',
+    'product_edit.php'          => ['/assets/css/admin-products.css', '/assets/css/admin-media.css'],
     'media.php'                 => '/assets/css/admin-media.css',
-    'categories.php'            => '/assets/css/admin-categories.css',
+    'categories.php'            => ['/assets/css/admin-categories.css', '/assets/css/admin-media.css'],
     'tags.php'                  => '/assets/css/admin-tags.css',
     'pricing.php'               => '/assets/css/admin-pricing.css',
     'coupons.php'               => '/assets/css/admin-coupons.css',
     'boxes.php'                 => '/assets/css/admin-boxes.css',
-    'gift_items.php'            => '/assets/css/admin-gift-items.css',
-    'gift_item_edit.php'        => '/assets/css/admin-gift-items.css',
+    'gift_items.php'            => ['/assets/css/admin-gift-items.css', '/assets/css/admin-media.css'],
+    'gift_item_edit.php'        => ['/assets/css/admin-gift-items.css', '/assets/css/admin-media.css'],
     'finance_dashboard.php'     => '/assets/css/admin-finance.css',
     'expenses.php'              => '/assets/css/admin-finance.css',
     'expense_edit.php'          => '/assets/css/admin-finance.css',
     'inventory_valuation.php'   => '/assets/css/admin-finance.css',
     'settings.php'              => '/assets/css/admin-settings.css',
-    'appearance.php'            => '/assets/css/admin-appearance.css',
+    'appearance.php'            => ['/assets/css/admin-appearance.css', '/assets/css/admin-media.css'],
     'product_backgrounds.php'   => '/assets/css/admin-product-backgrounds.css',
     'shipping_methods.php'      => '/assets/css/admin-shipping.css',
     'shipping_method_edit.php'  => '/assets/css/admin-shipping.css',

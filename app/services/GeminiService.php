@@ -1029,9 +1029,20 @@ function geminiEditMediaImage(string $imageBase64, string $mimeType, string $ref
         $mimeType = $m[1];
         $cleanBase64 = $m[2];
     }
-    $cleanBase64 = preg_replace('/\s+/', '', $cleanBase64) ?? '';
-    if ($cleanBase64 === '') {
-        return ['ok' => false, 'image_base64' => '', 'mime_type' => '', 'model' => '', 'elapsed_ms' => 0, 'error' => 'داده تصویر ارسالی معتبر نیست.'];
+
+    $normalizedImg = normalizeGeminiInlineImage([
+        'mime_type'   => $mimeType,
+        'data_base64' => $cleanBase64,
+    ], 'تصویر');
+    if (!$normalizedImg['ok']) {
+        return [
+            'ok'           => false,
+            'image_base64' => '',
+            'mime_type'    => '',
+            'model'        => '',
+            'elapsed_ms'   => 0,
+            'error'        => (string) ($normalizedImg['error'] ?? 'داده تصویر ارسالی معتبر نیست.'),
+        ];
     }
 
     $settings = getGeminiSettings(false);
@@ -1058,8 +1069,8 @@ function geminiEditMediaImage(string $imageBase64, string $mimeType, string $ref
                     ['text' => $instruction],
                     [
                         'inline_data' => [
-                            'mime_type' => $mimeType ?: 'image/png',
-                            'data'      => $cleanBase64,
+                            'mime_type' => $normalizedImg['mime_type'],
+                            'data'      => $normalizedImg['data_base64'],
                         ],
                     ],
                 ],
@@ -1070,7 +1081,7 @@ function geminiEditMediaImage(string $imageBase64, string $mimeType, string $ref
         ],
     ];
 
-    $res = callGeminiGenerateContent($payload, 90, $imageModel);
+    $res = callGeminiGenerateContent($payload, 45, $imageModel);
     $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
 
     if (!$res['ok']) {
@@ -1134,15 +1145,23 @@ function geminiGenerateMediaAltText(string $absPath): array
         return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'فایل تصویر یافت نشد.'];
     }
 
+    if ((int) @filesize($absPath) > GEMINI_MAX_IMAGE_BYTES) {
+        return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'حجم فایل برای تحلیل Gemini بیش از حد مجاز است.'];
+    }
     $raw = @file_get_contents($absPath);
     if ($raw === false || strlen($raw) > GEMINI_MAX_IMAGE_BYTES) {
         return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'حجم فایل برای تحلیل Gemini بیش از حد مجاز است.'];
     }
 
     $finfo = function_exists('finfo_open') ? @finfo_open(FILEINFO_MIME_TYPE) : false;
-    $mime = $finfo ? (string) @finfo_file($finfo, $absPath) : 'image/webp';
+    $mime = $finfo ? strtolower(trim((string) @finfo_file($finfo, $absPath))) : '';
     if ($finfo) {
         @finfo_close($finfo);
+    }
+
+    $allowedMimes = ['image/webp', 'image/jpeg', 'image/png'];
+    if (!in_array($mime, $allowedMimes, true)) {
+        return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'فرمت فایل برای تولید متن جایگزین با هوش مصنوعی مجاز نیست (فقط WebP، JPEG یا PNG؛ SVG پشتیبانی نمی‌شود).'];
     }
 
     $prompt = "Analyze this e-commerce image (typically socks, apparel, or store banner) and return strictly JSON with two Persian keys:\n"
@@ -1157,7 +1176,7 @@ function geminiGenerateMediaAltText(string $absPath): array
                     ['text' => $prompt],
                     [
                         'inline_data' => [
-                            'mime_type' => $mime ?: 'image/webp',
+                            'mime_type' => $mime,
                             'data'      => base64_encode($raw),
                         ],
                     ],
@@ -1175,7 +1194,30 @@ function geminiGenerateMediaAltText(string $absPath): array
         return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => (string) ($res['error'] ?? 'خطا در تحلیل تصویر')];
     }
 
-    $text = (string) ($res['data']['candidates'][0]['content']['parts'][0]['text'] ?? '');
+    $data = $res['data'] ?? [];
+    $candidates = $data['candidates'] ?? [];
+    if (empty($candidates) || !is_array($candidates)) {
+        $blockReason = trim((string) ($data['promptFeedback']['blockReason'] ?? ''));
+        $msg = $blockReason !== ''
+            ? 'درخواست توسط فیلتر ایمنی Gemini مسدود شد (' . $blockReason . ').'
+            : 'مدل هوش مصنوعی هیچ پاسخی برنگرداند.';
+        return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => $msg];
+    }
+
+    $textParts = [];
+    foreach (($candidates[0]['content']['parts'] ?? []) as $part) {
+        if (isset($part['text']) && is_string($part['text'])) {
+            $textParts[] = $part['text'];
+        }
+    }
+    $text = trim(implode("\n", $textParts));
+    if ($text === '' && ($candidates[0]['finishReason'] ?? '') === 'SAFETY') {
+        return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'درخواست توسط فیلتر ایمنی Gemini مسدود شد (SAFETY).'];
+    }
+    if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/is', $text, $fenceMatch)) {
+        $text = trim($fenceMatch[1]);
+    }
+
     $parsed = json_decode($text, true);
     if (!is_array($parsed)) {
         return ['ok' => false, 'title' => '', 'alt_text' => '', 'error' => 'پاسخ JSON معتبر از Gemini دریافت نشد.'];

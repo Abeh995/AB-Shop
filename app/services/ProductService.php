@@ -298,6 +298,146 @@ function getProductForEdit(int $id): ?array
 }
 
 /**
+ * Validate a media library relative path for product/gallery assignment.
+ * Strictly requires the file to exist inside the public `products` upload root
+ * with zero path traversal. Returns the subpath relative to UPLOAD_DIR.
+ */
+function resolveValidatedProductImageRef(string $rawRef): ?string
+{
+    $clean = ltrim(str_replace('\\', '/', trim($rawRef)), '/');
+    if ($clean === '' || strpos($clean, '..') !== false || strpos($clean, "\0") !== false) {
+        return null;
+    }
+
+    if (stripos($clean, 'uploads/') === 0) {
+        $clean = substr($clean, 8);
+    }
+    if (stripos($clean, 'products/') !== 0) {
+        // Reject explicit non-products folders (e.g. branding/, brands/, expenses/, card_to_card/)
+        $firstSeg = strtok($clean, '/');
+        if ($firstSeg !== false && in_array($firstSeg, ['branding', 'brands', 'expenses', 'card_to_card', '.trash'], true)) {
+            return null;
+        }
+        $clean = 'products/' . $clean;
+    }
+
+    if (function_exists('mediaResolveRelativePath')) {
+        $resolved = mediaResolveRelativePath($clean);
+        if (!$resolved || $resolved['folder'] !== 'products' || !is_file($resolved['abs_path'])) {
+            return null;
+        }
+        return $resolved['subpath'];
+    }
+
+    return null;
+}
+
+/**
+ * Check whether an image subpath (relative to UPLOAD_DIR) is still referenced
+ * by any product, gallery item, category, or gift item.
+ */
+function isProductImageRefShared(PDO $pdo, string $imageSubpath): bool
+{
+    $clean = ltrim(str_replace('\\', '/', trim($imageSubpath)), '/');
+    $clean = ltrim(preg_replace('#^(uploads/)?products/#i', '', $clean) ?? '', '/');
+    if ($clean === '') {
+        return false;
+    }
+
+    $candidates = [$clean, 'products/' . $clean, 'uploads/products/' . $clean];
+    $ph = implode(',', array_fill(0, count($candidates), '?'));
+
+    $checks = [
+        "SELECT 1 FROM products WHERE image IN ($ph) LIMIT 1",
+        "SELECT 1 FROM product_images WHERE image_path IN ($ph) LIMIT 1",
+        "SELECT 1 FROM categories WHERE image IN ($ph) LIMIT 1",
+        "SELECT 1 FROM gift_items WHERE image IN ($ph) LIMIT 1",
+    ];
+    foreach ($checks as $sql) {
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($candidates);
+        if ($stmt->fetchColumn() !== false) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Validate and store a newly uploaded product/gallery image inside the
+ * structured directory `uploads/products/{brand-slug}/{product-slug}/`
+ * with a smart SEO-friendly filename `{brand}-{color}-{type}-{2-word-desc}-{index}.{ext}`.
+ *
+ * Returns `['ok' => true, 'filename' => '{brand}/{slug}/{file}.{ext}']` (relative to UPLOAD_DIR).
+ */
+function handleStructuredProductImageUpload(
+    array $file,
+    string $brandSlug,
+    string $productSlug,
+    string $colorSlug,
+    string $typeSlug,
+    string $descSlug
+): array {
+    if (($file['size'] ?? 0) > MAX_UPLOAD_SIZE) {
+        return ['ok' => false, 'error' => 'حجم تصویر نباید بیشتر از ۲ مگابایت باشد.'];
+    }
+
+    $allowedMimes = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime = finfo_file($finfo, $file['tmp_name']);
+    finfo_close($finfo);
+
+    if (!isset($allowedMimes[$mime])) {
+        return ['ok' => false, 'error' => 'فقط تصاویر JPG، PNG یا WEBP مجاز هستند.'];
+    }
+
+    $imgSize = @getimagesize($file['tmp_name']);
+    if ($imgSize === false) {
+        return ['ok' => false, 'error' => 'فایل انتخابی یک تصویر معتبر نیست.'];
+    }
+
+    if (!function_exists('mediaBuildProductUploadDir') || !function_exists('mediaBuildSmartFilename')) {
+        return handleProductImageUpload($file);
+    }
+
+    $relDirFromRoot = mediaBuildProductUploadDir($brandSlug, $productSlug);
+    $subDir = ltrim(preg_replace('#^uploads/products/#i', '', $relDirFromRoot) ?? '', '/');
+    $absDir = rtrim(UPLOAD_DIR, '/\\') . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $subDir);
+
+    if (!is_dir($absDir) && !@mkdir($absDir, 0755, true) && !is_dir($absDir)) {
+        return ['ok' => false, 'error' => 'خطا در ایجاد پوشه ذخیره‌سازی تصویر.'];
+    }
+
+    $ext = $allowedMimes[$mime];
+    $smartName = mediaBuildSmartFilename($brandSlug, $colorSlug, $typeSlug, $descSlug, $absDir, $ext);
+    $destination = rtrim($absDir, '/\\') . DIRECTORY_SEPARATOR . $smartName;
+
+    if (!move_uploaded_file($file['tmp_name'], $destination)) {
+        return ['ok' => false, 'error' => 'خطا در ذخیره فایل روی سرور.'];
+    }
+    @chmod($destination, 0644);
+
+    if ($mime === 'image/jpeg' && function_exists('exif_read_data') && function_exists('imagecreatefromjpeg') && function_exists('imagejpeg')) {
+        $exif = @exif_read_data($destination);
+        if ($exif && (!empty($exif['GPS']) || !empty($exif['Make']) || !empty($exif['Model']))) {
+            $gd = @imagecreatefromjpeg($destination);
+            if ($gd) {
+                imagejpeg($gd, $destination, 90);
+                imagedestroy($gd);
+            }
+        }
+    }
+
+    $subPath = rtrim($subDir, '/') . '/' . $smartName;
+    if (function_exists('mediaGenerateVariants')) {
+        mediaGenerateVariants(UPLOAD_DIR, $subPath, MEDIA_PRODUCT_WIDTHS, MEDIA_PRODUCT_QUALITY);
+    }
+
+    return ['ok' => true, 'filename' => $subPath];
+}
+
+/**
  * Save (insert or update) a product and all related entities transactionally.
  * Honors Rule 1 (PricingService for price & cost changes) and Rule 3 (safe updates).
  *
@@ -354,20 +494,57 @@ function saveProduct(array $data, array $files, int $adminId): array
         }
     }
 
-    // Handle primary image upload (defer deleting old image until after DB commit)
+    // Derive structured upload folder & smart filename segments once
+    $slugRaw = trim($data['slug'] ?? '');
+    $brandNameForSlug = trim((string) ($data['brand_name'] ?? ($existingProduct['brand_name'] ?? '')));
+    $brandSlugForUpload = function_exists('mediaSanitizeSlugSegment')
+        ? mediaSanitizeSlugSegment($brandNameForSlug !== '' ? $brandNameForSlug : 'absocks', 'absocks', 60)
+        : 'absocks';
+    $productSlugForUpload = sanitizeEnglishSlug(
+        $slugRaw !== '' ? $slugRaw : (string) ($existingProduct['slug'] ?? ''),
+        $name !== '' ? $name : 'product'
+    );
+    $typeSlugForUpload = function_exists('mediaSanitizeSlugSegment')
+        ? mediaSanitizeSlugSegment((string) ($data['cuff_height'] ?? ($existingProduct['cuff_height'] ?? 'crew')), 'sock', 20)
+        : 'sock';
+    $rawFirstColor = is_array($data['variant_color'] ?? null) ? (string) ($data['variant_color'][0] ?? '') : '';
+    $colorSlugForUpload = (trim($rawFirstColor) !== '' && preg_match('/[a-zA-Z0-9]/', $rawFirstColor) && function_exists('mediaSanitizeSlugSegment'))
+        ? mediaSanitizeSlugSegment($rawFirstColor, 'multi', 20)
+        : 'multi';
+
+    // Handle primary image: new file upload takes priority over picked direct reference
     $newImageName = $existingProduct['image'] ?? null;
     $oldImageToDelete = null;
+    $uploadedNewMainFile = false;
+    $existingImageRefInput = trim((string) ($data['existing_image_path'] ?? ''));
+
     if (!empty($files['image']['name']) && ($files['image']['error'] ?? 1) === UPLOAD_ERR_OK) {
-        $uploadResult = $existingProduct
-            ? handleProductImageUpload($files['image'], 'product', $id, 'main')
-            : handleProductImageUpload($files['image']);
+        $uploadResult = handleStructuredProductImageUpload(
+            $files['image'],
+            $brandSlugForUpload,
+            $productSlugForUpload,
+            $colorSlugForUpload,
+            $typeSlugForUpload,
+            $productSlugForUpload
+        );
         if ($uploadResult['ok']) {
-            if ($newImageName) {
+            if ($newImageName && $newImageName !== $uploadResult['filename']) {
                 $oldImageToDelete = $newImageName;
             }
             $newImageName = $uploadResult['filename'];
+            $uploadedNewMainFile = true;
         } else {
             $errors[] = $uploadResult['error'];
+        }
+    } elseif ($existingImageRefInput !== '') {
+        $validatedRef = resolveValidatedProductImageRef($existingImageRefInput);
+        if ($validatedRef === null) {
+            $errors[] = 'مسیر تصویر انتخاب‌شده از گالری رسانه نامعتبر است یا فایل آن وجود ندارد.';
+        } else {
+            if ($newImageName && $newImageName !== $validatedRef) {
+                $oldImageToDelete = $newImageName;
+            }
+            $newImageName = $validatedRef;
         }
     }
 
@@ -459,8 +636,8 @@ function saveProduct(array $data, array $files, int $adminId): array
             ]);
             $productId = (int) $pdo->lastInsertId();
 
-            // Rename temporary uploaded image if it was a new creation
-            if ($newImageName) {
+            // Rename legacy temporary uploaded image only if it is a flat filename (not structured or picked ref)
+            if ($newImageName && $uploadedNewMainFile && strpos($newImageName, '/') === false) {
                 $renamed = renameUploadedImage($newImageName, 'product', $productId, 'main');
                 if ($renamed) {
                     $newImageName = $renamed;
@@ -592,22 +769,57 @@ function saveProduct(array $data, array $files, int $adminId): array
             $placeholders = implode(',', array_fill(0, count($deleteImageIds), '?'));
             $imgStmt = $pdo->prepare("SELECT id, image_path FROM product_images WHERE id IN ($placeholders) AND product_id = ?");
             $imgStmt->execute([...$deleteImageIds, $productId]);
-            foreach ($imgStmt->fetchAll() as $img) {
-                mediaDeleteWithVariants(UPLOAD_DIR, $img['image_path'] ?? null);
-            }
+            $deletedGalleryPaths = array_filter(array_column($imgStmt->fetchAll(), 'image_path'));
             $pdo->prepare("DELETE FROM product_images WHERE id IN ($placeholders) AND product_id = ?")
                 ->execute([...$deleteImageIds, $productId]);
+            foreach ($deletedGalleryPaths as $delPath) {
+                if (!isProductImageRefShared($pdo, (string) $delPath)) {
+                    mediaDeleteWithVariants(UPLOAD_DIR, (string) $delPath);
+                }
+            }
+        }
+
+        // Compute current max sort order and already-attached paths to prevent duplicates
+        $maxSortStmt = $pdo->prepare("SELECT COALESCE(MAX(sort_order), -1) FROM product_images WHERE product_id = ?");
+        $maxSortStmt->execute([$productId]);
+        $maxSort = (int) $maxSortStmt->fetchColumn();
+
+        $existingGalleryStmt = $pdo->prepare("SELECT image_path FROM product_images WHERE product_id = ?");
+        $existingGalleryStmt->execute([$productId]);
+        $attachedGalleryMap = [];
+        foreach ($existingGalleryStmt->fetchAll(PDO::FETCH_COLUMN) as $egp) {
+            $normEgp = ltrim(preg_replace('#^(uploads/)?products/#i', '', ltrim(str_replace('\\', '/', (string) $egp), '/')) ?? '', '/');
+            if ($normEgp !== '') {
+                $attachedGalleryMap[$normEgp] = true;
+            }
+        }
+
+        // Attach direct references selected from the Media Library (no re-upload/duplication)
+        $pickedGalleryPaths = $data['existing_gallery_paths'] ?? [];
+        if (is_string($pickedGalleryPaths) && $pickedGalleryPaths !== '') {
+            $decodedPaths = json_decode($pickedGalleryPaths, true);
+            $pickedGalleryPaths = is_array($decodedPaths) ? $decodedPaths : [$pickedGalleryPaths];
+        }
+        if (is_array($pickedGalleryPaths) && !empty($pickedGalleryPaths)) {
+            $insertGalleryStmt = $pdo->prepare("INSERT INTO product_images (product_id, image_path, sort_order) VALUES (?, ?, ?)");
+            foreach ($pickedGalleryPaths as $rawGalleryRef) {
+                $validatedGalleryRef = resolveValidatedProductImageRef((string) $rawGalleryRef);
+                if ($validatedGalleryRef === null || isset($attachedGalleryMap[$validatedGalleryRef])) {
+                    continue;
+                }
+                $maxSort++;
+                $insertGalleryStmt->execute([$productId, $validatedGalleryRef, $maxSort]);
+                $attachedGalleryMap[$validatedGalleryRef] = true;
+            }
         }
 
         if (!empty($files['gallery_images']['name'][0])) {
-            $maxSortStmt = $pdo->prepare("SELECT COALESCE(MAX(sort_order), -1) FROM product_images WHERE product_id = ?");
-            $maxSortStmt->execute([$productId]);
-            $maxSort = (int) $maxSortStmt->fetchColumn();
             $galleryFiles = $files['gallery_images'];
             $fileCount = count($galleryFiles['name']);
+            $insertGalleryStmt = $pdo->prepare("INSERT INTO product_images (product_id, image_path, sort_order) VALUES (?, ?, ?)");
 
             for ($i = 0; $i < $fileCount; $i++) {
-                if ($galleryFiles['error'][$i] !== UPLOAD_ERR_OK) continue;
+                if (($galleryFiles['error'][$i] ?? 1) !== UPLOAD_ERR_OK) continue;
 
                 $singleFile = [
                     'name' => $galleryFiles['name'][$i],
@@ -617,16 +829,23 @@ function saveProduct(array $data, array $files, int $adminId): array
                     'size' => $galleryFiles['size'][$i],
                 ];
 
-                $uploadResult = handleProductImageUpload($singleFile, 'product', $productId, 'g' . ($maxSort + 1));
+                $uploadResult = handleStructuredProductImageUpload(
+                    $singleFile,
+                    $brandSlugForUpload,
+                    $productSlugForUpload,
+                    $colorSlugForUpload,
+                    $typeSlugForUpload,
+                    $productSlugForUpload
+                );
                 if ($uploadResult['ok']) {
                     $maxSort++;
-                    $pdo->prepare("INSERT INTO product_images (product_id, image_path, sort_order) VALUES (?, ?, ?)")
-                        ->execute([$productId, $uploadResult['filename'], $maxSort]);
+                    $insertGalleryStmt->execute([$productId, $uploadResult['filename'], $maxSort]);
+                    $attachedGalleryMap[$uploadResult['filename']] = true;
                 }
             }
         }
 
-        if ($oldImageToDelete) {
+        if ($oldImageToDelete && !isProductImageRefShared($pdo, $oldImageToDelete)) {
             mediaDeleteWithVariants(UPLOAD_DIR, $oldImageToDelete);
         }
 
@@ -657,11 +876,11 @@ function deleteProduct(int $id): array
     $del = $pdo->prepare("DELETE FROM products WHERE id = ?");
     $del->execute([$id]);
 
-    if ($img) {
+    if ($img && !isProductImageRefShared($pdo, (string) $img)) {
         mediaDeleteWithVariants(UPLOAD_DIR, $img);
     }
     foreach ($galleryPaths as $gPath) {
-        if (!empty($gPath)) {
+        if (!empty($gPath) && !isProductImageRefShared($pdo, (string) $gPath)) {
             mediaDeleteWithVariants(UPLOAD_DIR, $gPath);
         }
     }

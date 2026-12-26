@@ -467,7 +467,23 @@
                 signal: signal
             }).then(function (response) {
                 if (!response.ok) {
-                    throw new Error('HTTP ' + response.status + ': ' + response.statusText);
+                    return response.text().then(function (text) {
+                        let data = {};
+                        try {
+                            const parsed = JSON.parse(text);
+                            if (parsed && typeof parsed === 'object') {
+                                data = parsed;
+                            }
+                        } catch (e) {
+                            data = {};
+                        }
+                        const message = data.error || data.message || ('HTTP ' + response.status + ': ' + response.statusText);
+                        const err = new Error(message);
+                        err.status = response.status;
+                        err.code = data.code || '';
+                        err.data = data;
+                        throw err;
+                    });
                 }
                 return response.json();
             }).catch(function (err) {

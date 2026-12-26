@@ -88,7 +88,7 @@
       "status": "v2",
       "css": ["assets/css/admin-media.css"],
       "js": ["assets/js/admin-media-studio.js", "assets/js/admin-media.js", "assets/js/admin-media-picker.js"],
-      "description": "گالری مرکزی رسانه، بازرس دسکتاپ و موبایل، استودیو ویرایش تصویر (Out-Padding شفاف) و حذف پس‌زمینه با Gemini AI"
+      "description": "گالری مرکزی رسانه با درخت پوشه‌های برند و محصول، سطل زباله ۳۰ روزه، تغییر نام امن با ریدایرکت ۳۰۱، ابزار سازمان‌دهی دسته‌ای با پیش‌نمایش (Dry-Run)، بازرس دسکتاپ و موبایل، استودیو ویرایش تصویر (Out-Padding شفاف) و حذف پس‌زمینه با Gemini AI"
     },
     {
       "slug": "categories",
@@ -558,6 +558,7 @@
     { "type": "css_module", "path": "assets/css/admin-emails.css" },
     { "type": "css_module", "path": "assets/css/admin-finance.css" },
     { "type": "css_module", "path": "assets/css/admin-gift-items.css" },
+    { "type": "css_module", "path": "assets/css/admin-media.css" },
     { "type": "css_module", "path": "assets/css/admin-orders.css" },
     { "type": "css_module", "path": "assets/css/admin-pricing.css" },
     { "type": "css_module", "path": "assets/css/admin-product-backgrounds.css" },
@@ -571,6 +572,9 @@
     { "type": "js_module", "path": "assets/js/admin-categories.js" },
     { "type": "js_module", "path": "assets/js/admin-coupons.js" },
     { "type": "js_module", "path": "assets/js/admin-gift-items.js" },
+    { "type": "js_module", "path": "assets/js/admin-media-picker.js" },
+    { "type": "js_module", "path": "assets/js/admin-media-studio.js" },
+    { "type": "js_module", "path": "assets/js/admin-media.js" },
     { "type": "js_module", "path": "assets/js/admin-order-detail.js" },
     { "type": "js_module", "path": "assets/js/admin-orders.js" },
     { "type": "js_module", "path": "assets/js/admin-pricing.js" },

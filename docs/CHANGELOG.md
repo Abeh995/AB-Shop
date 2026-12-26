@@ -7,6 +7,30 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.58.0 — 2026-12-26
+
+### Media Library v2 Redesign, Brand/Product Folders, 30-Day Trash Bin & Picker Reference Mode
+
+- **Database & Security (`database/migrations/042_v1.58.0_media_library_folders_trash.sql`, `database/schema.sql`, `uploads/.trash/.htaccess`)**:
+  - Added `brand_slug`, `product_id`, `product_slug`, `deleted_at`, `trash_path`, and `original_relative_path` columns and indexes (`idx_media_brand`, `idx_media_product`, `idx_media_deleted`) to `media_assets`.
+  - Blocked direct web access to `uploads/.trash/` using minimal `Options -Indexes` + `Require all denied` compatible with shared-hosting DirectAdmin Apache rules.
+- **Core ABKit Fixes (`views/admin/layout/header.php`, `assets/js/ab-kit.js`)**:
+  - Added `<meta name="csrf-token">` in admin `<head>` to eliminate HTTP 403 CSRF failures on AJAX actions in `media.php` and Image Studio.
+  - Upgraded `AB.api.post()` to parse JSON error responses and attach `err.status`, `err.code`, and `err.data` so callers distinguish `409 in_use` from `403`, `422`, and `500`.
+- **Backend Services & Hardening (`app/services/MediaLibraryService.php`, `app/services/GeminiService.php`, `ajax/admin_media.php`)**:
+  - Implemented physical brand/product folder helpers (`mediaBuildProductUploadDir`, `mediaBuildSmartFilename` using `{brand}-{color}-{type}-{desc}-{index}.webp`), recursive disk sync, folder tree counts, and cross-folder-safe DB reference matching/rollback.
+  - Implemented 30-day Trash Bin soft-delete lifecycle (`moveMediaAssetToTrash`, `bulkMoveMediaToTrash`, `restoreMediaAssetFromTrash`, `permanentlyDeleteMediaAsset`, `emptyMediaTrash` with lazy purge) and safe rename + Dry-Run/Batch Reorganizer tool (`renameMediaAssetSafely`, `previewMediaReorganization`, `runMediaReorganizationBatch`) registering 301 redirects in `seo_redirects`.
+  - Hardened upload validation (`MAX_UPLOAD_SIZE`, `finfo_file()`, raw SVG rejection, non-GD MIME verification) and `GeminiService` (`normalizeGeminiInlineImage`, 45s timeout, SVG rejection, markdown fence stripping, safety `finishReason` reporting).
+  - Removed raw SQL from `ajax/admin_media.php` (`ai_alt`) and added `folder_tree`, `bulk_trash`, `trash_list`, `trash_preview`, `restore`, `permanent_delete`, `empty_trash`, `rename`, `reorganize_preview`, and `reorganize_batch`.
+- **Product Picker Direct Reference & Multi-Select (`assets/js/admin-media-picker.js`, `views/admin/product_edit.php`, `assets/js/admin-product-edit.js`, `app/services/ProductService.php`)**:
+  - Replaced duplicate Blob re-uploads with direct `relative_path` references (`existing_image_path`, `existing_gallery_paths[]`), added multi-select gallery picking, brand filter tabs, and routed new product uploads into `uploads/products/{brand}/{slug}/`.
+- **Dual-Viewport UI Redesign, Studio Fixes & Registers (`views/admin/media.php`, `views/admin/media_partials/*`, `assets/css/admin-media.css`, `assets/js/admin-media.js`, `assets/js/admin-media-studio.js`, `docs/registers/admin-*.json`)**:
+  - Built 3-column desktop workspace (folder tree, grid, sticky inspector) and mobile horizontal brand chips + bottom-sheet inspector; added bulk delete (`انتقال به سطل زباله`), Select All, safe rename, Reorganizer modal, `'pink'` color swatch, and full ABKit confirmation dialogs replacing native `confirm()`.
+  - Fixed RTL centering on `.ab-media-bulkbar` and compare slider, Studio `220×200` initial canvas collapse, aspect-ratio refit, double-click guards, desktop stretched header buttons, horizontal filter toolbars, mobile orphan 5th KPI card, unlayered `.aio-dropzone` cascade override, and explicit `ok: false` error states.
+  - Loaded `admin-media.css` on picker host pages (`product_edit.php`, `categories.php`, `gift_items.php`, `gift_item_edit.php`, `appearance.php`) with dedicated `.ab-picker-modal` desktop/mobile layout, zero raw `#hex` colors, and updated `admin-front.json` / `admin-back.json`.
+
+---
+
 ## 1.57.0 — 2026-12-26
 
 ### Interactive Box Builder & Smart Free Shipping System (Storefront & Admin)

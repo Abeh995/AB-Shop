@@ -99,10 +99,10 @@
             img.crossOrigin = 'anonymous';
             img.onload = () => {
                 this.img = img;
-                this.fitInsideFrame();
-                if (typeof this.modal.showModal === 'function') {
+                if (typeof this.modal.showModal === 'function' && !this.modal.open) {
                     this.modal.showModal();
                 }
+                this.fitInsideFrame();
             };
             img.onerror = () => AB.toast('خطا در بارگذاری تصویر برای ویرایش.', 'error');
             img.src = asset.url + (asset.url.includes('?') ? '&' : '?') + 't=' + Date.now();
@@ -185,8 +185,7 @@
             document.querySelectorAll('#abStudioRatios [data-ratio]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     this.ratio = btn.dataset.ratio;
-                    this.syncInputs();
-                    this.render();
+                    this.fitInsideFrame();
                 });
             });
 
@@ -349,7 +348,28 @@
             }
         }
 
+        setButtonBusy(id, busy, busyLabel) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            if (busy) {
+                if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+                btn.disabled = true;
+                if (busyLabel) btn.textContent = busyLabel;
+            } else {
+                btn.disabled = false;
+                if (btn.dataset.origLabel) {
+                    btn.textContent = btn.dataset.origLabel;
+                    delete btn.dataset.origLabel;
+                }
+            }
+        }
+
         async runGeminiBgRemoval(refinePrompt) {
+            if (this.aiBusy) return;
+            this.aiBusy = true;
+            this.setButtonBusy('abStudioRemoveBgBtn', true, 'در حال پردازش...');
+            this.setButtonBusy('abAiRefineBtn', true, 'در حال اصلاح...');
+
             if (!this.beforeAiDataUrl) {
                 this.beforeAiDataUrl = this.canvas.toDataURL('image/png');
             }
@@ -371,6 +391,8 @@
                 this.pendingAiDataUrl = transparentDataUrl;
                 this.compareBefore.src = sourceUrl;
                 this.compareAfter.src = transparentDataUrl;
+                if (this.compareDivider) this.compareDivider.style.left = '50%';
+                if (this.compareAfter) this.compareAfter.style.clipPath = 'inset(0 0 0 50%)';
                 this.canvas.hidden = true;
                 this.compareBox.hidden = false;
                 document.getElementById('abAiReviewBox').hidden = false;
@@ -379,6 +401,10 @@
                 this.setAiStatus('success', `پردازش با ${res.model} در ${AB.fmt.faDigits(sec)} ثانیه انجام شد.`);
             } catch (err) {
                 this.setAiStatus('error', err.message || 'خطا در ارتباط با Gemini AI');
+            } finally {
+                this.aiBusy = false;
+                this.setButtonBusy('abStudioRemoveBgBtn', false);
+                this.setButtonBusy('abAiRefineBtn', false);
             }
         }
 
@@ -504,8 +530,17 @@
         }
 
         async saveResult(saveMode) {
-            if (!this.asset) return;
-            const dataUrl = this.pendingAiDataUrl || this.canvas.toDataURL('image/png');
+            if (!this.asset || this.saveBusy) return;
+            if (this.pendingAiDataUrl) {
+                AB.toast('ابتدا دکمه «تایید نتیجه» را بزنید تا نتیجه هوش مصنوعی روی بوم اعمال و تنظیمات قاب/نور حفظ شود.', 'warning', 4500);
+                return;
+            }
+
+            this.saveBusy = true;
+            this.setButtonBusy('abStudioSaveNewBtn', true, 'در حال ذخیره...');
+            this.setButtonBusy('abStudioReplaceBtn', true, 'در حال ذخیره...');
+
+            const dataUrl = this.canvas.toDataURL('image/png');
             try {
                 const res = await AB.api.post('/ajax/admin_media.php', {
                     action: 'save_studio',
@@ -521,6 +556,10 @@
                 if (this.onSavedCallback) this.onSavedCallback(res.asset);
             } catch (err) {
                 AB.toast(err.message || 'خطا در ذخیره تصویر.', 'error');
+            } finally {
+                this.saveBusy = false;
+                this.setButtonBusy('abStudioSaveNewBtn', false);
+                this.setButtonBusy('abStudioReplaceBtn', false);
             }
         }
     }

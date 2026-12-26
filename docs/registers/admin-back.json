@@ -392,17 +392,34 @@
       "module": "MediaLibrary",
       "path": "app/services/MediaLibraryService.php",
       "sensitivity": "standard",
-      "description": "مدیریت گالری مرکزی رسانه، همگام‌سازی دیسک، ردیابی کاربرد، استخراج رنگ غالب، جایگزینی درجا و خروجی ZIP",
+      "description": "مدیریت گالری مرکزی رسانه، درخت پوشه‌های برند/محصول، نام‌گذاری هوشمند، همگام‌سازی بازگشتی دیسک، ردیابی کاربرد، سطل زباله ۳۰ روزه، تغییر نام امن و سازمان‌دهی دسته‌ای با ریدایرکت ۳۰۱، استخراج رنگ غالب، جایگزینی درجا و خروجی ZIP",
       "functions": [
         { "name": "mediaLibraryFolders", "params": [], "returns": "array" },
+        { "name": "mediaTrashRootDir", "params": [], "returns": "string" },
+        { "name": "mediaEnsureTrashDir", "params": ["string $subDir = ''"], "returns": "string" },
+        { "name": "mediaSanitizeSlugSegment", "params": ["string $raw", "string $fallback = 'general'", "int $maxLen = 60"], "returns": "string" },
+        { "name": "mediaBuildProductUploadDir", "params": ["string $brandSlug", "string $productSlug"], "returns": "string" },
+        { "name": "mediaBuildSmartFilename", "params": ["string $brandSlug", "string $colorSlug", "string $typeSlug", "string $descSlug", "string $dir", "string $ext = 'webp'"], "returns": "string" },
+        { "name": "mediaResolveRelativePath", "params": ["string $relativePath"], "returns": "?array" },
+        { "name": "getMediaAssetRelativePath", "params": ["int $id"], "returns": "?string" },
         { "name": "syncDiskMediaToLibrary", "params": [], "returns": "array" },
+        { "name": "mediaGetFolderTree", "params": [], "returns": "array" },
         { "name": "getMediaUsageMap", "params": ["array $relativePaths = []"], "returns": "array" },
+        { "name": "moveMediaAssetToTrash", "params": ["int $id", "bool $detachInUse = false"], "returns": "array" },
+        { "name": "bulkMoveMediaToTrash", "params": ["array $ids", "bool $detachInUse = false"], "returns": "array" },
+        { "name": "restoreMediaAssetFromTrash", "params": ["int $id"], "returns": "array" },
+        { "name": "permanentlyDeleteMediaAsset", "params": ["int $id"], "returns": "array" },
+        { "name": "emptyMediaTrash", "params": ["bool $expiredOnly = false"], "returns": "array" },
+        { "name": "deleteMediaAssetSafely", "params": ["int $id", "bool $force = false"], "returns": "array" },
         { "name": "getMediaLibraryData", "params": ["array $filters = []", "int $page = 1", "int $perPage = 36"], "returns": "array" },
         { "name": "saveMediaAssetFromDataUrl", "params": ["string $dataUrl", "string $folder = 'products'", "?int $replaceAssetId = null", "?int $sourceAssetId = null", "?int $adminId = null", "string $title = ''", "string $altText = ''"], "returns": "array" },
         { "name": "saveMediaAssetFromUpload", "params": ["array $file", "string $folder = 'products'", "?int $adminId = null"], "returns": "array" },
         { "name": "updateMediaAssetMeta", "params": ["int $id", "array $data"], "returns": "array" },
-        { "name": "deleteMediaAssetSafely", "params": ["int $id", "bool $force = false"], "returns": "array" },
-        { "name": "createMediaBulkZip", "params": ["array $ids"], "returns": "array" }
+        { "name": "renameMediaAssetSafely", "params": ["int $id", "string $newBaseName"], "returns": "array" },
+        { "name": "previewMediaReorganization", "params": ["int $limit = 200"], "returns": "array" },
+        { "name": "runMediaReorganizationBatch", "params": ["int $batchSize = 10"], "returns": "array" },
+        { "name": "createMediaBulkZip", "params": ["array $ids"], "returns": "array" },
+        { "name": "mediaResolveTrashPreviewFile", "params": ["int $id"], "returns": "array" }
       ]
     },
     {
@@ -445,7 +462,7 @@
       "name": "admin_media",
       "path": "ajax/admin_media.php",
       "method": "GET|POST",
-      "description": "عملیات AJAX گالری مرکزی رسانه، آپلود، ذخیره استودیو، حذف پس‌زمینه و Alt با Gemini AI و دانلود ZIP"
+      "description": "عملیات AJAX گالری مرکزی رسانه شامل لیست، درخت پوشه‌ها (folder_tree)، آپلود، همگام‌سازی، سطل زباله ۳۰ روزه (trash_list، trash_preview، bulk_trash، restore، permanent_delete، empty_trash)، تغییر نام امن (rename)، پیش‌نمایش و اجرای دسته‌ای سازمان‌دهی (reorganize_preview، reorganize_batch)، ذخیره استودیو، حذف پس‌زمینه و Alt با Gemini AI و دانلود ZIP"
     }
   ]
 }
