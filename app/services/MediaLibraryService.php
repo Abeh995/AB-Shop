@@ -222,7 +222,9 @@ function mediaNormalizeDbRef(string $rawPath, string $defaultFolder = 'products'
     if (stripos($norm, 'uploads/') === 0) {
         $norm = substr($norm, 8);
     }
-    if (strpos($norm, '/') === false) {
+    $firstSeg = strtok($norm, '/');
+    $knownRoots = array_keys(mediaLibraryFolders());
+    if ($firstSeg === false || !in_array(strtolower($firstSeg), $knownRoots, true)) {
         return $defaultFolder . '/' . $norm;
     }
     return $norm;

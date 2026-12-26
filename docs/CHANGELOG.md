@@ -7,6 +7,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.58.1 — 2026-12-26
+
+### Hotfix: Nested-Path Usage Detection & Picker Thumbnail Sizing
+
+- **Usage Map & Orphan Counter (`app/services/MediaLibraryService.php`)**: Fixed `mediaNormalizeDbRef()` to prepend the owning folder (`products/` or `branding/`) when a DB reference is a nested relative subpath (e.g. `leroy/garfield-orange-crew-socks/...webp`), restoring accurate product usage tracking and orphan counts after physical reorganization.
+- **Gallery Picker Modal (`assets/css/admin-media.css`)**: Added `grid-auto-rows: max-content` on `.ab-picker__grid`, `align-self: start` on `.ab-picker__card`, and `flex: 0 0 auto; min-height: 120px` on `.ab-picker__thumb` to prevent thumbnail cards from collapsing vertically (~15px) when scrolling 48+ items.
+
+---
+
 ## 1.58.0 — 2026-12-26
 
 ### Media Library v2 Redesign, Brand/Product Folders, 30-Day Trash Bin & Picker Reference Mode
