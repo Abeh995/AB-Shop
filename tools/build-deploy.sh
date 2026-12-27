@@ -59,6 +59,7 @@ ALLOWLIST=(
     "robots.php"
     "sitemap.php"
     "img.php"
+    "img-batch.php"
     ".htaccess"
     "favicon.ico"
     "favicon-16x16.png"

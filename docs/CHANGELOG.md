@@ -7,6 +7,25 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.58.3 — 2026-12-27
+
+### Storefront Image Delivery Optimization: Static Micro-Thumbnails, Batched Proxy & Box Builder Pagination
+
+- **Static JPEG Micro-Thumbnails (`app/services/MediaService.php`, `admin/backfill_image_variants.php`)**:
+  - Generated `-w320.jpg` (quality 76, white matte for alpha) alongside WebP variants so Nginx/Apache serve small thumbnails directly with zero PHP-FPM (`/img.php`) worker consumption.
+  - Added `mediaStaticThumbFilename()`, `mediaResolveStaticThumb()`, and `mediaResolveStaticThumbUrl()` preferring `-w320.jpg`, then `-w320.webp` (batchable), then original fallback, plus cleanup of `-w*.jpg` in `mediaDeleteWithVariants()`.
+  - Added `box_templates` to `admin/backfill_image_variants.php` so legacy uploads (including oversized 1600×1600 site logos and missing product variants) receive `-w320.jpg` / `-w320.webp`.
+- **Batched Thumbnail Endpoint (`img-batch.php`, `tools/build-deploy.ps1`, `tools/build-deploy.sh`)**:
+  - Added zero-DB, session-lock-free `/img-batch.php` returning up to 24 small thumbnails (≤ 85 KB each, ≤ 1.2 MB total raw) as base64 data URIs in a single cached JSON response with strict `/uploads/` realpath containment, `ETag`/`304`, and `Cache-Control: public, max-age=86400, immutable`.
+  - Added `img-batch.php` to production deploy allowlists (`build-deploy.ps1` and `build-deploy.sh`).
+- **Storefront Batch Loader & Box Builder (`assets/js/client/image-batch.js`, `views/layout/footer.php`, `app/services/BoxService.php`, `views/site/box_builder.php`, `assets/js/client/box-builder.js`, `assets/css/client-box-builder.css`, `views/site/components/product_card.php`, `views/site/partials/home_box_showcase.php`, `views/site/product.php`)**:
+  - Registered PJAX-safe `image-batch` behavior (`ABClient.behavior.register`) using `IntersectionObserver`, 12-item batches, in-memory cache (`Map`), and 2-concurrent fallback queue.
+  - Fixed Box Builder serving full 1280×1280 originals (up to 534 KB each / ~15.6 MB projected across 61 socks) by switching to `mediaResolveStaticThumb(..., 320)`, progressive **16-card** pagination with **Load More**, and cached batch URIs inside tray slots.
+  - Switched `product_card.php` (non-eager cards), `home_box_showcase.php`, and `product.php` in-stock alternatives from raw `UPLOAD_URL` / WebP bursts to static/batched thumbnails.
+  - Registered `image-batch` and new `MediaService` helpers in `docs/registers/client-front.json` and `docs/registers/client-back.json`.
+
+---
+
 ## 1.58.2 — 2026-12-27
 
 ### Media Library Performance: Thumbnails, Concurrency Queue & Load More Pagination

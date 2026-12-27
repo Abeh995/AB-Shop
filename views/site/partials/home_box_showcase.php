@@ -29,7 +29,9 @@ if (empty($boxTemplates) || !is_array($boxTemplates)) {
             } elseif ($pricingMode === 'fixed_discount' && $pricingValue > 0) {
                 $pricingLabel = formatPrice($pricingValue) . ' تخفیف';
             }
-            $tplImg = !empty($tpl['image']) ? UPLOAD_URL . $tpl['image'] : null;
+            $tplImg = !empty($tpl['image'])
+                ? mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $tpl['image'], 320, '')
+                : null;
         ?>
             <a href="/box-builder?template=<?= e($tpl['slug']) ?>" class="home-box-card">
                 <div class="home-box-card__visual">

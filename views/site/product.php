@@ -334,7 +334,7 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
                 <div class="pdp-alt-grid">
                     <?php foreach ($inStockAlternatives as $alt):
                         $altPrice = effectivePrice($alt);
-                        $altThumb = !empty($alt['image']) ? UPLOAD_URL . $alt['image'] : '/assets/img/placeholder-sock.svg';
+                        $altThumb = mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $alt['image'] ?? null, 320);
                     ?>
                     <a href="/product/<?= e($alt['slug']) ?>" class="pdp-alt-card">
                         <img src="<?= e($altThumb) ?>" alt="<?= e($alt['name']) ?>" class="pdp-alt-img" loading="lazy" width="56" height="56">

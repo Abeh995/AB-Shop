@@ -78,6 +78,12 @@ function collectBackfillMediaItems(): array
         }
     }
 
+    if ($pdo->query("SHOW TABLES LIKE 'box_templates'")->fetch()) {
+        foreach ($pdo->query("SELECT id, title, image FROM box_templates WHERE image IS NOT NULL AND image != ''")->fetchAll() as $bt) {
+            $add("BoxTemplate #{$bt['id']}", UPLOAD_DIR, $bt['image'], MEDIA_PRODUCT_WIDTHS, MEDIA_PRODUCT_QUALITY);
+        }
+    }
+
     $logo = getSetting('site_logo', '');
     if ($logo !== '') {
         $add('Site Logo', BRANDING_UPLOAD_DIR, $logo, MEDIA_LOGO_WIDTHS, MEDIA_LOGO_QUALITY);

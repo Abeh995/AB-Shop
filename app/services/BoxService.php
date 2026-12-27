@@ -12,33 +12,38 @@
  */
 function getBoxTemplates(bool $activeOnly = false): array
 {
-    $sql = "SELECT * FROM box_templates";
-    if ($activeOnly) {
-        $sql .= " WHERE is_active = 1";
-    }
-    $sql .= " ORDER BY sort_order ASC, id DESC";
+    try {
+        $sql = "SELECT * FROM box_templates";
+        if ($activeOnly) {
+            $sql .= " WHERE is_active = 1";
+        }
+        $sql .= " ORDER BY sort_order ASC, id DESC";
 
-    $templates = db()->query($sql)->fetchAll();
-    if (empty($templates)) {
+        $templates = db()->query($sql)->fetchAll();
+        if (empty($templates)) {
+            return [];
+        }
+
+        $ids = array_column($templates, 'id');
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $slotStmt = db()->prepare("SELECT * FROM box_template_slots WHERE template_id IN ($placeholders) ORDER BY slot_index ASC");
+        $slotStmt->execute($ids);
+
+        $slotsMap = [];
+        foreach ($slotStmt->fetchAll() as $slot) {
+            $slotsMap[(int) $slot['template_id']][] = $slot;
+        }
+
+        foreach ($templates as &$tpl) {
+            $tpl['slots'] = $slotsMap[(int) $tpl['id']] ?? [];
+        }
+        unset($tpl);
+
+        return $templates;
+    } catch (Throwable $e) {
+        error_log('BoxService::getBoxTemplates error: ' . $e->getMessage());
         return [];
     }
-
-    $ids = array_column($templates, 'id');
-    $placeholders = implode(',', array_fill(0, count($ids), '?'));
-    $slotStmt = db()->prepare("SELECT * FROM box_template_slots WHERE template_id IN ($placeholders) ORDER BY slot_index ASC");
-    $slotStmt->execute($ids);
-
-    $slotsMap = [];
-    foreach ($slotStmt->fetchAll() as $slot) {
-        $slotsMap[(int) $slot['template_id']][] = $slot;
-    }
-
-    foreach ($templates as &$tpl) {
-        $tpl['slots'] = $slotsMap[(int) $tpl['id']] ?? [];
-    }
-    unset($tpl);
-
-    return $templates;
 }
 
 /**
@@ -46,28 +51,33 @@ function getBoxTemplates(bool $activeOnly = false): array
  */
 function getBoxTemplateByIdOrSlug($idOrSlug): ?array
 {
-    if (is_int($idOrSlug) || (is_string($idOrSlug) && ctype_digit($idOrSlug))) {
-        $stmt = db()->prepare("SELECT * FROM box_templates WHERE id = ? LIMIT 1");
-        $stmt->execute([(int) $idOrSlug]);
-    } else {
-        $slug = trim((string) $idOrSlug);
-        if ($slug === '') {
+    try {
+        if (is_int($idOrSlug) || (is_string($idOrSlug) && ctype_digit($idOrSlug))) {
+            $stmt = db()->prepare("SELECT * FROM box_templates WHERE id = ? LIMIT 1");
+            $stmt->execute([(int) $idOrSlug]);
+        } else {
+            $slug = trim((string) $idOrSlug);
+            if ($slug === '') {
+                return null;
+            }
+            $stmt = db()->prepare("SELECT * FROM box_templates WHERE slug = ? LIMIT 1");
+            $stmt->execute([$slug]);
+        }
+
+        $template = $stmt->fetch();
+        if (!$template) {
             return null;
         }
-        $stmt = db()->prepare("SELECT * FROM box_templates WHERE slug = ? LIMIT 1");
-        $stmt->execute([$slug]);
-    }
 
-    $template = $stmt->fetch();
-    if (!$template) {
+        $slotStmt = db()->prepare("SELECT * FROM box_template_slots WHERE template_id = ? ORDER BY slot_index ASC");
+        $slotStmt->execute([(int) $template['id']]);
+        $template['slots'] = $slotStmt->fetchAll();
+
+        return $template;
+    } catch (Throwable $e) {
+        error_log('BoxService::getBoxTemplateByIdOrSlug error: ' . $e->getMessage());
         return null;
     }
-
-    $slotStmt = db()->prepare("SELECT * FROM box_template_slots WHERE template_id = ? ORDER BY slot_index ASC");
-    $slotStmt->execute([(int) $template['id']]);
-    $template['slots'] = $slotStmt->fetchAll();
-
-    return $template;
 }
 
 /**
@@ -114,11 +124,16 @@ function saveBoxTemplate(array $data, array $slots): array
 
     $pdo = db();
 
-    // Ensure unique slug
-    $slugStmt = $pdo->prepare("SELECT id FROM box_templates WHERE slug = ? AND id != ? LIMIT 1");
-    $slugStmt->execute([$slug, $id]);
-    if ($slugStmt->fetch()) {
-        return ['ok' => false, 'error' => 'این نامک (Slug) قبلاً استفاده شده است.', 'id' => 0];
+    try {
+        // Ensure unique slug
+        $slugStmt = $pdo->prepare("SELECT id FROM box_templates WHERE slug = ? AND id != ? LIMIT 1");
+        $slugStmt->execute([$slug, $id]);
+        if ($slugStmt->fetch()) {
+            return ['ok' => false, 'error' => 'این نامک (Slug) قبلاً استفاده شده است.', 'id' => 0];
+        }
+    } catch (Throwable $e) {
+        error_log('BoxService::saveBoxTemplate slug check error: ' . $e->getMessage());
+        return ['ok' => false, 'error' => 'خطا در ذخیره قالب باکس: ' . $e->getMessage(), 'id' => 0];
     }
 
     $allowedRuleTypes = ['any', 'category', 'tag', 'product'];
@@ -206,6 +221,7 @@ function saveBoxTemplate(array $data, array $slots): array
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
+        error_log('BoxService::saveBoxTemplate error: ' . $e->getMessage());
         return ['ok' => false, 'error' => 'خطا در ذخیره قالب باکس: ' . $e->getMessage(), 'id' => 0];
     }
 }
@@ -217,14 +233,19 @@ function saveBoxTemplate(array $data, array $slots): array
  */
 function deleteBoxTemplate(int $id): array
 {
-    $stmt = db()->prepare("SELECT id FROM box_templates WHERE id = ? LIMIT 1");
-    $stmt->execute([$id]);
-    if (!$stmt->fetch()) {
-        return ['ok' => false, 'error' => 'قالب باکس یافت نشد.'];
-    }
+    try {
+        $stmt = db()->prepare("SELECT id FROM box_templates WHERE id = ? LIMIT 1");
+        $stmt->execute([$id]);
+        if (!$stmt->fetch()) {
+            return ['ok' => false, 'error' => 'قالب باکس یافت نشد.'];
+        }
 
-    db()->prepare("DELETE FROM box_templates WHERE id = ?")->execute([$id]);
-    return ['ok' => true, 'error' => ''];
+        db()->prepare("DELETE FROM box_templates WHERE id = ?")->execute([$id]);
+        return ['ok' => true, 'error' => ''];
+    } catch (Throwable $e) {
+        error_log('BoxService::deleteBoxTemplate error: ' . $e->getMessage());
+        return ['ok' => false, 'error' => 'خطا در حذف قالب باکس.'];
+    }
 }
 
 /**
@@ -234,17 +255,22 @@ function deleteBoxTemplate(int $id): array
  */
 function toggleBoxTemplate(int $id): array
 {
-    $stmt = db()->prepare("SELECT is_active FROM box_templates WHERE id = ? LIMIT 1");
-    $stmt->execute([$id]);
-    $row = $stmt->fetch();
-    if (!$row) {
-        return ['ok' => false, 'error' => 'قالب باکس یافت نشد.', 'is_active' => null];
+    try {
+        $stmt = db()->prepare("SELECT is_active FROM box_templates WHERE id = ? LIMIT 1");
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return ['ok' => false, 'error' => 'قالب باکس یافت نشد.', 'is_active' => null];
+        }
+
+        $newStatus = ((int) $row['is_active'] === 1) ? 0 : 1;
+        db()->prepare("UPDATE box_templates SET is_active = ? WHERE id = ?")->execute([$newStatus, $id]);
+
+        return ['ok' => true, 'error' => '', 'is_active' => $newStatus];
+    } catch (Throwable $e) {
+        error_log('BoxService::toggleBoxTemplate error: ' . $e->getMessage());
+        return ['ok' => false, 'error' => 'خطا در تغییر وضعیت قالب باکس.', 'is_active' => null];
     }
-
-    $newStatus = ((int) $row['is_active'] === 1) ? 0 : 1;
-    db()->prepare("UPDATE box_templates SET is_active = ? WHERE id = ?")->execute([$newStatus, $id]);
-
-    return ['ok' => true, 'error' => '', 'is_active' => $newStatus];
 }
 
 /**
@@ -253,106 +279,113 @@ function toggleBoxTemplate(int $id): array
  */
 function getBoxBuilderCatalog(array $filters = []): array
 {
-    $where = ['p.is_active = 1'];
-    $params = [];
+    try {
+        $where = ['p.is_active = 1'];
+        $params = [];
 
-    if (!empty($filters['category_id'])) {
-        $where[] = 'p.category_id = ?';
-        $params[] = (int) $filters['category_id'];
-    }
+        if (!empty($filters['category_id'])) {
+            $where[] = 'p.category_id = ?';
+            $params[] = (int) $filters['category_id'];
+        }
 
-    if (!empty($filters['search'])) {
-        $q = '%' . trim((string) $filters['search']) . '%';
-        $where[] = '(p.name LIKE ? OR p.sku LIKE ?)';
-        $params[] = $q;
-        $params[] = $q;
-    }
+        if (!empty($filters['search'])) {
+            $q = '%' . trim((string) $filters['search']) . '%';
+            $where[] = '(p.name LIKE ? OR p.sku LIKE ?)';
+            $params[] = $q;
+            $params[] = $q;
+        }
 
-    if (!empty($filters['tag_id'])) {
-        $where[] = 'EXISTS (SELECT 1 FROM product_tags pt WHERE pt.product_id = p.id AND pt.tag_id = ?)';
-        $params[] = (int) $filters['tag_id'];
-    } elseif (!empty($filters['tag_slug'])) {
-        $where[] = 'EXISTS (SELECT 1 FROM product_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.product_id = p.id AND t.slug = ?)';
-        $params[] = trim((string) $filters['tag_slug']);
-    }
+        if (!empty($filters['tag_id'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM product_tags pt WHERE pt.product_id = p.id AND pt.tag_id = ?)';
+            $params[] = (int) $filters['tag_id'];
+        } elseif (!empty($filters['tag_slug'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM product_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.product_id = p.id AND t.slug = ?)';
+            $params[] = trim((string) $filters['tag_slug']);
+        }
 
-    $whereSql = implode(' AND ', $where);
-    $stmt = db()->prepare("
-        SELECT p.id, p.category_id, c.name AS category_name, p.name, p.slug,
-               p.price, p.discount_price, p.cost_price, p.stock, p.image,
-               p.gender, p.cuff_height, p.pattern
-        FROM products p
-        LEFT JOIN categories c ON c.id = p.category_id
-        WHERE $whereSql
-        ORDER BY p.is_featured DESC, p.id DESC
-    ");
-    $stmt->execute($params);
-    $products = $stmt->fetchAll();
+        $whereSql = implode(' AND ', $where);
+        $stmt = db()->prepare("
+            SELECT p.id, p.category_id, c.name AS category_name, p.name, p.slug,
+                   p.price, p.discount_price, p.cost_price, p.stock, p.image,
+                   p.gender, p.cuff_height, p.pattern
+            FROM products p
+            LEFT JOIN categories c ON c.id = p.category_id
+            WHERE $whereSql
+            ORDER BY p.is_featured DESC, p.id DESC
+        ");
+        $stmt->execute($params);
+        $products = $stmt->fetchAll();
 
-    if (empty($products)) {
+        if (empty($products)) {
+            return [];
+        }
+
+        $productIds = array_column($products, 'id');
+        $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+
+        // Batch load variants
+        $vStmt = db()->prepare("
+            SELECT id, product_id, size, color, stock, price_override, cost_price, is_default
+            FROM product_variants
+            WHERE product_id IN ($placeholders)
+            ORDER BY is_default DESC, id ASC
+        ");
+        $vStmt->execute($productIds);
+        $variantsMap = [];
+        foreach ($vStmt->fetchAll() as $v) {
+            $variantsMap[(int) $v['product_id']][] = $v;
+        }
+
+        // Batch load tags
+        $tStmt = db()->prepare("
+            SELECT pt.product_id, t.id AS tag_id, t.name, t.slug
+            FROM product_tags pt
+            JOIN tags t ON t.id = pt.tag_id
+            WHERE pt.product_id IN ($placeholders)
+        ");
+        $tStmt->execute($productIds);
+        $tagsMap = [];
+        foreach ($tStmt->fetchAll() as $t) {
+            $tagsMap[(int) $t['product_id']][] = $t;
+        }
+
+        $inStockOnly = !empty($filters['in_stock_only']);
+        $catalog = [];
+
+        foreach ($products as $p) {
+            $pid = (int) $p['id'];
+            $variants = $variantsMap[$pid] ?? [];
+            $hasVariants = !empty($variants);
+
+            if ($hasVariants) {
+                $totalStock = 0;
+                foreach ($variants as $v) {
+                    $totalStock += max(0, (int) $v['stock']);
+                }
+            } else {
+                $totalStock = max(0, (int) $p['stock']);
+            }
+
+            if ($inStockOnly && $totalStock <= 0) {
+                continue;
+            }
+
+            $p['variants'] = $variants;
+            $p['has_variants'] = $hasVariants;
+            $p['tags'] = $tagsMap[$pid] ?? [];
+            $p['effective_price'] = (int) effectivePrice($p);
+            $p['total_stock'] = $totalStock;
+            $thumbInfo = mediaResolveStaticThumb(UPLOAD_DIR, UPLOAD_URL, $p['image'] ?? null, 320);
+            $p['image_url'] = $thumbInfo['url'];
+            $p['image_batch_key'] = $thumbInfo['batch_key'];
+            $catalog[] = $p;
+        }
+
+        return $catalog;
+    } catch (Throwable $e) {
+        error_log('BoxService::getBoxBuilderCatalog error: ' . $e->getMessage());
         return [];
     }
-
-    $productIds = array_column($products, 'id');
-    $placeholders = implode(',', array_fill(0, count($productIds), '?'));
-
-    // Batch load variants
-    $vStmt = db()->prepare("
-        SELECT id, product_id, size, color, stock, price_override, cost_price, is_default
-        FROM product_variants
-        WHERE product_id IN ($placeholders)
-        ORDER BY is_default DESC, id ASC
-    ");
-    $vStmt->execute($productIds);
-    $variantsMap = [];
-    foreach ($vStmt->fetchAll() as $v) {
-        $variantsMap[(int) $v['product_id']][] = $v;
-    }
-
-    // Batch load tags
-    $tStmt = db()->prepare("
-        SELECT pt.product_id, t.id AS tag_id, t.name, t.slug
-        FROM product_tags pt
-        JOIN tags t ON t.id = pt.tag_id
-        WHERE pt.product_id IN ($placeholders)
-    ");
-    $tStmt->execute($productIds);
-    $tagsMap = [];
-    foreach ($tStmt->fetchAll() as $t) {
-        $tagsMap[(int) $t['product_id']][] = $t;
-    }
-
-    $inStockOnly = !empty($filters['in_stock_only']);
-    $catalog = [];
-
-    foreach ($products as $p) {
-        $pid = (int) $p['id'];
-        $variants = $variantsMap[$pid] ?? [];
-        $hasVariants = !empty($variants);
-
-        if ($hasVariants) {
-            $totalStock = 0;
-            foreach ($variants as $v) {
-                $totalStock += max(0, (int) $v['stock']);
-            }
-        } else {
-            $totalStock = max(0, (int) $p['stock']);
-        }
-
-        if ($inStockOnly && $totalStock <= 0) {
-            continue;
-        }
-
-        $p['variants'] = $variants;
-        $p['has_variants'] = $hasVariants;
-        $p['tags'] = $tagsMap[$pid] ?? [];
-        $p['effective_price'] = (int) effectivePrice($p);
-        $p['total_stock'] = $totalStock;
-        $p['image_url'] = !empty($p['image']) ? UPLOAD_URL . $p['image'] : '/assets/img/placeholder-sock.svg';
-        $catalog[] = $p;
-    }
-
-    return $catalog;
 }
 
 /**
@@ -399,7 +432,8 @@ function validateAndPriceBoxSelection(
     $unitRequirements = []; // key: "p:{pid}" or "v:{vid}" => ['product_id'=>, 'variant_id'=>, 'qty'=>, 'stock'=>, 'name'=>]
     $itemsSubtotal = 0;
 
-    foreach ($slots as $slot) {
+    try {
+        foreach ($slots as $slot) {
         $slotIndex = (int) $slot['slot_index'];
         $isLocked = !empty($slot['is_locked']);
 
@@ -528,6 +562,10 @@ function validateAndPriceBoxSelection(
             'available_stock' => max(0, $availableStock),
             'allocated_unit_price' => $itemPrice,
         ];
+    }
+    } catch (Throwable $e) {
+        error_log('BoxService::validateAndPriceBoxSelection error: ' . $e->getMessage());
+        return ['ok' => false, 'error' => 'خطا در بررسی اطلاعات باکس.'];
     }
 
     // Compute box pricing

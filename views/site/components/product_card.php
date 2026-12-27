@@ -33,6 +33,10 @@ $imgMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $product['image'] 
     'maxSrcsetWidth' => 960,
     'targetWidth'    => 300,
 ]);
+$staticThumbInfo = !$eager
+    ? mediaResolveStaticThumb(UPLOAD_DIR, UPLOAD_URL, $product['image'] ?? null, 320)
+    : ['url' => $imgMedia['src'], 'batch_key' => '', 'is_static' => true];
+$useBatchThumb = (!$eager && !empty($staticThumbInfo['batch_key']));
 $stockForBadge = array_key_exists('effective_stock', $product)
     ? (int) $product['effective_stock']
     : (int) ($product['stock'] ?? 1);
@@ -72,6 +76,23 @@ $bgResolved = resolveProductBackgroundStyle($product);
     <?php endif; ?>
 
     <div class="c-product-card__thumb thumb <?= e($bgResolved['class']) ?>">
+        <?php if ($useBatchThumb): ?>
+        <img src="/assets/img/placeholder-sock.svg"
+             data-ab-batch-src="<?= e($staticThumbInfo['batch_key']) ?>"
+             data-ab-batch-fallback="<?= e($staticThumbInfo['url']) ?>"
+             alt="<?= e($product['name'] ?? '') ?>"
+             width="<?= (int) ($imgMedia['width'] ?: 300) ?>"
+             height="<?= (int) ($imgMedia['height'] ?: 300) ?>"
+             loading="lazy"
+             decoding="async">
+        <?php elseif (!$eager && !empty($staticThumbInfo['is_static']) && !empty($staticThumbInfo['url'])): ?>
+        <img src="<?= e($staticThumbInfo['url']) ?>"
+             alt="<?= e($product['name'] ?? '') ?>"
+             width="<?= (int) ($imgMedia['width'] ?: 300) ?>"
+             height="<?= (int) ($imgMedia['height'] ?: 300) ?>"
+             loading="lazy"
+             decoding="async">
+        <?php else: ?>
         <img src="<?= e($imgMedia['src']) ?>"
              <?= $imgMedia['srcset'] !== '' ? 'srcset="' . e($imgMedia['srcset']) . '" sizes="' . e($imgMedia['sizes']) . '"' : '' ?>
              alt="<?= e($product['name'] ?? '') ?>"
@@ -79,6 +100,7 @@ $bgResolved = resolveProductBackgroundStyle($product);
              height="<?= (int) ($imgMedia['height'] ?: 300) ?>"
              loading="<?= $eager ? 'eager' : 'lazy' ?>"
              decoding="async">
+        <?php endif; ?>
     </div>
 
     <div class="c-product-card__body body">

@@ -253,6 +253,24 @@
           "params": ["string $dir", "string $urlPrefix", "?string $filename", "int $preferredWidth = 320", "?string $fallbackUrl = '/assets/img/placeholder-sock.svg'"],
           "returns": "string",
           "description": "یافتن نزدیک‌ترین واریانت موجود به عرض درخواستی برای اندپوینت‌های JSON و لیست‌ها"
+        },
+        {
+          "name": "mediaStaticThumbFilename",
+          "params": ["string $filename", "int $width = MEDIA_STATIC_THUMB_WIDTH"],
+          "returns": "string",
+          "description": "محاسبه نام فایل بندانگشتی استاتیک JPEG (-w320.jpg) برای سرو مستقیم بدون PHP-FPM"
+        },
+        {
+          "name": "mediaResolveStaticThumb",
+          "params": ["string $dir", "string $urlPrefix", "?string $filename", "int $preferredWidth = MEDIA_STATIC_THUMB_WIDTH", "string $fallbackUrl = '/assets/img/placeholder-sock.svg'"],
+          "returns": "array{url: string, batch_key: string, is_static: bool}",
+          "description": "انتخاب اولویت‌دار بندانگشتی استاتیک (-w320.jpg)، سپس واریانت WebP برای دریافت دسته‌ای (img-batch.php)، سپس فایل اصلی"
+        },
+        {
+          "name": "mediaResolveStaticThumbUrl",
+          "params": ["string $dir", "string $urlPrefix", "?string $filename", "int $preferredWidth = MEDIA_STATIC_THUMB_WIDTH", "string $fallbackUrl = '/assets/img/placeholder-sock.svg'"],
+          "returns": "string",
+          "description": "Wrapper برای دریافت مستقیم URL بندانگشتی استاتیک/بهینه"
         }
       ]
     },

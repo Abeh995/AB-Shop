@@ -262,6 +262,10 @@
     gap: 14px;
   }
 
+  .box-shelf__more {
+    margin-top: 16px;
+  }
+
   .box-tray__head {
     display: flex;
     align-items: flex-start;

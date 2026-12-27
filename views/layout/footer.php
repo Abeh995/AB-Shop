@@ -209,6 +209,7 @@ if (!isCustomerLoggedIn() && !$isAuthPage) {
 ?>
 
 <script src="<?= e(asset('/assets/js/ab-client.js')) ?>" defer></script>
+<script src="<?= e(asset('/assets/js/client/image-batch.js')) ?>" defer></script>
 <?php if (!isCustomerLoggedIn()): ?>
 <script src="<?= e(asset('/assets/js/client/auth.js')) ?>" defer></script>
 <?php endif; ?>

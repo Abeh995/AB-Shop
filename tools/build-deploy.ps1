@@ -28,7 +28,7 @@ function Copy-Path($relative) {
 # Explicit production allowlist. Do not change this to "copy everything".
 @(
     "admin", "ajax", "app", "assets", "payment", "views",
-    "index.php", "robots.php", "sitemap.php", "img.php", ".htaccess",
+    "index.php", "robots.php", "sitemap.php", "img.php", "img-batch.php", ".htaccess",
     "favicon.ico", "favicon-16x16.png", "favicon-32x32.png", "favicon-48x48.png",
     "android-chrome-192x192.png", "android-chrome-512x512.png", "apple-touch-icon.png", "site.webmanifest",
     "config\.htaccess", "config\config.example.php"

@@ -27,6 +27,8 @@
       productMap.set(Number(p.id), p);
     });
 
+    const PAGE_SIZE = 16;
+
     const state = {
       templateId: Number(cfg.activeTemplateId || templates[0].id),
       selections: {}, // slot_index -> { product_id, variant_id }
@@ -34,16 +36,18 @@
       giftNote: '',
       activeCat: 'all',
       searchQuery: '',
+      visibleLimit: PAGE_SIZE,
       selectedVariants: {}, // product_id -> variant_id
       submitting: false
     };
 
-    // Initialize default variant selection per product card
-    root.querySelectorAll('[data-box-card]').forEach(function (card) {
-      const pid = Number(card.getAttribute('data-box-card'));
-      const selectedBtn = card.querySelector('[data-box-var-btn].is-selected');
-      if (selectedBtn) {
-        state.selectedVariants[pid] = Number(selectedBtn.getAttribute('data-box-var-btn'));
+    // Initialize default variant selection per product in catalog
+    catalog.forEach(function (p) {
+      const pid = Number(p.id);
+      const variants = p.variants || [];
+      if (variants.length) {
+        const def = variants.find(function (v) { return Number(v.stock) > 0; }) || variants[0];
+        if (def) state.selectedVariants[pid] = Number(def.id);
       }
     });
 
@@ -180,8 +184,13 @@
         ? '<span class="box-slot__lock">ثابت</span>'
         : '<button type="button" class="box-slot__remove" data-box-remove-slot="' + slot.slot_index + '" aria-label="حذف از جایگاه">×</button>';
 
+      const cachedThumb = (window.ABClient.imageBatch && prod.image_batch_key)
+        ? window.ABClient.imageBatch.getCached(prod.image_batch_key)
+        : '';
+      const slotThumbSrc = cachedThumb || prod.image_url;
+
       return '<div class="' + cls + '" data-slot-index="' + slot.slot_index + '">' +
-        '<img src="' + window.ABClient.fmt.esc(prod.image_url) + '" alt="" class="box-slot__thumb">' +
+        '<img src="' + window.ABClient.fmt.esc(slotThumbSrc) + '" alt="" class="box-slot__thumb" loading="lazy" decoding="async" width="44" height="44">' +
         '<div class="box-slot__meta">' +
           '<span class="box-slot__name">' + window.ABClient.fmt.esc(prod.name) + '</span>' +
           (varLabel ? '<span class="box-slot__var">' + window.ABClient.fmt.esc(varLabel) + '</span>' : '') +
@@ -289,23 +298,88 @@
       });
     }
 
-    function filterShelf() {
-      const q = window.ABClient.fmt.normalize(state.searchQuery);
-      let visibleCount = 0;
+    function renderCardHtml(prod) {
+      const fmt = window.ABClient.fmt;
+      const pid = Number(prod.id);
+      const variants = prod.variants || [];
+      let selectedVid = state.selectedVariants[pid] || null;
+      if (!selectedVid && variants.length) {
+        const def = variants.find(function (v) { return Number(v.stock) > 0; }) || variants[0];
+        if (def) {
+          selectedVid = Number(def.id);
+          state.selectedVariants[pid] = selectedVid;
+        }
+      }
+      const activeVar = variants.find(function (v) { return Number(v.id) === Number(selectedVid); }) || null;
+      const displayPrice = activeVar ? Number(activeVar.price || prod.effective_price) : Number(prod.effective_price || 0);
 
-      root.querySelectorAll('[data-box-card]').forEach(function (card) {
-        const pid = Number(card.getAttribute('data-box-card'));
-        const prod = productMap.get(pid);
-        const catId = String(card.getAttribute('data-cat-id') || '');
-        const matchCat = state.activeCat === 'all' || catId === String(state.activeCat);
-        const matchQuery = !q || (prod && window.ABClient.fmt.normalize(prod.name).indexOf(q) !== -1);
-        const show = matchCat && matchQuery;
-        card.hidden = !show;
-        if (show) visibleCount++;
+      const batchKey = String(prod.image_batch_key || '');
+      const cached = (window.ABClient.imageBatch && batchKey) ? window.ABClient.imageBatch.getCached(batchKey) : '';
+      const imgTag = (batchKey && !cached)
+        ? '<img src="/assets/img/placeholder-sock.svg" data-ab-batch-src="' + fmt.esc(batchKey) + '" data-ab-batch-fallback="' + fmt.esc(prod.image_url) + '" alt="' + fmt.esc(prod.name) + '" loading="lazy" decoding="async" width="180" height="180">'
+        : '<img src="' + fmt.esc(cached || prod.image_url) + '" alt="' + fmt.esc(prod.name) + '" loading="lazy" decoding="async" width="180" height="180">';
+
+      let variantsHtml = '';
+      if (variants.length) {
+        variantsHtml = '<div class="box-sock-card__variants" role="group" aria-label="انتخاب سایز یا رنگ">' +
+          variants.map(function (v) {
+            const vid = Number(v.id);
+            const vStock = Number(v.stock || 0);
+            const isSel = Number(selectedVid) === vid;
+            const cls = 'box-var-pill' + (isSel ? ' is-selected' : '') + (vStock <= 0 ? ' is-out' : '');
+            return '<button type="button" class="' + cls + '" data-box-var-btn="' + vid + '" data-var-price="' + Number(v.price || prod.effective_price) + '"' + (vStock <= 0 ? ' disabled' : '') + '>' + fmt.esc(v.label) + '</button>';
+          }).join('') +
+        '</div>';
+      }
+
+      return '<article class="box-sock-card" data-box-card="' + pid + '" data-cat-id="' + Number(prod.category_id || 0) + '">' +
+        '<div class="box-sock-card__media">' + imgTag + '</div>' +
+        '<div class="box-sock-card__body">' +
+          '<span class="box-sock-card__cat">' + fmt.esc(prod.category_name || 'جوراب') + '</span>' +
+          '<h2 class="box-sock-card__name">' + fmt.esc(prod.name) + '</h2>' +
+          '<div class="box-sock-card__price" data-box-card-price>' + fmt.price(displayPrice) + '</div>' +
+          variantsHtml +
+          '<button type="button" class="c-btn c-btn--primary c-btn--sm c-btn--block box-sock-card__add" data-box-add="' + pid + '">+ افزودن به باکس</button>' +
+        '</div>' +
+      '</article>';
+    }
+
+    function getFilteredCatalog() {
+      const q = window.ABClient.fmt.normalize(state.searchQuery);
+      return catalog.filter(function (prod) {
+        const matchCat = state.activeCat === 'all' || String(prod.category_id || '') === String(state.activeCat);
+        const matchQuery = !q || window.ABClient.fmt.normalize(prod.name).indexOf(q) !== -1;
+        return matchCat && matchQuery;
       });
+    }
+
+    function filterShelf(resetLimit) {
+      if (resetLimit) {
+        state.visibleLimit = PAGE_SIZE;
+      }
+      const grid = root.querySelector('[data-box-shelf-grid]');
+      const matched = getFilteredCatalog();
+      const slice = matched.slice(0, state.visibleLimit);
+      const remaining = Math.max(0, matched.length - slice.length);
+
+      if (grid) {
+        grid.innerHTML = slice.map(renderCardHtml).join('');
+        if (window.ABClient.imageBatch) {
+          window.ABClient.imageBatch.scan(grid);
+        }
+      }
+
+      const moreWrap = root.querySelector('[data-box-load-more-wrap]');
+      const moreBtn = root.querySelector('[data-box-load-more]');
+      if (moreWrap && moreBtn) {
+        moreWrap.hidden = remaining <= 0;
+        if (remaining > 0) {
+          moreBtn.textContent = 'نمایش جوراب‌های بیشتر (' + window.ABClient.fmt.toFaDigits(remaining) + ' مورد دیگر)';
+        }
+      }
 
       const emptyEl = root.querySelector('[data-box-empty-filter]');
-      if (emptyEl) emptyEl.hidden = visibleCount > 0;
+      if (emptyEl) emptyEl.hidden = matched.length > 0;
     }
 
     function addProductToBox(productId) {
@@ -456,7 +530,13 @@
           b.classList.toggle('is-active', active);
           b.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
-        filterShelf();
+        filterShelf(true);
+        return;
+      }
+
+      if (e.target.closest('[data-box-load-more]')) {
+        state.visibleLimit += PAGE_SIZE;
+        filterShelf(false);
         return;
       }
 
@@ -519,7 +599,7 @@
     if (searchInput) {
       searchInput.addEventListener('input', function () {
         state.searchQuery = searchInput.value || '';
-        filterShelf();
+        filterShelf(true);
       });
     }
 

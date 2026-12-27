@@ -19,6 +19,12 @@ if (!defined('MEDIA_PRODUCT_QUALITY')) {
 if (!defined('MEDIA_LOGO_QUALITY')) {
     define('MEDIA_LOGO_QUALITY', 80);
 }
+if (!defined('MEDIA_STATIC_THUMB_WIDTH')) {
+    define('MEDIA_STATIC_THUMB_WIDTH', 320);
+}
+if (!defined('MEDIA_STATIC_THUMB_QUALITY')) {
+    define('MEDIA_STATIC_THUMB_QUALITY', 76);
+}
 
 /**
  * Sanitize a relative media subpath (supports flat filenames and nested folders
@@ -59,6 +65,23 @@ function mediaVariantFilename(string $filename, int $width): string
     $prefix = $slashPos !== false ? substr($safe, 0, $slashPos + 1) : '';
     $base = pathinfo($safe, PATHINFO_FILENAME);
     return $prefix . $base . '-w' . $width . '.webp';
+}
+
+/**
+ * Derive the deterministic static JPEG micro-thumbnail filename for a given width.
+ * Served directly by Nginx/Apache without invoking PHP-FPM (/img.php).
+ * Example: product-12-main-b270.webp + 320 -> product-12-main-b270-w320.jpg
+ */
+function mediaStaticThumbFilename(string $filename, int $width = MEDIA_STATIC_THUMB_WIDTH): string
+{
+    $safe = mediaSanitizeRelativeSubpath($filename);
+    if ($safe === '') {
+        $safe = basename($filename);
+    }
+    $slashPos = strrpos($safe, '/');
+    $prefix = $slashPos !== false ? substr($safe, 0, $slashPos + 1) : '';
+    $base = pathinfo($safe, PATHINFO_FILENAME);
+    return $prefix . $base . '-w' . $width . '.jpg';
 }
 
 /**
@@ -197,7 +220,18 @@ function mediaGenerateVariants(
         $neededWidths[] = $w;
     }
 
-    if (empty($neededWidths)) {
+    // Check if static JPEG micro-thumbnail (-w320.jpg) is also needed
+    $needStaticJpg = false;
+    $staticThumbW = MEDIA_STATIC_THUMB_WIDTH;
+    if (function_exists('imagejpeg') && $origW > $staticThumbW) {
+        $jpgName = mediaStaticThumbFilename($safeRel, $staticThumbW);
+        $jpgPath = $dir . str_replace('/', DIRECTORY_SEPARATOR, $jpgName);
+        if ($force || !is_file($jpgPath) || filesize($jpgPath) === 0) {
+            $needStaticJpg = true;
+        }
+    }
+
+    if (empty($neededWidths) && !$needStaticJpg) {
         return ['ok' => true, 'created' => [], 'skipped' => $skipped, 'errors' => []];
     }
 
@@ -250,6 +284,37 @@ function mediaGenerateVariants(
         }
     }
 
+    // Generate static JPEG micro-thumbnail (-w320.jpg) so Nginx/Apache serves it with zero PHP-FPM
+    if ($needStaticJpg && $staticThumbW < $srcW) {
+        $targetH = max(1, (int) round(($srcH * $staticThumbW) / $srcW));
+        $dstIm = imagecreatetruecolor($staticThumbW, $targetH);
+        if ($dstIm) {
+            $white = imagecolorallocate($dstIm, 255, 255, 255);
+            imagefilledrectangle($dstIm, 0, 0, $staticThumbW, $targetH, $white);
+            imagealphablending($dstIm, true);
+            imagecopyresampled($dstIm, $srcIm, 0, 0, 0, 0, $staticThumbW, $targetH, $srcW, $srcH);
+
+            $jpgName = mediaStaticThumbFilename($safeRel, $staticThumbW);
+            $jpgPath = $dir . str_replace('/', DIRECTORY_SEPARATOR, $jpgName);
+            $jpgDir = dirname($jpgPath);
+            if (!is_dir($jpgDir)) {
+                @mkdir($jpgDir, 0755, true);
+            }
+            $tmpJpg = $jpgDir . DIRECTORY_SEPARATOR . '.tmp_' . bin2hex(random_bytes(4)) . '_' . basename($jpgName);
+
+            $savedJpg = @imagejpeg($dstIm, $tmpJpg, MEDIA_STATIC_THUMB_QUALITY);
+            imagedestroy($dstIm);
+
+            if ($savedJpg && is_file($tmpJpg) && filesize($tmpJpg) > 0 && @rename($tmpJpg, $jpgPath)) {
+                @chmod($jpgPath, 0644);
+                $created[] = $jpgName;
+            } else {
+                @unlink($tmpJpg);
+                $errors[] = "Failed writing {$jpgName}";
+            }
+        }
+    }
+
     imagedestroy($srcIm);
     if (function_exists('gc_collect_cycles')) {
         gc_collect_cycles();
@@ -293,6 +358,14 @@ function mediaDeleteWithVariants(string $dir, ?string $filename): void
     if ($variants) {
         foreach ($variants as $vPath) {
             if (is_file($vPath) && preg_match('/-w\d+\.webp$/i', $vPath)) {
+                @unlink($vPath);
+            }
+        }
+    }
+    $jpgVariants = glob($targetDir . $base . '-w*.jpg');
+    if ($jpgVariants) {
+        foreach ($jpgVariants as $vPath) {
+            if (is_file($vPath) && preg_match('/-w\d+\.jpg$/i', $vPath)) {
                 @unlink($vPath);
             }
         }
@@ -494,4 +567,85 @@ function mediaResolveVariantUrl(
         'fallbackUrl'    => $fallbackUrl ?? '',
     ]);
     return $attrs['src'];
+}
+
+/**
+ * Resolve a lightweight static thumbnail URL (-w320.jpg first so Nginx/Apache serves it
+ * directly without PHP-FPM /img.php overhead), falling back to -w{preferred}.webp, then original.
+ *
+ * @return array{url: string, batch_key: string, is_static: bool}
+ */
+function mediaResolveStaticThumb(
+    string $dir,
+    string $urlPrefix,
+    ?string $filename,
+    int $preferredWidth = MEDIA_STATIC_THUMB_WIDTH,
+    string $fallbackUrl = '/assets/img/placeholder-sock.svg'
+): array {
+    if ($filename === null || $filename === '') {
+        return ['url' => $fallbackUrl, 'batch_key' => '', 'is_static' => true];
+    }
+
+    $dir = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR;
+    $urlPrefix = rtrim($urlPrefix, '/') . '/';
+    $safeRel = mediaSanitizeRelativeSubpath($filename);
+    if ($safeRel === '' || !is_file($dir . str_replace('/', DIRECTORY_SEPARATOR, $safeRel))) {
+        return ['url' => $fallbackUrl, 'batch_key' => '', 'is_static' => true];
+    }
+
+    // 1. Prefer static JPEG micro-thumbnail (zero PHP-FPM)
+    $jpgName = mediaStaticThumbFilename($safeRel, MEDIA_STATIC_THUMB_WIDTH);
+    $jpgAbs = $dir . str_replace('/', DIRECTORY_SEPARATOR, $jpgName);
+    if (is_file($jpgAbs) && filesize($jpgAbs) > 0) {
+        return [
+            'url'       => $urlPrefix . $jpgName,
+            'batch_key' => '',
+            'is_static' => true,
+        ];
+    }
+
+    // 2. Fallback to small WebP variant (eligible for /img-batch.php)
+    $webpName = mediaVariantFilename($safeRel, $preferredWidth);
+    $webpAbs = $dir . str_replace('/', DIRECTORY_SEPARATOR, $webpName);
+    if (is_file($webpAbs) && filesize($webpAbs) > 0) {
+        return [
+            'url'       => $urlPrefix . $webpName,
+            'batch_key' => $webpName,
+            'is_static' => false,
+        ];
+    }
+
+    // 3. Fallback to w320 WebP if preferred width wasn't available
+    if ($preferredWidth !== MEDIA_STATIC_THUMB_WIDTH) {
+        $w320Name = mediaVariantFilename($safeRel, MEDIA_STATIC_THUMB_WIDTH);
+        $w320Abs = $dir . str_replace('/', DIRECTORY_SEPARATOR, $w320Name);
+        if (is_file($w320Abs) && filesize($w320Abs) > 0) {
+            return [
+                'url'       => $urlPrefix . $w320Name,
+                'batch_key' => $w320Name,
+                'is_static' => false,
+            ];
+        }
+    }
+
+    // 4. Last resort: original file (skip batching because originals can be >100KB)
+    $ext = strtolower(pathinfo($safeRel, PATHINFO_EXTENSION));
+    return [
+        'url'       => $urlPrefix . $safeRel,
+        'batch_key' => '',
+        'is_static' => ($ext !== 'webp'),
+    ];
+}
+
+/**
+ * Convenience wrapper returning only the thumbnail URL string.
+ */
+function mediaResolveStaticThumbUrl(
+    string $dir,
+    string $urlPrefix,
+    ?string $filename,
+    int $preferredWidth = MEDIA_STATIC_THUMB_WIDTH,
+    string $fallbackUrl = '/assets/img/placeholder-sock.svg'
+): string {
+    return mediaResolveStaticThumb($dir, $urlPrefix, $filename, $preferredWidth, $fallbackUrl)['url'];
 }

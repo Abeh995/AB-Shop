@@ -721,7 +721,13 @@
       "name": "box-builder",
       "selector": "[data-ab-box-builder]",
       "path": "assets/js/client/box-builder.js",
-      "description": "استودیوی ساخت باکس جوراب با سینی سه‌بعدی دسکتاپ، داک و شیت موبایل، فیلتر قفسه و ارسال AJAX"
+      "description": "استودیوی ساخت باکس جوراب با سینی سه‌بعدی دسکتاپ، داک و شیت موبایل، فیلتر قفسه، صفحه‌بندی ۱۶تایی و ارسال AJAX"
+    },
+    {
+      "name": "image-batch",
+      "selector": "img[data-ab-batch-src]",
+      "path": "assets/js/client/image-batch.js",
+      "description": "لودر دسته‌ای (Batch) بندانگشتی‌ها از طریق /img-batch.php با IntersectionObserver، کش حافظه و صف fallback محدود"
     }
   ]
 }

@@ -45,6 +45,7 @@ $studioPayload = [
             'effective_price' => (int) $p['effective_price'],
             'total_stock' => (int) $p['total_stock'],
             'image_url' => (string) $p['image_url'],
+            'image_batch_key' => (string) ($p['image_batch_key'] ?? ''),
             'has_variants' => !empty($p['has_variants']),
             'tags' => array_map(static function (array $t): array {
                 return [
@@ -131,7 +132,11 @@ $studioPayload = [
                 </div>
 
                 <div class="box-shelf__grid" data-box-shelf-grid>
-                    <?php foreach ($catalog as $prod):
+                    <?php
+                    $initialBoxLimit = 16;
+                    $visibleCatalog = array_slice($catalog, 0, $initialBoxLimit);
+                    $remainingCatalogCount = max(0, count($catalog) - count($visibleCatalog));
+                    foreach ($visibleCatalog as $prod):
                         $pid = (int) $prod['id'];
                         $variants = $prod['variants'] ?? [];
                         $defaultVariant = null;
@@ -147,12 +152,15 @@ $studioPayload = [
                         $initialPrice = ($defaultVariant && $defaultVariant['price_override'] !== null)
                             ? (int) $defaultVariant['price_override']
                             : (int) $prod['effective_price'];
+                        $batchKey = (string) ($prod['image_batch_key'] ?? '');
+                        $imgSrc = $batchKey !== '' ? '/assets/img/placeholder-sock.svg' : (string) $prod['image_url'];
                     ?>
                         <article class="box-sock-card"
                                  data-box-card="<?= $pid ?>"
                                  data-cat-id="<?= (int) ($prod['category_id'] ?? 0) ?>">
                             <div class="box-sock-card__media">
-                                <img src="<?= e($prod['image_url']) ?>"
+                                <img src="<?= e($imgSrc) ?>"
+                                     <?= $batchKey !== '' ? 'data-ab-batch-src="' . e($batchKey) . '" data-ab-batch-fallback="' . e($prod['image_url']) . '"' : '' ?>
                                      alt="<?= e($prod['name']) ?>"
                                      loading="lazy"
                                      decoding="async"
@@ -190,6 +198,12 @@ $studioPayload = [
                             </div>
                         </article>
                     <?php endforeach; ?>
+                </div>
+
+                <div class="box-shelf__more" data-box-load-more-wrap<?= $remainingCatalogCount <= 0 ? ' hidden' : '' ?>>
+                    <button type="button" class="c-btn c-btn--outline c-btn--block" data-box-load-more>
+                        نمایش جوراب‌های بیشتر (<?= toPersianDigits((string) $remainingCatalogCount) ?> مورد دیگر)
+                    </button>
                 </div>
 
                 <p class="box-shelf__empty" data-box-empty-filter hidden>جورایی با این فیلتر پیدا نشد.</p>
