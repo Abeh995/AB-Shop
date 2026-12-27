@@ -15,7 +15,7 @@ foreach ($categories as $c) {
         'parent_id'       => $c['parent_id'] !== null ? (int) $c['parent_id'] : null,
         'description'     => $c['description'] ?? '',
         'image'           => $c['image'] ?? '',
-        'image_url'       => !empty($c['image']) ? mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $c['image'], 320) : '',
+        'image_url'       => !empty($c['image']) ? mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $c['image'], 320) : '',
         'sort_order'      => (int) $c['sort_order'],
         'is_active'       => (int) $c['is_active'],
         'product_count'   => (int) $c['product_count'],

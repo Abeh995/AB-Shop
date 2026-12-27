@@ -89,7 +89,7 @@ $totalItems = count($items);
             <tbody id="giftTableBody">
                 <?php foreach ($items as $idx => $it):
                     $id = (int)$it['id'];
-                    $img = !empty($it['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $it['image'], 320)) : '/assets/img/placeholder-sock.svg';
+                    $img = !empty($it['image']) ? e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $it['image'], 320)) : '/assets/img/placeholder-sock.svg';
                     $stockVal = (int)$it['stock'];
                     $salePrice = $it['post_order_price'] !== null ? (int)$it['post_order_price'] : null;
                     $margin = $it['margin_percent'];
@@ -214,7 +214,7 @@ $totalItems = count($items);
     <div class="gift-mobile-list" id="giftMobileList">
         <?php foreach ($items as $idx => $it):
             $id = (int)$it['id'];
-            $img = !empty($it['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $it['image'], 320)) : '/assets/img/placeholder-sock.svg';
+            $img = !empty($it['image']) ? e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $it['image'], 320)) : '/assets/img/placeholder-sock.svg';
             $stockVal = (int)$it['stock'];
             $salePrice = $it['post_order_price'] !== null ? (int)$it['post_order_price'] : null;
             $margin = $it['margin_percent'];

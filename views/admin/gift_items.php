@@ -12,7 +12,7 @@ foreach ($items as $it) {
         'name'              => $it['name'],
         'tagline'           => $it['tagline'] ?? '',
         'badge_text'        => $it['badge_text'] ?? '',
-        'image_url'         => !empty($it['image']) ? mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $it['image'], 320) : '/assets/img/placeholder-sock.svg',
+        'image_url'         => !empty($it['image']) ? mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $it['image'], 320) : '/assets/img/placeholder-sock.svg',
         'is_active'         => (int)$it['is_active'],
         'is_giftable'       => (int)$it['is_giftable'],
         'is_post_orderable' => (int)$it['is_post_orderable'],

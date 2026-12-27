@@ -553,7 +553,9 @@ function getTopProfitProducts(string $startDate, string $endDate, int $limit = 5
         $rev = (int) $r['total_revenue'];
         $profit = (int) $r['total_profit'];
         $margin = ($rev > 0) ? round(($profit / $rev) * 100, 1) : 0.0;
-        $imageUrl = !empty($r['product_image']) ? UPLOAD_URL . $r['product_image'] : '/assets/img/placeholder-sock.svg';
+        $imageUrl = !empty($r['product_image'])
+            ? mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $r['product_image'], 320)
+            : '/assets/img/placeholder-sock.svg';
 
         $results[] = [
             'product_id' => (int) $r['product_id'],
@@ -708,7 +710,9 @@ function getIncompleteCostProducts(string $startDate, string $endDate, int $limi
 
     $results = [];
     foreach ($rows as $r) {
-        $imageUrl = !empty($r['product_image']) ? UPLOAD_URL . $r['product_image'] : '/assets/img/placeholder-sock.svg';
+        $imageUrl = !empty($r['product_image'])
+            ? mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $r['product_image'], 320)
+            : '/assets/img/placeholder-sock.svg';
         $results[] = [
             'product_id' => (int) $r['product_id'],
             'product_name' => $r['product_name'],
@@ -1030,7 +1034,9 @@ function getInventoryValuationReport(): array
         if ($prodUnits > 0) {
             $itemProfit = $prodRetailVal - $prodCostVal;
             $itemMargin = ($prodRetailVal > 0) ? round(($itemProfit / $prodRetailVal) * 100, 1) : 0.0;
-            $imgUrl = !empty($p['image']) ? (UPLOAD_URL . $p['image']) : '/assets/img/placeholder-sock.svg';
+            $imgUrl = !empty($p['image'])
+                ? mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320)
+                : '/assets/img/placeholder-sock.svg';
 
             $productSummary = [
                 'id' => $pId,

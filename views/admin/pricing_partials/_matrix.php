@@ -29,7 +29,7 @@
                 $varCount = (int) ($p['variant_count'] ?? 0);
                 $stock = (int) ($p['total_stock'] ?? 0);
                 $margin = $p['margin_pct'];
-                $imgUrl = !empty($p['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320, '')) : '';
+                $imgUrl = !empty($p['image']) ? e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320, '')) : '';
                 $searchStr = mb_strtolower(trim($p['name'] . ' ' . ($p['sku'] ?? '') . ' ' . ($p['brand_name'] ?? '') . ' ' . ($p['category_name'] ?? '')));
             ?>
                 <tr class="pricing-item-row"
@@ -120,7 +120,7 @@
             $varCount = (int) ($p['variant_count'] ?? 0);
             $stock = (int) ($p['total_stock'] ?? 0);
             $margin = $p['margin_pct'];
-            $imgUrl = !empty($p['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320, '')) : '';
+            $imgUrl = !empty($p['image']) ? e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320, '')) : '';
             $searchStr = mb_strtolower(trim($p['name'] . ' ' . ($p['sku'] ?? '') . ' ' . ($p['brand_name'] ?? '') . ' ' . ($p['category_name'] ?? '')));
         ?>
             <article class="pricing-m-card"

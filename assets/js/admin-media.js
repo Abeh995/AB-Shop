@@ -499,7 +499,7 @@
                     <label class="ab-media-card__check" title="انتخاب">
                         <input type="checkbox" class="ab-media-select-cb" value="${id}" ${checked}>
                     </label>
-                    <img data-src="${AB.fmt.esc(thumbUrl)}" alt="" decoding="async">
+                    <img data-src="${AB.fmt.esc(thumbUrl)}"${item.batch_key ? ' data-batch-key="' + AB.fmt.esc(item.batch_key) + '"' : ''} alt="" decoding="async">
                     <div class="ab-media-card__img-fallback">
                         <span class="ab-media-card__img-fallback-label">خطا در بارگذاری</span>
                         <button type="button" class="ab-btn ab-btn--sm ab-btn--outline ab-media-img-retry">تلاش مجدد</button>

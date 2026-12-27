@@ -327,12 +327,10 @@ foreach ($orders as $o) {
                             <!-- Receipt Preview / Thumbnail -->
                             <td style="text-align:center;">
                                 <?php if ($hasReceipt): ?>
-                                    <div class="c2c-thumb-wrap" onclick="openInspectModal(<?= (int)$o['id'] ?>)" title="کلیک برای بازرسی و بزرگنمایی فیش">
-                                        <img src="/admin/order_receipt.php?id=<?= (int)$o['id'] ?>" class="c2c-thumb-img" alt="رسید">
-                                        <div class="c2c-thumb-overlay">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
-                                        </div>
-                                    </div>
+                                    <button type="button" class="ab-btn ab-btn--sm ab-btn--outline" onclick="openInspectModal(<?= (int)$o['id'] ?>)" title="کلیک برای بازرسی و بزرگنمایی فیش">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                                        <span>مشاهده فیش</span>
+                                    </button>
                                 <?php else: ?>
                                     <div class="c2c-no-receipt-chip">
                                         <span>فاقد فیش</span>

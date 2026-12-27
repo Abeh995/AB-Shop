@@ -192,20 +192,23 @@ function mediaResolveRelativePath(string $relativePath): ?array
 
 /**
  * Resolve lightweight thumbnail URL (-w320.webp / -w160.webp / -w480.webp) for a media asset.
- * Images that are already <= 320px wide or SVG are treated as already lightweight (has_thumb = true).
+/**
+ * Resolve a lightweight thumbnail URL for admin grids.
+ * Prefers static JPEG micro-thumbnail (-w320.jpg, zero PHP-FPM), then WebP variant (-w320/-w160/-w480,
+ * marked with batch_key for /img-batch.php). Images already <= 320px wide or SVG are lightweight.
  *
- * @return array{thumb_url: string, has_thumb: bool}
+ * @return array{thumb_url: string, has_thumb: bool, batch_key: string, is_static: bool}
  */
 function mediaResolveThumbInfo(string $relativePath, string $fallbackUrl, int $origWidth = 0): array
 {
     $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
     if ($ext === 'svg' || $ext === 'ico') {
-        return ['thumb_url' => $fallbackUrl, 'has_thumb' => true];
+        return ['thumb_url' => $fallbackUrl, 'has_thumb' => true, 'batch_key' => '', 'is_static' => true];
     }
 
     $resolved = mediaResolveRelativePath($relativePath);
     if (!$resolved) {
-        return ['thumb_url' => $fallbackUrl, 'has_thumb' => false];
+        return ['thumb_url' => $fallbackUrl, 'has_thumb' => false, 'batch_key' => '', 'is_static' => false];
     }
 
     $folders = mediaLibraryFolders();
@@ -216,6 +219,19 @@ function mediaResolveThumbInfo(string $relativePath, string $fallbackUrl, int $o
         $subDirRel = substr($resolved['subpath'], 0, $slashPos + 1);
     }
 
+    // 1. Prefer static JPEG micro-thumbnail (-w320.jpg) served directly by Nginx/Apache
+    $staticJpgName = mediaStaticThumbFilename($resolved['filename'], MEDIA_STATIC_THUMB_WIDTH);
+    $staticJpgAbs = $resolved['dir'] . $staticJpgName;
+    if (is_file($staticJpgAbs) && (int) @filesize($staticJpgAbs) > 0) {
+        return [
+            'thumb_url' => $folderUrl . $subDirRel . $staticJpgName,
+            'has_thumb' => true,
+            'batch_key' => '',
+            'is_static' => true,
+        ];
+    }
+
+    // 2. Fallback to WebP variant (eligible for /img-batch.php)
     foreach ([320, 160, 480] as $w) {
         $variantName = mediaVariantFilename($resolved['filename'], $w);
         $variantAbs = $resolved['dir'] . $variantName;
@@ -223,15 +239,17 @@ function mediaResolveThumbInfo(string $relativePath, string $fallbackUrl, int $o
             return [
                 'thumb_url' => $folderUrl . $subDirRel . $variantName,
                 'has_thumb' => true,
+                'batch_key' => ltrim($resolved['folder'] . '/' . $subDirRel . $variantName, '/'),
+                'is_static' => false,
             ];
         }
     }
 
     if ($origWidth > 0 && $origWidth <= 320) {
-        return ['thumb_url' => $fallbackUrl, 'has_thumb' => true];
+        return ['thumb_url' => $fallbackUrl, 'has_thumb' => true, 'batch_key' => '', 'is_static' => ($ext !== 'webp')];
     }
 
-    return ['thumb_url' => $fallbackUrl, 'has_thumb' => false];
+    return ['thumb_url' => $fallbackUrl, 'has_thumb' => false, 'batch_key' => '', 'is_static' => ($ext !== 'webp')];
 }
 
 /**
@@ -1243,6 +1261,7 @@ function getMediaLibraryData(array $filters = [], int $page = 1, int $perPage = 
                 'url'       => $fullUrl,
                 'thumb_url' => $thumbInfo['thumb_url'],
                 'has_thumb' => $thumbInfo['has_thumb'],
+                'batch_key' => $thumbInfo['batch_key'],
             ];
             if (!$thumbInfo['has_thumb']) {
                 $kpis['missing_thumbs_count']++;
@@ -1334,6 +1353,7 @@ function getMediaLibraryData(array $filters = [], int $page = 1, int $perPage = 
                     $row['url'] = $thumbCache[$rel]['url'];
                     $row['thumb_url'] = $thumbCache[$rel]['thumb_url'];
                     $row['has_thumb'] = $thumbCache[$rel]['has_thumb'];
+                    $row['batch_key'] = $thumbCache[$rel]['batch_key'];
                 } else {
                     $resolved = mediaResolveRelativePath($rel);
                     $fullUrl = $resolved ? $resolved['url'] : '/uploads/' . $rel;
@@ -1341,6 +1361,7 @@ function getMediaLibraryData(array $filters = [], int $page = 1, int $perPage = 
                     $row['url'] = $fullUrl;
                     $row['thumb_url'] = $thumbInfo['thumb_url'];
                     $row['has_thumb'] = $thumbInfo['has_thumb'];
+                    $row['batch_key'] = $thumbInfo['batch_key'];
                 }
             }
 

@@ -751,7 +751,7 @@
                     <span class="ab-badge ab-ai-badge" data-state="primary">ورودی اصلی AI</span>
                 </h3>
 
-                <?php $coverSrc = !empty($product['image']) ? (UPLOAD_URL . e($product['image'])) : ''; ?>
+                <?php $coverSrc = !empty($product['image']) ? e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $product['image'], 480)) : ''; ?>
                 <div style="text-align: center; margin-bottom: 14px;">
                     <div id="productCoverPreviewWrap" style="width: 100%; height: 220px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--color-border); background: #f9fafb; margin-bottom: 10px;" <?= $coverSrc === '' ? 'hidden' : '' ?>>
                         <img id="productCoverPreview" src="<?= $coverSrc ?>" data-initial-src="<?= $coverSrc ?>" alt="" style="width: 100%; height: 100%; object-fit: cover;">
@@ -798,7 +798,7 @@
                 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px;">
                     <?php foreach ($galleryImages as $img): ?>
                     <div style="border: 1px solid var(--color-border); border-radius: 8px; padding: 4px; background: #fff; text-align: center;">
-                        <img src="<?= UPLOAD_URL . e($img['image_path']) ?>" style="width: 100%; height: 70px; object-fit: cover; border-radius: 6px; display: block; margin-bottom: 4px;">
+                        <img src="<?= e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $img['image_path'], 320)) ?>" loading="lazy" decoding="async" style="width: 100%; height: 70px; object-fit: cover; border-radius: 6px; display: block; margin-bottom: 4px;">
                         <label style="display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.72rem; color: var(--color-danger); cursor: pointer;">
                             <input type="checkbox" name="delete_image_ids[]" value="<?= (int)$img['id'] ?>"> حذف
                         </label>

@@ -40,7 +40,7 @@
                         <span class="gift-label__hint">بهینه‌سازی خودکار WebP</span>
                     </label>
                     <div class="gift-current-img-box" id="studioCurrentImgWrap" <?= empty($activeEditItem['image']) ? 'hidden' : '' ?>>
-                        <img src="<?= !empty($activeEditItem['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $activeEditItem['image'], 320)) : '/assets/img/placeholder-sock.svg' ?>" id="studioPreviewImg" alt="پیش‌نمایش">
+                        <img src="<?= !empty($activeEditItem['image']) ? e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $activeEditItem['image'], 320)) : '/assets/img/placeholder-sock.svg' ?>" id="studioPreviewImg" alt="پیش‌نمایش">
                         <span>تصویر فعال (برای تغییر فایل جدید انتخاب کنید)</span>
                     </div>
                     <input type="file" name="image" id="studioImageInput" accept="image/*,.heic,.heif" data-optimize-image="giftitem" data-layout="compact" data-max-dimension="1600" data-default-quality="0.99">

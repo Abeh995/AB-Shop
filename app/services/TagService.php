@@ -109,8 +109,8 @@ class TagService
         $items = [];
         foreach ($rows as $r) {
             $imgUrl = '';
-            if (!empty($r['image']) && function_exists('mediaResolveVariantUrl')) {
-                $imgUrl = mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $r['image'], 160);
+            if (!empty($r['image']) && function_exists('mediaResolveStaticThumbUrl')) {
+                $imgUrl = mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $r['image'], 320);
             }
             $effectivePrice = ($r['discount_price'] !== null && (int)$r['discount_price'] > 0 && (int)$r['discount_price'] < (int)$r['price'])
                 ? (int)$r['discount_price']

@@ -45,7 +45,7 @@ $stockSub = ($metrics['low_stock_count'] > 0)
     // 4. Top Performer Hero Card
     if (!empty($metrics['top_performer'])) {
         $top = $metrics['top_performer'];
-        $topImg = !empty($top['image']) ? mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $top['image'], 320) : '/assets/img/placeholder-sock.svg';
+        $topImg = !empty($top['image']) ? mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $top['image'], 320) : '/assets/img/placeholder-sock.svg';
         $topSub = '<div class="gift-kpi-hero">'
             . '<img src="' . e($topImg) . '" alt="' . e($top['name']) . '" class="gift-kpi-hero__img">'
             . '<div class="gift-kpi-hero__meta">'

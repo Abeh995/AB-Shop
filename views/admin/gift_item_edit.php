@@ -27,7 +27,7 @@
             <label style="font-weight: 600;">تصویر آیتم</label>
             <?php if (!empty($item['image'])): ?>
                 <div style="width: 90px; height: 90px; border-radius: 8px; overflow: hidden; border: 1px solid var(--color-border); margin-bottom: 10px;">
-                    <img src="<?= e(UPLOAD_URL . $item['image']) ?>" alt="" style="width: 100%; height: 100%; object-fit: cover;">
+                    <img src="<?= e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $item['image'], 320)) ?>" alt="" loading="lazy" decoding="async" style="width: 100%; height: 100%; object-fit: cover;">
                 </div>
             <?php endif; ?>
             <input class="form-control" type="file" name="image" accept="image/*,.heic,.heif" data-optimize-image="giftitem" data-max-dimension="1600" data-default-quality="0.99">

@@ -11,7 +11,7 @@ $editName = (string) ($editingBg['name'] ?? '');
 $editType = (string) ($editingBg['type'] ?? 'gradient');
 $editColor = (string) ($editingBg['color_hex'] ?? '#f6f2eb');
 $editCss = (string) ($editingBg['css_value'] ?? 'radial-gradient(circle at 50% 42%, #ffffff 0%, #f4efe6 62%, #e8dfd1 100%)');
-$existingImageUrl = !empty($editingBg['image_path']) ? (UPLOAD_URL . ltrim((string) $editingBg['image_path'], '/')) : '';
+$existingImageUrl = !empty($editingBg['image_path']) ? mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, (string) $editingBg['image_path'], 320, '') : '';
 $editIsDefault = !empty($editingBg['is_default']);
 
 $studioSwatches = [

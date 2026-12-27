@@ -40,7 +40,7 @@ foreach ($catalog['items'] as $item) {
         'stock'          => (int)$item['effective_stock'],
         'is_active'      => (int)$item['is_active'],
         'is_featured'    => (int)$item['is_featured'],
-        'image_url'      => !empty($item['image']) ? UPLOAD_URL . e($item['image']) : '/assets/img/placeholder-sock.svg',
+        'image_url'      => !empty($item['image']) ? e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $item['image'], 320)) : '/assets/img/placeholder-sock.svg',
         'variants'       => $item['variants'] ?? [],
         'gallery_urls'   => array_values(array_filter($galleryUrls)),
     ];

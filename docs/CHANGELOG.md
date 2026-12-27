@@ -7,6 +7,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.58.4 — 2026-12-27
+
+### Admin Panel Image Delivery Optimization: Static Micro-Thumbnails, Batched Queue & Lazy Receipts
+
+- **Admin Services (`app/services/MediaLibraryService.php`, `app/services/OrderService.php`, `app/services/AccountingService.php`, `app/services/TagService.php`)**:
+  - Updated `mediaResolveThumbInfo()` to prefer static `-w320.jpg` (zero PHP-FPM) and expose `batch_key` + `is_static` for `/img-batch.php` fallback on WebP variants.
+  - Switched `OrderService` item `thumb_url` (preserving full `images[]` for gallery lightbox), `AccountingService` report `image_url` (3 read-only queries), and `TagService` `image_url` (replacing nonexistent `160` variant) to `mediaResolveStaticThumbUrl(..., 320)`.
+- **Admin Batched Image Queue (`assets/js/admin-media-picker.js`, `assets/js/admin-media.js`, `views/admin/media_partials/_grid.php`)**:
+  - Added `/img-batch.php` 12-item batching with in-memory `Map` cache and single-item fallback directly inside `window.ABMediaImgQueue` (preserving strict Admin/Client isolation).
+- **Admin Views (`views/admin/product_edit.php`, `views/admin/products.php`, `views/admin/gift_item_edit.php`, `views/admin/product_backgrounds.php`, `views/admin/card_to_card_payments.php`, `products_partials/*`, `pricing_partials/_matrix.php`, `gift_items*`, `categories*`)**:
+  - Eliminated raw `UPLOAD_URL` full-resolution thumbnail loads and switched `mediaResolveVariantUrl(..., 320)` to `mediaResolveStaticThumbUrl(..., 320)` across all admin tables, grids, drawers, and studios.
+  - Replaced eager `<img src="/admin/order_receipt.php?id=...">` tags on `card_to_card_payments.php` rows with a lightweight **مشاهده فیش** button so receipts load strictly on demand inside the inspect modal.
+
+---
+
 ## 1.58.3 — 2026-12-27
 
 ### Storefront Image Delivery Optimization: Static Micro-Thumbnails, Batched Proxy & Box Builder Pagination

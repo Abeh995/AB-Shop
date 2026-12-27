@@ -14,7 +14,7 @@
         <div class="prod-grid-cards">
             <?php foreach ($catalog['items'] as $p):
                 $pid = (int)$p['id'];
-                $img = !empty($p['image']) ? e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320)) : '/assets/img/placeholder-sock.svg';
+                $img = !empty($p['image']) ? e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $p['image'], 320)) : '/assets/img/placeholder-sock.svg';
                 $hasDiscount = !empty($p['discount_price']) && $p['discount_price'] < $p['price'];
                 $effStock = (int)$p['effective_stock'];
                 $stockState = $effStock === 0 ? 'danger' : ($effStock <= 3 ? 'warning' : 'success');

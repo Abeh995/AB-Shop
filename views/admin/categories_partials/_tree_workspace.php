@@ -106,7 +106,7 @@ $hasAnyHierarchy = !empty($hasChildrenMap);
 
                                 <?php if (!empty($c['image'])): ?>
                                     <div class="cat-thumb-box">
-                                        <img src="<?= e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $c['image'], 320)) ?>" class="cat-thumb-img" alt="<?= e($c['name']) ?>" loading="lazy" decoding="async">
+                                        <img src="<?= e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $c['image'], 320)) ?>" class="cat-thumb-img" alt="<?= e($c['name']) ?>" loading="lazy" decoding="async">
                                     </div>
                                 <?php else: ?>
                                     <div class="cat-node-icon <?= !$isRoot ? 'is-sub' : '' ?>" aria-hidden="true">
@@ -225,7 +225,7 @@ $hasAnyHierarchy = !empty($hasChildrenMap);
 
                             <?php if (!empty($c['image'])): ?>
                                 <div class="cat-thumb-box cat-thumb-box--lg">
-                                    <img src="<?= e(mediaResolveVariantUrl(UPLOAD_DIR, UPLOAD_URL, $c['image'], 320)) ?>" class="cat-thumb-img" alt="<?= e($c['name']) ?>" loading="lazy" decoding="async">
+                                    <img src="<?= e(mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $c['image'], 320)) ?>" class="cat-thumb-img" alt="<?= e($c['name']) ?>" loading="lazy" decoding="async">
                                 </div>
                             <?php else: ?>
                                 <div class="cat-node-icon cat-node-icon--lg <?= !$isRoot ? 'is-sub' : '' ?>" aria-hidden="true">

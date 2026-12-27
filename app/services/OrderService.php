@@ -1395,7 +1395,9 @@ class OrderService
                 $fullUrls[] = UPLOAD_URL . $r;
             }
             $it['images'] = !empty($fullUrls) ? $fullUrls : ['/assets/img/placeholder-sock.svg'];
-            $it['thumb_url'] = !empty($fullUrls) ? $fullUrls[0] : '/assets/img/placeholder-sock.svg';
+            $it['thumb_url'] = !empty($rawImgs)
+                ? mediaResolveStaticThumbUrl(UPLOAD_DIR, UPLOAD_URL, $rawImgs[0], 320)
+                : '/assets/img/placeholder-sock.svg';
         }
         unset($it);
 

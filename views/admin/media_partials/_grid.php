@@ -35,7 +35,8 @@
                         <label class="ab-media-card__check" title="انتخاب">
                             <input type="checkbox" class="ab-media-select-cb" value="<?= $id ?>">
                         </label>
-                        <img data-src="<?= e($item['thumb_url'] ?? $item['url']) ?>" alt="" decoding="async">
+                        <?php $batchKey = (string) ($item['batch_key'] ?? ''); ?>
+                        <img data-src="<?= e($item['thumb_url'] ?? $item['url']) ?>"<?= $batchKey !== '' ? ' data-batch-key="' . e($batchKey) . '"' : '' ?> alt="" decoding="async">
                         <div class="ab-media-card__img-fallback">
                             <span class="ab-media-card__img-fallback-label">خطا در بارگذاری</span>
                             <button type="button" class="ab-btn ab-btn--sm ab-btn--outline ab-media-img-retry">تلاش مجدد</button>

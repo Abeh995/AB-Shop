@@ -30,10 +30,75 @@
     // IntersectionObserver (rootMargin: 200px) + 1 retry after 600ms.
     // =========================================================================
     const imgQueue = (function () {
+        const BATCH_SIZE = 12;
+        const BATCH_DELAY_MS = 40;
+        const batchCache = new Map();
+        const batchPending = new Map(); // key -> Set<HTMLImageElement>
+        let batchTimer = null;
+
         const pending = [];
         const queuedSet = new WeakSet();
         let activeCount = 0;
         let observer = null;
+
+        function flushBatch() {
+            batchTimer = null;
+            if (!batchPending.size) return;
+
+            const keys = Array.from(batchPending.keys()).slice(0, BATCH_SIZE);
+            const sliceMap = new Map();
+            keys.forEach((k) => {
+                sliceMap.set(k, batchPending.get(k));
+                batchPending.delete(k);
+            });
+            if (batchPending.size) {
+                batchTimer = setTimeout(flushBatch, 120);
+            }
+
+            fetch('/img-batch.php?f=' + encodeURIComponent(keys.join(',')), {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' },
+            })
+                .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+                .then((data) => {
+                    const images = (data && data.ok && data.images) ? data.images : {};
+                    sliceMap.forEach((imgSet, key) => {
+                        const uri = images[key];
+                        if (uri) {
+                            if (batchCache.size >= 240) {
+                                const first = batchCache.keys().next().value;
+                                if (first !== undefined) batchCache.delete(first);
+                            }
+                            batchCache.set(key, uri);
+                            imgSet.forEach((img) => {
+                                if (!img.isConnected) return;
+                                img.src = uri;
+                                markLoaded(img);
+                            });
+                        } else {
+                            imgSet.forEach((img) => {
+                                if (img.isConnected) {
+                                    queuedSet.add(img);
+                                    pending.push(img);
+                                }
+                            });
+                        }
+                    });
+                    pump();
+                })
+                .catch(() => {
+                    sliceMap.forEach((imgSet) => {
+                        imgSet.forEach((img) => {
+                            if (img.isConnected) {
+                                queuedSet.add(img);
+                                pending.push(img);
+                            }
+                        });
+                    });
+                    pump();
+                });
+        }
 
         function maxConcurrent() {
             return window.innerWidth < 768 ? 4 : 6;
@@ -134,6 +199,22 @@
 
         function enqueue(img) {
             if (!img || !img.dataset.src || img.dataset.abLoaded === '1' || queuedSet.has(img)) {
+                return;
+            }
+            const batchKey = (img.dataset.batchKey || '').trim();
+            if (batchKey) {
+                if (batchCache.has(batchKey)) {
+                    img.src = batchCache.get(batchKey);
+                    markLoaded(img);
+                    return;
+                }
+                if (!batchPending.has(batchKey)) {
+                    batchPending.set(batchKey, new Set());
+                }
+                batchPending.get(batchKey).add(img);
+                if (batchTimer === null) {
+                    batchTimer = setTimeout(flushBatch, BATCH_DELAY_MS);
+                }
                 return;
             }
             queuedSet.add(img);
@@ -394,7 +475,7 @@
                     aria-pressed="${isSelected ? 'true' : 'false'}">
                 <span class="ab-picker__check" aria-hidden="true">✓</span>
                 <div class="ab-picker__thumb is-img-loading">
-                    <img data-src="${AB.fmt.esc(thumbUrl)}" alt="" decoding="async">
+                    <img data-src="${AB.fmt.esc(thumbUrl)}"${item.batch_key ? ' data-batch-key="' + AB.fmt.esc(item.batch_key) + '"' : ''} alt="" decoding="async">
                     <div class="ab-picker__img-fallback">
                         <span>خطا</span>
                         <span class="ab-picker__img-retry" role="button" tabindex="0">تلاش مجدد</span>
