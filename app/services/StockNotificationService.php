@@ -167,27 +167,37 @@ class StockNotificationService
             return ['ok' => false, 'error' => 'اطلاعات نامعتبر است.', 'subscribed' => false, 'count' => 0];
         }
 
-        $stmt = db()->prepare("UPDATE stock_notifications SET status = 'cancelled' WHERE customer_id = ? AND product_id = ? AND variant_id <=> ? AND status = 'pending'");
-        $stmt->execute([$customerId, $productId, $variantId]);
+        try {
+            $stmt = db()->prepare("UPDATE stock_notifications SET status = 'cancelled' WHERE customer_id = ? AND product_id = ? AND variant_id <=> ? AND status = 'pending'");
+            $stmt->execute([$customerId, $productId, $variantId]);
 
-        return [
-            'ok' => true,
-            'error' => null,
-            'subscribed' => false,
-            'count' => self::countPendingForTarget($productId, $variantId),
-        ];
+            return [
+                'ok' => true,
+                'error' => null,
+                'subscribed' => false,
+                'count' => self::countPendingForTarget($productId, $variantId),
+            ];
+        } catch (Throwable $e) {
+            error_log('StockNotificationService::unsubscribe error: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'خطا در لغو اطلاع‌رسانی.', 'subscribed' => false, 'count' => 0];
+        }
     }
 
     public static function countPendingForTarget(int $productId, ?int $variantId = null): int
     {
-        if ($variantId !== null) {
-            $stmt = db()->prepare("SELECT COUNT(*) FROM stock_notifications WHERE product_id = ? AND variant_id = ? AND status = 'pending'");
-            $stmt->execute([$productId, $variantId]);
+        try {
+            if ($variantId !== null) {
+                $stmt = db()->prepare("SELECT COUNT(*) FROM stock_notifications WHERE product_id = ? AND variant_id = ? AND status = 'pending'");
+                $stmt->execute([$productId, $variantId]);
+                return (int) $stmt->fetchColumn();
+            }
+            $stmt = db()->prepare("SELECT COUNT(*) FROM stock_notifications WHERE product_id = ? AND status = 'pending'");
+            $stmt->execute([$productId]);
             return (int) $stmt->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('StockNotificationService::countPendingForTarget error: ' . $e->getMessage());
+            return 0;
         }
-        $stmt = db()->prepare("SELECT COUNT(*) FROM stock_notifications WHERE product_id = ? AND status = 'pending'");
-        $stmt->execute([$productId]);
-        return (int) $stmt->fetchColumn();
     }
 
     /**
@@ -200,14 +210,18 @@ class StockNotificationService
             return $map;
         }
 
-        $stmt = db()->prepare("SELECT variant_id FROM stock_notifications WHERE customer_id = ? AND product_id = ? AND status = 'pending'");
-        $stmt->execute([$customerId, $productId]);
-        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $vid) {
-            if ($vid === null) {
-                $map['any'] = true;
-            } else {
-                $map['variants'][(int) $vid] = true;
+        try {
+            $stmt = db()->prepare("SELECT variant_id FROM stock_notifications WHERE customer_id = ? AND product_id = ? AND status = 'pending'");
+            $stmt->execute([$customerId, $productId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $vid) {
+                if ($vid === null) {
+                    $map['any'] = true;
+                } else {
+                    $map['variants'][(int) $vid] = true;
+                }
             }
+        } catch (Throwable $e) {
+            error_log('StockNotificationService::getCustomerSubscriptionMap error: ' . $e->getMessage());
         }
         return $map;
     }
@@ -222,16 +236,20 @@ class StockNotificationService
             return $result;
         }
 
-        $stmt = db()->prepare("SELECT variant_id, COUNT(*) AS cnt FROM stock_notifications WHERE product_id = ? AND status = 'pending' GROUP BY variant_id");
-        $stmt->execute([$productId]);
-        foreach ($stmt->fetchAll() as $row) {
-            $cnt = (int) $row['cnt'];
-            $result['total'] += $cnt;
-            if ($row['variant_id'] === null) {
-                $result['any'] = $cnt;
-            } else {
-                $result['variants'][(int) $row['variant_id']] = $cnt;
+        try {
+            $stmt = db()->prepare("SELECT variant_id, COUNT(*) AS cnt FROM stock_notifications WHERE product_id = ? AND status = 'pending' GROUP BY variant_id");
+            $stmt->execute([$productId]);
+            foreach ($stmt->fetchAll() as $row) {
+                $cnt = (int) $row['cnt'];
+                $result['total'] += $cnt;
+                if ($row['variant_id'] === null) {
+                    $result['any'] = $cnt;
+                } else {
+                    $result['variants'][(int) $row['variant_id']] = $cnt;
+                }
             }
+        } catch (Throwable $e) {
+            error_log('StockNotificationService::getProductWaitlistCounts error: ' . $e->getMessage());
         }
         return $result;
     }
@@ -245,19 +263,24 @@ class StockNotificationService
             return [];
         }
 
-        $stmt = db()->prepare("
-            SELECT sn.id, sn.product_id, sn.variant_id, sn.created_at,
-                   p.name AS product_name, p.slug AS product_slug, p.image AS product_image,
-                   p.price, p.discount_price,
-                   pv.size AS variant_size, pv.color AS variant_color, pv.price_override
-            FROM stock_notifications sn
-            JOIN products p ON p.id = sn.product_id
-            LEFT JOIN product_variants pv ON pv.id = sn.variant_id
-            WHERE sn.customer_id = ? AND sn.status = 'pending'
-            ORDER BY sn.created_at DESC
-        ");
-        $stmt->execute([$customerId]);
-        return $stmt->fetchAll();
+        try {
+            $stmt = db()->prepare("
+                SELECT sn.id, sn.product_id, sn.variant_id, sn.created_at,
+                       p.name AS product_name, p.slug AS product_slug, p.image AS product_image,
+                       p.price, p.discount_price,
+                       pv.size AS variant_size, pv.color AS variant_color, pv.price_override
+                FROM stock_notifications sn
+                JOIN products p ON p.id = sn.product_id
+                LEFT JOIN product_variants pv ON pv.id = sn.variant_id
+                WHERE sn.customer_id = ? AND sn.status = 'pending'
+                ORDER BY sn.created_at DESC
+            ");
+            $stmt->execute([$customerId]);
+            return $stmt->fetchAll();
+        } catch (Throwable $e) {
+            error_log('StockNotificationService::getCustomerActiveWaitlist error: ' . $e->getMessage());
+            return [];
+        }
     }
 
     /**
@@ -533,33 +556,38 @@ class StockNotificationService
      */
     public static function getDemandLeaderboard(string $search = '', int $limit = 50): array
     {
-        $where = ["sn.status = 'pending'"];
-        $params = [];
-        if ($search !== '') {
-            $where[] = "(p.name LIKE ? OR p.sku LIKE ? OR pv.size LIKE ? OR pv.color LIKE ?)";
-            $like = '%' . $search . '%';
-            array_push($params, $like, $like, $like, $like);
+        try {
+            $where = ["sn.status = 'pending'"];
+            $params = [];
+            if ($search !== '') {
+                $where[] = "(p.name LIKE ? OR p.sku LIKE ? OR pv.size LIKE ? OR pv.color LIKE ?)";
+                $like = '%' . $search . '%';
+                array_push($params, $like, $like, $like, $like);
+            }
+
+            $sql = "
+                SELECT sn.product_id, sn.variant_id,
+                       p.name AS product_name, p.slug AS product_slug, p.image AS product_image, p.stock AS product_stock,
+                       pv.size AS variant_size, pv.color AS variant_color, pv.stock AS variant_stock,
+                       (SELECT COUNT(*) FROM product_variants pv2 WHERE pv2.product_id = p.id) AS variant_count,
+                       (SELECT COALESCE(SUM(pv3.stock), 0) FROM product_variants pv3 WHERE pv3.product_id = p.id) AS total_variant_stock,
+                       COUNT(sn.id) AS waitlist_count,
+                       MAX(sn.created_at) AS last_requested_at
+                FROM stock_notifications sn
+                JOIN products p ON p.id = sn.product_id
+                LEFT JOIN product_variants pv ON pv.id = sn.variant_id
+                WHERE " . implode(' AND ', $where) . "
+                GROUP BY sn.product_id, sn.variant_id, p.name, p.slug, p.image, p.stock, pv.size, pv.color, pv.stock
+                ORDER BY waitlist_count DESC, last_requested_at DESC
+                LIMIT " . max(1, min(200, $limit));
+
+            $stmt = db()->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll();
+        } catch (Throwable $e) {
+            error_log('StockNotificationService::getDemandLeaderboard error: ' . $e->getMessage());
+            return [];
         }
-
-        $sql = "
-            SELECT sn.product_id, sn.variant_id,
-                   p.name AS product_name, p.slug AS product_slug, p.image AS product_image, p.stock AS product_stock,
-                   pv.size AS variant_size, pv.color AS variant_color, pv.stock AS variant_stock,
-                   (SELECT COUNT(*) FROM product_variants pv2 WHERE pv2.product_id = p.id) AS variant_count,
-                   (SELECT COALESCE(SUM(pv3.stock), 0) FROM product_variants pv3 WHERE pv3.product_id = p.id) AS total_variant_stock,
-                   COUNT(sn.id) AS waitlist_count,
-                   MAX(sn.created_at) AS last_requested_at
-            FROM stock_notifications sn
-            JOIN products p ON p.id = sn.product_id
-            LEFT JOIN product_variants pv ON pv.id = sn.variant_id
-            WHERE " . implode(' AND ', $where) . "
-            GROUP BY sn.product_id, sn.variant_id, p.name, p.slug, p.image, p.stock, pv.size, pv.color, pv.stock
-            ORDER BY waitlist_count DESC, last_requested_at DESC
-            LIMIT " . max(1, min(200, $limit));
-
-        $stmt = db()->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->fetchAll();
     }
 
     /**
@@ -567,71 +595,89 @@ class StockNotificationService
      */
     public static function getQueueList(array $filters = [], int $page = 1, int $perPage = 25): array
     {
-        $pdo = db();
-        $countsRow = $pdo->query("
-            SELECT
-                SUM(status = 'pending') AS pending_count,
-                SUM(status = 'notified') AS notified_count,
-                SUM(status = 'cancelled') AS cancelled_count
-            FROM stock_notifications
-        ")->fetch() ?: [];
-
-        $where = ['1=1'];
-        $params = [];
-
-        $status = $filters['status'] ?? '';
-        if (in_array($status, ['pending', 'notified', 'cancelled'], true)) {
-            $where[] = "sn.status = ?";
-            $params[] = $status;
-        }
-
-        $q = trim((string) ($filters['q'] ?? ''));
-        if ($q !== '') {
-            $where[] = "(p.name LIKE ? OR c.full_name LIKE ? OR c.phone LIKE ? OR c.email LIKE ?)";
-            $like = '%' . $q . '%';
-            array_push($params, $like, $like, $like, $like);
-        }
-
-        $whereSql = implode(' AND ', $where);
-        $countStmt = $pdo->prepare("
-            SELECT COUNT(*)
-            FROM stock_notifications sn
-            JOIN customers c ON c.id = sn.customer_id
-            JOIN products p ON p.id = sn.product_id
-            WHERE {$whereSql}
-        ");
-        $countStmt->execute($params);
-        $total = (int) $countStmt->fetchColumn();
-
         $page = max(1, $page);
-        $offset = ($page - 1) * $perPage;
-
-        $listStmt = $pdo->prepare("
-            SELECT sn.*,
-                   c.full_name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
-                   p.name AS product_name, p.slug AS product_slug, p.stock AS product_stock,
-                   pv.size AS variant_size, pv.color AS variant_color, pv.stock AS variant_stock
-            FROM stock_notifications sn
-            JOIN customers c ON c.id = sn.customer_id
-            JOIN products p ON p.id = sn.product_id
-            LEFT JOIN product_variants pv ON pv.id = sn.variant_id
-            WHERE {$whereSql}
-            ORDER BY sn.created_at DESC
-            LIMIT {$perPage} OFFSET {$offset}
-        ");
-        $listStmt->execute($params);
-
-        return [
-            'items' => $listStmt->fetchAll(),
-            'total' => $total,
+        $fallback = [
+            'items' => [],
+            'total' => 0,
             'page' => $page,
             'per_page' => $perPage,
-            'total_pages' => max(1, (int) ceil($total / $perPage)),
+            'total_pages' => 1,
             'stats' => [
-                'pending'   => (int) ($countsRow['pending_count'] ?? 0),
-                'notified'  => (int) ($countsRow['notified_count'] ?? 0),
-                'cancelled' => (int) ($countsRow['cancelled_count'] ?? 0),
+                'pending'   => 0,
+                'notified'  => 0,
+                'cancelled' => 0,
             ],
         ];
+
+        try {
+            $pdo = db();
+            $countsRow = $pdo->query("
+                SELECT
+                    SUM(status = 'pending') AS pending_count,
+                    SUM(status = 'notified') AS notified_count,
+                    SUM(status = 'cancelled') AS cancelled_count
+                FROM stock_notifications
+            ")->fetch() ?: [];
+
+            $where = ['1=1'];
+            $params = [];
+
+            $status = $filters['status'] ?? '';
+            if (in_array($status, ['pending', 'notified', 'cancelled'], true)) {
+                $where[] = "sn.status = ?";
+                $params[] = $status;
+            }
+
+            $q = trim((string) ($filters['q'] ?? ''));
+            if ($q !== '') {
+                $where[] = "(p.name LIKE ? OR c.full_name LIKE ? OR c.phone LIKE ? OR c.email LIKE ?)";
+                $like = '%' . $q . '%';
+                array_push($params, $like, $like, $like, $like);
+            }
+
+            $whereSql = implode(' AND ', $where);
+            $countStmt = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM stock_notifications sn
+                JOIN customers c ON c.id = sn.customer_id
+                JOIN products p ON p.id = sn.product_id
+                WHERE {$whereSql}
+            ");
+            $countStmt->execute($params);
+            $total = (int) $countStmt->fetchColumn();
+
+            $offset = ($page - 1) * $perPage;
+
+            $listStmt = $pdo->prepare("
+                SELECT sn.*,
+                       c.full_name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
+                       p.name AS product_name, p.slug AS product_slug, p.stock AS product_stock,
+                       pv.size AS variant_size, pv.color AS variant_color, pv.stock AS variant_stock
+                FROM stock_notifications sn
+                JOIN customers c ON c.id = sn.customer_id
+                JOIN products p ON p.id = sn.product_id
+                LEFT JOIN product_variants pv ON pv.id = sn.variant_id
+                WHERE {$whereSql}
+                ORDER BY sn.created_at DESC
+                LIMIT {$perPage} OFFSET {$offset}
+            ");
+            $listStmt->execute($params);
+
+            return [
+                'items' => $listStmt->fetchAll(),
+                'total' => $total,
+                'page' => $page,
+                'per_page' => $perPage,
+                'total_pages' => max(1, (int) ceil($total / $perPage)),
+                'stats' => [
+                    'pending'   => (int) ($countsRow['pending_count'] ?? 0),
+                    'notified'  => (int) ($countsRow['notified_count'] ?? 0),
+                    'cancelled' => (int) ($countsRow['cancelled_count'] ?? 0),
+                ],
+            ];
+        } catch (Throwable $e) {
+            error_log('StockNotificationService::getQueueList error: ' . $e->getMessage());
+            return $fallback;
+        }
     }
 }

@@ -20,7 +20,9 @@ function csrfField(): string
 // Check the token submitted by the form; halts the request if it's invalid
 function verifyCsrf(bool $forceJson = false): void
 {
-    $token = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
+    $token = is_string($_POST['csrf_token'] ?? null)
+        ? $_POST['csrf_token']
+        : (is_string($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null) ? $_SERVER['HTTP_X_CSRF_TOKEN'] : '');
     if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
         if ($forceJson || (function_exists('isStorefrontAjaxRequest') && isStorefrontAjaxRequest())) {
             $msg = 'نشست شما منقضی شده است؛ لطفاً صفحه را تازه‌سازی کنید.';

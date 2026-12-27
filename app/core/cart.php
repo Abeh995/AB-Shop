@@ -117,7 +117,11 @@ function cartClear(): void
     if (isCustomerLoggedIn()) {
         $cid = (int) $_SESSION['customer_id'];
         db()->prepare("DELETE FROM cart_items WHERE customer_id = ?")->execute([$cid]);
-        db()->prepare("DELETE FROM cart_boxes WHERE customer_id = ?")->execute([$cid]);
+        try {
+            db()->prepare("DELETE FROM cart_boxes WHERE customer_id = ?")->execute([$cid]);
+        } catch (Throwable $e) {
+            error_log('cartClear cart_boxes error: ' . $e->getMessage());
+        }
     }
     $_SESSION['cart'] = [];
     $_SESSION['cart_boxes'] = [];
@@ -133,9 +137,13 @@ function cartCount(): int
         $stmt->execute([$cid]);
         $baseCount += (int) $stmt->fetchColumn();
 
-        $bStmt = db()->prepare("SELECT COALESCE(SUM(quantity),0) FROM cart_boxes WHERE customer_id = ?");
-        $bStmt->execute([$cid]);
-        $baseCount += (int) $bStmt->fetchColumn();
+        try {
+            $bStmt = db()->prepare("SELECT COALESCE(SUM(quantity),0) FROM cart_boxes WHERE customer_id = ?");
+            $bStmt->execute([$cid]);
+            $baseCount += (int) $bStmt->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('cartCount cart_boxes error: ' . $e->getMessage());
+        }
     } else {
         foreach ($_SESSION['cart'] ?? [] as $item) {
             $baseCount += (int) ($item['qty'] ?? 0);
@@ -198,42 +206,47 @@ function cartAddBox(int $templateId, array $slotSelections, bool $giftWrap, stri
     $cleanGiftNote = (string) ($res['gift_note'] ?? '');
 
     if (isCustomerLoggedIn()) {
-        $customerId = (int) $_SESSION['customer_id'];
-        $pdo = db();
-        $findStmt = $pdo->prepare("
-            SELECT id, box_uuid, quantity
-            FROM cart_boxes
-            WHERE customer_id = ? AND template_id = ? AND selections_json = ? AND gift_wrap = ? AND COALESCE(gift_note, '') = ?
-            LIMIT 1
-        ");
-        $findStmt->execute([$customerId, $templateId, $selectionsJson, $cleanGiftWrap, $cleanGiftNote]);
-        $existing = $findStmt->fetch();
+        try {
+            $customerId = (int) $_SESSION['customer_id'];
+            $pdo = db();
+            $findStmt = $pdo->prepare("
+                SELECT id, box_uuid, quantity
+                FROM cart_boxes
+                WHERE customer_id = ? AND template_id = ? AND selections_json = ? AND gift_wrap = ? AND COALESCE(gift_note, '') = ?
+                LIMIT 1
+            ");
+            $findStmt->execute([$customerId, $templateId, $selectionsJson, $cleanGiftWrap, $cleanGiftNote]);
+            $existing = $findStmt->fetch();
 
-        if ($existing) {
-            $newQty = (int) $existing['quantity'] + $qty;
-            foreach ($res['unit_requirements'] as $req) {
-                if ($req['qty'] * $newQty > $req['stock']) {
-                    return ['ok' => false, 'error' => 'موجودی «' . $req['name'] . '» برای این تعداد باکس کافی نیست.'];
+            if ($existing) {
+                $newQty = (int) $existing['quantity'] + $qty;
+                foreach ($res['unit_requirements'] as $req) {
+                    if ($req['qty'] * $newQty > $req['stock']) {
+                        return ['ok' => false, 'error' => 'موجودی «' . $req['name'] . '» برای این تعداد باکس کافی نیست.'];
+                    }
                 }
+                $pdo->prepare("UPDATE cart_boxes SET quantity = ? WHERE id = ?")->execute([$newQty, $existing['id']]);
+                return ['ok' => true, 'error' => '', 'box_uuid' => $existing['box_uuid']];
             }
-            $pdo->prepare("UPDATE cart_boxes SET quantity = ? WHERE id = ?")->execute([$newQty, $existing['id']]);
-            return ['ok' => true, 'error' => '', 'box_uuid' => $existing['box_uuid']];
-        }
 
-        $boxUuid = bin2hex(random_bytes(16));
-        $pdo->prepare("
-            INSERT INTO cart_boxes (customer_id, box_uuid, template_id, selections_json, gift_wrap, gift_note, quantity)
-            VALUES (?,?,?,?,?,?,?)
-        ")->execute([
-            $customerId,
-            $boxUuid,
-            $templateId,
-            $selectionsJson,
-            $cleanGiftWrap,
-            $cleanGiftNote !== '' ? $cleanGiftNote : null,
-            $qty,
-        ]);
-        return ['ok' => true, 'error' => '', 'box_uuid' => $boxUuid];
+            $boxUuid = bin2hex(random_bytes(16));
+            $pdo->prepare("
+                INSERT INTO cart_boxes (customer_id, box_uuid, template_id, selections_json, gift_wrap, gift_note, quantity)
+                VALUES (?,?,?,?,?,?,?)
+            ")->execute([
+                $customerId,
+                $boxUuid,
+                $templateId,
+                $selectionsJson,
+                $cleanGiftWrap,
+                $cleanGiftNote !== '' ? $cleanGiftNote : null,
+                $qty,
+            ]);
+            return ['ok' => true, 'error' => '', 'box_uuid' => $boxUuid];
+        } catch (Throwable $e) {
+            error_log('cartAddBox error: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'قابلیت باکس سفارشی موقتاً در دسترس نیست.'];
+        }
     }
 
     // ---------- Guest: session ----------
@@ -280,8 +293,12 @@ function cartUpdateBoxQty(string $boxUuid, int $qty): void
     }
 
     if (isCustomerLoggedIn()) {
-        db()->prepare("UPDATE cart_boxes SET quantity = ? WHERE customer_id = ? AND box_uuid = ?")
-            ->execute([$qty, (int) $_SESSION['customer_id'], $boxUuid]);
+        try {
+            db()->prepare("UPDATE cart_boxes SET quantity = ? WHERE customer_id = ? AND box_uuid = ?")
+                ->execute([$qty, (int) $_SESSION['customer_id'], $boxUuid]);
+        } catch (Throwable $e) {
+            error_log('cartUpdateBoxQty error: ' . $e->getMessage());
+        }
         return;
     }
 
@@ -293,8 +310,12 @@ function cartUpdateBoxQty(string $boxUuid, int $qty): void
 function cartRemoveBox(string $boxUuid): void
 {
     if (isCustomerLoggedIn()) {
-        db()->prepare("DELETE FROM cart_boxes WHERE customer_id = ? AND box_uuid = ?")
-            ->execute([(int) $_SESSION['customer_id'], $boxUuid]);
+        try {
+            db()->prepare("DELETE FROM cart_boxes WHERE customer_id = ? AND box_uuid = ?")
+                ->execute([(int) $_SESSION['customer_id'], $boxUuid]);
+        } catch (Throwable $e) {
+            error_log('cartRemoveBox error: ' . $e->getMessage());
+        }
         return;
     }
 
@@ -556,9 +577,14 @@ function cartDetailsForCustomer(int $customerId): array
     $rowsStmt->execute([$customerId]);
     $rows = $rowsStmt->fetchAll();
 
-    $boxRowsStmt = db()->prepare("SELECT * FROM cart_boxes WHERE customer_id = ? ORDER BY added_at ASC");
-    $boxRowsStmt->execute([$customerId]);
-    $boxRows = $boxRowsStmt->fetchAll();
+    $boxRows = [];
+    try {
+        $boxRowsStmt = db()->prepare("SELECT * FROM cart_boxes WHERE customer_id = ? ORDER BY added_at ASC");
+        $boxRowsStmt->execute([$customerId]);
+        $boxRows = $boxRowsStmt->fetchAll();
+    } catch (Throwable $e) {
+        error_log('cartDetailsForCustomer cart_boxes error: ' . $e->getMessage());
+    }
 
     $items = [];
     $itemsSubtotal = 0;
@@ -694,58 +720,62 @@ function mergeGuestCartIntoCustomerCart(int $customerId): void
     }
 
     if (!empty($_SESSION['cart_boxes']) && is_array($_SESSION['cart_boxes'])) {
-        $pdo = db();
-        foreach ($_SESSION['cart_boxes'] as $entry) {
-            $templateId = (int) ($entry['template_id'] ?? 0);
-            $selections = $entry['selections'] ?? [];
-            $giftWrap = !empty($entry['gift_wrap']);
-            $giftNote = (string) ($entry['gift_note'] ?? '');
-            $guestQty = max(1, (int) ($entry['qty'] ?? 1));
+        try {
+            $pdo = db();
+            foreach ($_SESSION['cart_boxes'] as $entry) {
+                $templateId = (int) ($entry['template_id'] ?? 0);
+                $selections = $entry['selections'] ?? [];
+                $giftWrap = !empty($entry['gift_wrap']);
+                $giftNote = (string) ($entry['gift_note'] ?? '');
+                $guestQty = max(1, (int) ($entry['qty'] ?? 1));
 
-            $res = validateAndPriceBoxSelection($templateId, $selections, $giftWrap, $giftNote);
-            if (!$res['ok']) {
-                continue;
+                $res = validateAndPriceBoxSelection($templateId, $selections, $giftWrap, $giftNote);
+                if (!$res['ok']) {
+                    continue;
+                }
+
+                $canonicalSelections = [];
+                foreach ($res['slots'] as $s) {
+                    $canonicalSelections[] = [
+                        'slot_index' => (int) $s['slot_index'],
+                        'product_id' => (int) $s['product_id'],
+                        'variant_id' => $s['variant_id'] !== null ? (int) $s['variant_id'] : null,
+                    ];
+                }
+                $selectionsJson = json_encode($canonicalSelections, JSON_UNESCAPED_UNICODE);
+                $cleanGiftWrap = !empty($res['gift_wrap']) ? 1 : 0;
+                $cleanGiftNote = (string) ($res['gift_note'] ?? '');
+
+                $findStmt = $pdo->prepare("
+                    SELECT id, quantity
+                    FROM cart_boxes
+                    WHERE customer_id = ? AND template_id = ? AND selections_json = ? AND gift_wrap = ? AND COALESCE(gift_note, '') = ?
+                    LIMIT 1
+                ");
+                $findStmt->execute([$customerId, $templateId, $selectionsJson, $cleanGiftWrap, $cleanGiftNote]);
+                $existing = $findStmt->fetch();
+
+                if ($existing) {
+                    $pdo->prepare("UPDATE cart_boxes SET quantity = quantity + ? WHERE id = ?")
+                        ->execute([$guestQty, $existing['id']]);
+                } else {
+                    $boxUuid = (string) ($entry['box_uuid'] ?? bin2hex(random_bytes(16)));
+                    $pdo->prepare("
+                        INSERT INTO cart_boxes (customer_id, box_uuid, template_id, selections_json, gift_wrap, gift_note, quantity)
+                        VALUES (?,?,?,?,?,?,?)
+                    ")->execute([
+                        $customerId,
+                        $boxUuid,
+                        $templateId,
+                        $selectionsJson,
+                        $cleanGiftWrap,
+                        $cleanGiftNote !== '' ? $cleanGiftNote : null,
+                        $guestQty,
+                    ]);
+                }
             }
-
-            $canonicalSelections = [];
-            foreach ($res['slots'] as $s) {
-                $canonicalSelections[] = [
-                    'slot_index' => (int) $s['slot_index'],
-                    'product_id' => (int) $s['product_id'],
-                    'variant_id' => $s['variant_id'] !== null ? (int) $s['variant_id'] : null,
-                ];
-            }
-            $selectionsJson = json_encode($canonicalSelections, JSON_UNESCAPED_UNICODE);
-            $cleanGiftWrap = !empty($res['gift_wrap']) ? 1 : 0;
-            $cleanGiftNote = (string) ($res['gift_note'] ?? '');
-
-            $findStmt = $pdo->prepare("
-                SELECT id, quantity
-                FROM cart_boxes
-                WHERE customer_id = ? AND template_id = ? AND selections_json = ? AND gift_wrap = ? AND COALESCE(gift_note, '') = ?
-                LIMIT 1
-            ");
-            $findStmt->execute([$customerId, $templateId, $selectionsJson, $cleanGiftWrap, $cleanGiftNote]);
-            $existing = $findStmt->fetch();
-
-            if ($existing) {
-                $pdo->prepare("UPDATE cart_boxes SET quantity = quantity + ? WHERE id = ?")
-                    ->execute([$guestQty, $existing['id']]);
-            } else {
-                $boxUuid = (string) ($entry['box_uuid'] ?? bin2hex(random_bytes(16)));
-                $pdo->prepare("
-                    INSERT INTO cart_boxes (customer_id, box_uuid, template_id, selections_json, gift_wrap, gift_note, quantity)
-                    VALUES (?,?,?,?,?,?,?)
-                ")->execute([
-                    $customerId,
-                    $boxUuid,
-                    $templateId,
-                    $selectionsJson,
-                    $cleanGiftWrap,
-                    $cleanGiftNote !== '' ? $cleanGiftNote : null,
-                    $guestQty,
-                ]);
-            }
+        } catch (Throwable $e) {
+            error_log('cartMergeSessionToCustomer cart_boxes error: ' . $e->getMessage());
         }
         $_SESSION['cart_boxes'] = [];
     }

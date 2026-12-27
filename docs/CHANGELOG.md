@@ -7,6 +7,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.58.6 — 2026-12-27
+
+### Defensive Guards for Optional Tables & `X-CSRF-Token` Header Support
+
+- **CSRF (`app/core/csrf.php`)**: Accept `X-CSRF-Token` HTTP header fallback alongside `$_POST['csrf_token']` for AJAX/fetch requests.
+- **Cart (`app/core/cart.php`)**: Wrap `cart_boxes` queries in `try/catch (Throwable $e)` with `error_log()` so cart operations remain safe if migrations are pending.
+- **Stock Notifications (`app/services/StockNotificationService.php`)**: Wrap queue queries in `try/catch (Throwable $e)` returning safe empty fallbacks.
+
+---
+
 ## 1.58.5 — 2026-12-27
 
 ### Hotfix: Restore RGBA Transparency with Batched WebP Thumbnails & Clean Obsolete `-w*.jpg`
