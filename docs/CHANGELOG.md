@@ -7,6 +7,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.58.5 — 2026-12-27
+
+### Hotfix: Restore RGBA Transparency with Batched WebP Thumbnails & Clean Obsolete `-w*.jpg`
+
+- **Media Service (`app/services/MediaService.php`, `app/services/MediaLibraryService.php`)**:
+  - Removed `-w320.jpg` generation (JPEG strips alpha channel, creating solid white squares behind transparent sock images inside colored Product Background Studio cards).
+  - Updated `mediaResolveStaticThumb()` and `mediaResolveThumbInfo()` to prefer RGBA `-w320.webp` variants with full `uploads/`-relative `batch_key` (e.g. `products/...-w320.webp`), activating `/img-batch.php` batched loading across both storefront (`image-batch.js`) and admin (`ABMediaImgQueue`) while keeping ~6–10 KB payloads and 100% transparency.
+- **Cleanup (`admin/backfill_image_variants.php`)**:
+  - Added safe `cleanupObsoleteStaticJpgThumbs()` removing generated `-w\d+.jpg` files only when a sibling original source file exists, freeing disk space on live hosting with a single run.
+
+---
+
 ## 1.58.4 — 2026-12-27
 
 ### Admin Panel Image Delivery Optimization: Static Micro-Thumbnails, Batched Queue & Lazy Receipts

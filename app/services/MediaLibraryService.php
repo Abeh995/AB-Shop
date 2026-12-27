@@ -193,9 +193,9 @@ function mediaResolveRelativePath(string $relativePath): ?array
 /**
  * Resolve lightweight thumbnail URL (-w320.webp / -w160.webp / -w480.webp) for a media asset.
 /**
- * Resolve a lightweight thumbnail URL for admin grids.
- * Prefers static JPEG micro-thumbnail (-w320.jpg, zero PHP-FPM), then WebP variant (-w320/-w160/-w480,
- * marked with batch_key for /img-batch.php). Images already <= 320px wide or SVG are lightweight.
+ * Resolve a lightweight RGBA thumbnail URL for admin grids.
+ * Prefers WebP variants (-w320/-w160/-w480, preserving alpha transparency and marked with
+ * batch_key for /img-batch.php). Never selects lossy JPEG micro-thumbnails.
  *
  * @return array{thumb_url: string, has_thumb: bool, batch_key: string, is_static: bool}
  */
@@ -219,19 +219,7 @@ function mediaResolveThumbInfo(string $relativePath, string $fallbackUrl, int $o
         $subDirRel = substr($resolved['subpath'], 0, $slashPos + 1);
     }
 
-    // 1. Prefer static JPEG micro-thumbnail (-w320.jpg) served directly by Nginx/Apache
-    $staticJpgName = mediaStaticThumbFilename($resolved['filename'], MEDIA_STATIC_THUMB_WIDTH);
-    $staticJpgAbs = $resolved['dir'] . $staticJpgName;
-    if (is_file($staticJpgAbs) && (int) @filesize($staticJpgAbs) > 0) {
-        return [
-            'thumb_url' => $folderUrl . $subDirRel . $staticJpgName,
-            'has_thumb' => true,
-            'batch_key' => '',
-            'is_static' => true,
-        ];
-    }
-
-    // 2. Fallback to WebP variant (eligible for /img-batch.php)
+    // Prefer RGBA WebP variants (eligible for /img-batch.php)
     foreach ([320, 160, 480] as $w) {
         $variantName = mediaVariantFilename($resolved['filename'], $w);
         $variantAbs = $resolved['dir'] . $variantName;

@@ -220,18 +220,7 @@ function mediaGenerateVariants(
         $neededWidths[] = $w;
     }
 
-    // Check if static JPEG micro-thumbnail (-w320.jpg) is also needed
-    $needStaticJpg = false;
-    $staticThumbW = MEDIA_STATIC_THUMB_WIDTH;
-    if (function_exists('imagejpeg') && $origW > $staticThumbW) {
-        $jpgName = mediaStaticThumbFilename($safeRel, $staticThumbW);
-        $jpgPath = $dir . str_replace('/', DIRECTORY_SEPARATOR, $jpgName);
-        if ($force || !is_file($jpgPath) || filesize($jpgPath) === 0) {
-            $needStaticJpg = true;
-        }
-    }
-
-    if (empty($neededWidths) && !$needStaticJpg) {
+    if (empty($neededWidths)) {
         return ['ok' => true, 'created' => [], 'skipped' => $skipped, 'errors' => []];
     }
 
@@ -281,37 +270,6 @@ function mediaGenerateVariants(
         } else {
             @unlink($tmpPath);
             $errors[] = "Failed writing {$variantName}";
-        }
-    }
-
-    // Generate static JPEG micro-thumbnail (-w320.jpg) so Nginx/Apache serves it with zero PHP-FPM
-    if ($needStaticJpg && $staticThumbW < $srcW) {
-        $targetH = max(1, (int) round(($srcH * $staticThumbW) / $srcW));
-        $dstIm = imagecreatetruecolor($staticThumbW, $targetH);
-        if ($dstIm) {
-            $white = imagecolorallocate($dstIm, 255, 255, 255);
-            imagefilledrectangle($dstIm, 0, 0, $staticThumbW, $targetH, $white);
-            imagealphablending($dstIm, true);
-            imagecopyresampled($dstIm, $srcIm, 0, 0, 0, 0, $staticThumbW, $targetH, $srcW, $srcH);
-
-            $jpgName = mediaStaticThumbFilename($safeRel, $staticThumbW);
-            $jpgPath = $dir . str_replace('/', DIRECTORY_SEPARATOR, $jpgName);
-            $jpgDir = dirname($jpgPath);
-            if (!is_dir($jpgDir)) {
-                @mkdir($jpgDir, 0755, true);
-            }
-            $tmpJpg = $jpgDir . DIRECTORY_SEPARATOR . '.tmp_' . bin2hex(random_bytes(4)) . '_' . basename($jpgName);
-
-            $savedJpg = @imagejpeg($dstIm, $tmpJpg, MEDIA_STATIC_THUMB_QUALITY);
-            imagedestroy($dstIm);
-
-            if ($savedJpg && is_file($tmpJpg) && filesize($tmpJpg) > 0 && @rename($tmpJpg, $jpgPath)) {
-                @chmod($jpgPath, 0644);
-                $created[] = $jpgName;
-            } else {
-                @unlink($tmpJpg);
-                $errors[] = "Failed writing {$jpgName}";
-            }
         }
     }
 
@@ -570,8 +528,9 @@ function mediaResolveVariantUrl(
 }
 
 /**
- * Resolve a lightweight static thumbnail URL (-w320.jpg first so Nginx/Apache serves it
- * directly without PHP-FPM /img.php overhead), falling back to -w{preferred}.webp, then original.
+ * Resolve a lightweight RGBA thumbnail URL (-w{preferred}.webp first, marked with batch_key
+ * so both storefront and admin loaders fetch groups via /img-batch.php while preserving
+ * full alpha transparency). Never selects lossy JPEG micro-thumbnails.
  *
  * @return array{url: string, batch_key: string, is_static: bool}
  */
@@ -593,42 +552,37 @@ function mediaResolveStaticThumb(
         return ['url' => $fallbackUrl, 'batch_key' => '', 'is_static' => true];
     }
 
-    // 1. Prefer static JPEG micro-thumbnail (zero PHP-FPM)
-    $jpgName = mediaStaticThumbFilename($safeRel, MEDIA_STATIC_THUMB_WIDTH);
-    $jpgAbs = $dir . str_replace('/', DIRECTORY_SEPARATOR, $jpgName);
-    if (is_file($jpgAbs) && filesize($jpgAbs) > 0) {
-        return [
-            'url'       => $urlPrefix . $jpgName,
-            'batch_key' => '',
-            'is_static' => true,
-        ];
+    // Build uploads-relative folder prefix for /img-batch.php keys (e.g. "products/" or "branding/")
+    $batchPrefix = '';
+    if (preg_match('#/uploads/(.+)$#', rtrim($urlPrefix, '/'), $m)) {
+        $batchPrefix = rtrim($m[1], '/') . '/';
     }
 
-    // 2. Fallback to small WebP variant (eligible for /img-batch.php)
+    // 1. Prefer RGBA WebP variant (eligible for /img-batch.php)
     $webpName = mediaVariantFilename($safeRel, $preferredWidth);
     $webpAbs = $dir . str_replace('/', DIRECTORY_SEPARATOR, $webpName);
     if (is_file($webpAbs) && filesize($webpAbs) > 0) {
         return [
             'url'       => $urlPrefix . $webpName,
-            'batch_key' => $webpName,
+            'batch_key' => $batchPrefix . $webpName,
             'is_static' => false,
         ];
     }
 
-    // 3. Fallback to w320 WebP if preferred width wasn't available
+    // 2. Fallback to w320 RGBA WebP if preferred width wasn't available
     if ($preferredWidth !== MEDIA_STATIC_THUMB_WIDTH) {
         $w320Name = mediaVariantFilename($safeRel, MEDIA_STATIC_THUMB_WIDTH);
         $w320Abs = $dir . str_replace('/', DIRECTORY_SEPARATOR, $w320Name);
         if (is_file($w320Abs) && filesize($w320Abs) > 0) {
             return [
                 'url'       => $urlPrefix . $w320Name,
-                'batch_key' => $w320Name,
+                'batch_key' => $batchPrefix . $w320Name,
                 'is_static' => false,
             ];
         }
     }
 
-    // 4. Last resort: original file (skip batching because originals can be >100KB)
+    // 3. Last resort: original file (skip batching because originals can exceed 85KB)
     $ext = strtolower(pathinfo($safeRel, PATHINFO_EXTENSION));
     return [
         'url'       => $urlPrefix . $safeRel,
