@@ -6,15 +6,15 @@
  * notification dispatch logs, system PHP error parsing, and admin audit trail.
  *
  * Adheres to:
- * - DirectAdmin shared hosting constraints (200MB DB quota, 1500MB Disk quota).
+ * - Self-managed VPS / Docker soft budgets (1000MB DB budget, 5000MB uploads budget out of 20GB VPS disk).
  * - Layered architecture (Rule 7): controllers only call this service.
  * - Exception insulation: tests never crash host processes or abort execution.
  */
 
 class DiagnosticService
 {
-    public const DB_QUOTA_MB = 200;
-    public const DISK_QUOTA_MB = 1500;
+    public const DB_QUOTA_MB = 1000;
+    public const DISK_QUOTA_MB = 5000;
 
     /**
      * Compute comprehensive system health metrics (server, database, storage, clock).
@@ -118,7 +118,24 @@ class DiagnosticService
         $totalStorageMb = round($totalStorageBytes / 1024 / 1024, 2);
         $diskPercent = self::DISK_QUOTA_MB > 0 ? round(($totalStorageMb / self::DISK_QUOTA_MB) * 100, 1) : 0;
 
-        // 3. PHP & DirectAdmin Environment Checks
+        // Real VPS/container filesystem disk space (if disk_*_space functions are enabled)
+        $vpsDisk = null;
+        if (function_exists('disk_total_space') && function_exists('disk_free_space')) {
+            $diskTotal = @disk_total_space(APP_ROOT);
+            $diskFree = @disk_free_space(APP_ROOT);
+            if (is_numeric($diskTotal) && is_numeric($diskFree) && $diskTotal > 0) {
+                $diskUsed = max(0, (float) $diskTotal - (float) $diskFree);
+                $gb = 1024 * 1024 * 1024;
+                $vpsDisk = [
+                    'total_gb' => round((float) $diskTotal / $gb, 2),
+                    'free_gb'  => round((float) $diskFree / $gb, 2),
+                    'used_gb'  => round($diskUsed / $gb, 2),
+                    'percent'  => round(($diskUsed / (float) $diskTotal) * 100, 1),
+                ];
+            }
+        }
+
+        // 3. PHP & Container Environment Checks
         $webpSupported = function_exists('imagewebp') && function_exists('imagecreatefromwebp');
         $extensions = [
             'pdo_mysql' => extension_loaded('pdo_mysql'),
@@ -179,6 +196,7 @@ class DiagnosticService
                 'total_mb'     => $totalStorageMb,
                 'quota_mb'     => self::DISK_QUOTA_MB,
                 'percent'      => $diskPercent,
+                'vps_disk'     => $vpsDisk,
                 'directories'  => $dirStats,
             ],
             'php' => $phpInfo,

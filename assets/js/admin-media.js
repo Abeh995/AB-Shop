@@ -11,7 +11,7 @@
     const page = document.getElementById('abMediaPage');
     if (!page) return;
 
-    const QUOTA_BYTES = 1610612736; // 1.5 GB shared hosting quota
+    const QUOTA_BYTES = 5368709120; // 5 GB soft media budget (VPS)
 
     const grid = document.getElementById('abMediaGrid');
     const gridWrap = document.getElementById('abMediaGridWrap');
@@ -455,7 +455,7 @@
         }
 
         const pct = Math.min(100, Math.round(((Number(kpis.total_bytes || 0) / QUOTA_BYTES) * 1000)) / 10);
-        if (quotaTextEl) quotaTextEl.textContent = AB.fmt.faDigits(pct) + '٪ از ۱.۵ GB';
+        if (quotaTextEl) quotaTextEl.textContent = AB.fmt.faDigits(pct) + '٪ از ۵ GB';
         if (quotaProgEl) {
             quotaProgEl.value = pct;
             quotaProgEl.classList.toggle('is-warn', pct >= 65 && pct < 85);

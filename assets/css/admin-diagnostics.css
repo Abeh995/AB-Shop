@@ -1,6 +1,6 @@
 /**
  * AB-Socks Admin Diagnostics & Health Studio Styles (admin-diagnostics.css)
- * DirectAdmin Host Resource Gauges, Bento Health Cards & Real-Time Log Studio.
+ * VPS / Docker Resource Gauges, Bento Health Cards & Real-Time Log Studio.
  */
 
 :root {
@@ -272,6 +272,16 @@
     height: 100%;
     border-radius: var(--diag-radius-pill);
     transition: width 0.3s ease;
+}
+
+.diag-vps-disk-meta {
+    margin-top: 8px;
+    font-size: 0.78rem;
+    color: var(--diag-text-muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
 .diag-gauge-bar.safe {

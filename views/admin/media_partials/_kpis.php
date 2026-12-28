@@ -15,8 +15,8 @@ if ($totalBytes <= 0) {
     $formattedSize = toPersianDigits(number_format($unitVal, $unitIdx === 0 ? 0 : 1)) . ' ' . $byteUnits[$unitIdx];
 }
 
-// Shared hosting disk quota: 1.5 GB (1536 MB)
-$quotaBytes = 1610612736;
+// Self-managed VPS soft media budget: 5 GB (5120 MB out of 20 GB total VPS disk)
+$quotaBytes = 5368709120;
 $quotaPct = min(100, round(($totalBytes / $quotaBytes) * 100, 1));
 $quotaTone = $quotaPct >= 85 ? 'is-danger' : ($quotaPct >= 65 ? 'is-warn' : '');
 ?>
@@ -28,10 +28,10 @@ $quotaTone = $quotaPct >= 85 ? 'is-danger' : ($quotaPct >= 65 ? 'is-warn' : '');
     <div class="ab-media-kpi">
         <div class="ab-media-row-between">
             <span class="ab-media-kpi__label">حجم کل مصرفی</span>
-            <span class="ab-media-kpi__quota-text" id="kpiQuotaText"><?= e(toPersianDigits((string) $quotaPct)) ?>٪ از ۱.۵ GB</span>
+            <span class="ab-media-kpi__quota-text" id="kpiQuotaText"><?= e(toPersianDigits((string) $quotaPct)) ?>٪ از ۵ GB</span>
         </div>
         <strong class="ab-media-kpi__val" id="kpiTotalSize"><?= e($formattedSize) ?></strong>
-        <progress class="ab-media-quota-bar <?= e($quotaTone) ?>" id="kpiQuotaProgress" value="<?= e((string) $quotaPct) ?>" max="100" aria-label="سهمیه فضای دیسک ۱.۵ گیگابایت"></progress>
+        <progress class="ab-media-quota-bar <?= e($quotaTone) ?>" id="kpiQuotaProgress" value="<?= e((string) $quotaPct) ?>" max="100" aria-label="سهمیه فضای دیسک ۵ گیگابایت"></progress>
     </div>
     <div class="ab-media-kpi <?= $orphanCount > 0 ? 'ab-media-kpi--warn' : '' ?>">
         <span class="ab-media-kpi__label">تصاویر بلااستفاده (یتیم)</span>

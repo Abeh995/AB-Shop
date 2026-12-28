@@ -24,7 +24,7 @@
 
                 <div class="ab-reorg__step">
                     <strong>مرحله ۲: اجرای دسته‌ای (Batch)</strong>
-                    <p class="ab-media-muted-sm">هر دسته حداکثر ۱۰ فایل را منتقل می‌کند تا محدودیت زمانی هاست اشتراکی هرگز رد نشود.</p>
+                    <p class="ab-media-muted-sm">هر دسته حداکثر ۱۰ فایل را منتقل می‌کند تا پردازش بدون وقفه و خطای تایم‌اوت انجام شود.</p>
                     <div class="ab-media-row-gap">
                         <button type="button" class="ab-btn ab-btn--primary" id="abReorgRunBtn" disabled>شروع سازماندهی</button>
                         <button type="button" class="ab-btn ab-btn--outline" id="abReorgStopBtn" hidden>توقف</button>

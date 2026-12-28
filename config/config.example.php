@@ -19,4 +19,7 @@ define('UPLOAD_DIR', __DIR__ . '/../uploads/products/');
 define('UPLOAD_URL', '/uploads/products/');
 define('MAX_UPLOAD_SIZE', 2 * 1024 * 1024);
 
+// Optional outbound HTTP proxy for Gemini API (e.g. Docker vpn-proxy sidecar: http://vpn-proxy:10809)
+define('GEMINI_PROXY_URL', '');
+
 date_default_timezone_set('Asia/Tehran');

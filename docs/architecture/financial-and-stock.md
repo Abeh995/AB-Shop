@@ -48,7 +48,7 @@ Overselling the last unit during simultaneous checkout attempts is strictly prev
   - Aggregates real-time Bento KPI metrics (`getAdminOrderStats()`) and status breakdown counts (`getAdminStatusCounts()`).
   - Transactional status transitions (`updateOrderStatus()`, `bulkUpdateStatus()`) triggering automatic customer SMS notifications via `dispatchSmsEvent()` (`order_shipped`, `order_delivered`, `order_cancelled`).
   - Postal shipment tracking (`updateTrackingCode()`) persisting courier barcodes into `orders.tracking_code` (Migration 017).
-  - Defensive migration feature detection (`hasTrackingCodeColumn()`) guaranteeing compatibility across DirectAdmin shared hosting before manual phpMyAdmin execution.
+  - Defensive migration feature detection (`hasTrackingCodeColumn()`) guaranteeing graceful behavior before a sequential SQL migration is applied.
   - Responsive order detail hydration (`getOrder()`, `getOrderItemsWithGallery()`) resolving batch multi-image product galleries and decoupling database queries from presentation controllers.
 
 ### GiftService (`app/services/GiftService.php`)

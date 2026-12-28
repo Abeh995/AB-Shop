@@ -6,7 +6,7 @@ This document details the client-side image optimization architecture, serverles
 
 ## 1. Client-Side Image Optimizer Pipeline
 
-Shared-hosting plans face severe PHP memory limits (`memory_limit = 128M` or `256M`) and CPU throttling. Processing raw photos from modern smartphones (48-megapixel JPEGs or 30-40 MB files) on the server frequently triggers PHP fatal out-of-memory errors.
+Constrained PHP containers (`mem_limit: 192m`) and mobile upload connections should not waste memory/CPU decoding massive raw smartphone photos (48-megapixel JPEGs or 30–40 MB files) on the server.
 
 ### Browser-First Compression (`assets/js/admin-image-optimizer.js`)
 All image resizing, metadata stripping, and format conversion occur **entirely inside the admin's browser** prior to form submission:
@@ -52,35 +52,9 @@ To avoid serving 1600px master images into 40px–300px storefront slots while p
 
 ---
 
-## 3. WebP Delivery Architecture (`img.php`)
+## 3. WebP Delivery Architecture (Native Apache & Legacy `img.php`)
 
-To circumvent Apache/Nginx MIME table gaps on DirectAdmin shared hosting:
-
-```
-[Browser Request: /uploads/products/product-1-main-abc.webp]
-                       │
-                       ▼
-              [.htaccess Rewrite]
-                       │
-                       ▼
-            [/img.php?f=/uploads/...]
-                       │
-         ┌─────────────┴─────────────┐
-         ▼                           ▼
-[File exists & valid?]       [ETag matches?]
-   YES: Continue                YES: HTTP 304 Not Modified
-         │
-         ▼
-[Headers Emitted]:
-  - Content-Type: image/webp
-  - Cache-Control: public, max-age=31536000, immutable
-  - ETag: "hash-timestamp"
-         │
-         ▼
-[Binary Stream via readfile()]
-```
-
-Native images (JPG, PNG, GIF, SVG) are served directly by the web server without invoking PHP.
+Under `php:8.2-apache`, `.webp` assets in `uploads/` are served natively by Apache with `Content-Type: image/webp` and zero PHP overhead. The legacy `img.php` endpoint remains in the repository for backwards compatibility (validating paths via `realpath`, emitting `Content-Type: image/webp`, 1-year `Cache-Control`, and `ETag`/`304 Not Modified`). Native images (WebP, JPG, PNG, GIF, SVG) are served directly by the web server.
 
 ---
 

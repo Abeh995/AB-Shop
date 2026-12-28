@@ -10,7 +10,7 @@ This document describes the request lifecycle, lightweight routing, directory la
 /
 ├── index.php                  # Public front controller (routes public requests)
 ├── install.php                # Single-use web-based admin installer
-├── img.php                    # Lightweight WebP image streaming proxy
+├── img.php                    # Legacy WebP streaming proxy (kept for backwards compatibility)
 ├── .htaccess                  # Root rewrite rules, HTTPS enforcement, and security headers
 │
 ├── config/                    # Application secrets (protected by .htaccess Deny)
@@ -79,21 +79,23 @@ The client interface is structured around 5 core hubs, accessible via the deskto
 
 ---
 
-## 3. Web Server & DirectAdmin Shared-Hosting Architecture
+## 3. Web Server, Docker Stack & Selective Proxy Architecture
 
-### Nginx + Apache Backend Setup
-The production server uses DirectAdmin with **Nginx as a reverse proxy** handling static file delivery in front of **Apache (with PHP-FPM)** executing PHP scripts.
+### Caddy + `php:8.2-apache` + MariaDB 10.11 Setup
+The production stack under `/srv/stacks/absocks` runs **Caddy (`caddy:2-alpine`)** as the HTTPS reverse proxy (automatic Let's Encrypt TLS and `X-Forwarded-Proto`) in front of **`absocks-web` (`php:8.2-apache`, `mem_limit: 192m`, OPcache enabled)** and **`absocks-db` (`mariadb:10.11`, `mem_limit: 192m`, `innodb_buffer_pool_size=64M`)**.
 
 ### `.htaccess` Invariant Rules
-DirectAdmin configures Apache with strict `AllowOverride` limits. The following rules are mandatory:
-- **Forbidden Directives**: Directives such as `Options -ExecCGI`, `php_flag`, `ForceType`, or nested `<IfModule>` blocks inside `<FilesMatch>` cause Apache to immediately fail with **500 Internal Server Error**.
+Keep `.htaccess` rules clean and standard:
 - **`uploads/.htaccess` Policy**: Kept minimal with only script execution blocking (`<FilesMatch "\.(php|php[3-8]?|phtml|pl|py|cgi|asp|sh)$"> Require all denied </FilesMatch>`) and `Options -Indexes`.
+- Avoid exotic directives (`Options -ExecCGI`, `php_flag`, `ForceType`) so both Docker Apache and local dev environments stay consistent.
 
-### WebP Proxy Delivery via `/img.php`
-- Shared hosting server MIME tables frequently lack the `image/webp` MIME definition. Combined with the `X-Content-Type-Options: nosniff` security header, modern browsers refuse to render WebP images served as `application/octet-stream`.
-- **Solution**: The root `.htaccess` routes requests for `.webp` files in `uploads/` to `/img.php?f=/uploads/$1` (the leading slash is mandatory for PHP-FPM compatibility).
-- **Behavior of `img.php`**: Validates file path against directory traversal (`realpath`), enforces `Content-Type: image/webp`, sends 1-year browser cache headers (`Cache-Control: public, max-age=31536000, immutable`), and handles conditional GET requests (`ETag` and `304 Not Modified`).
-- Standard images (JPG, PNG, GIF, SVG) bypass PHP and are served directly by the web server at maximum speed.
+### Native WebP Delivery (and Legacy `/img.php`)
+- `php:8.2-apache` natively serves `.webp` files with `Content-Type: image/webp`, so root `.htaccess` no longer rewrites `.webp` requests to `/img.php`.
+- `img.php` remains in the repository for legacy compatibility (validates path via `realpath`, sets `Content-Type: image/webp`, 1-year `Cache-Control`, `ETag`/`304`), while all static images (WebP, JPG, PNG, GIF, SVG) are served directly by Apache without invoking PHP.
+
+### Selective Internal Proxy (`vpn-proxy` on `vpn_net`)
+- Container `vpn-proxy` (`teddysun/xray:latest`, `mem_limit: 64m`) exposes internal HTTP/SOCKS5 ports on `vpn_net` and `127.0.0.1:10808/10809` without `TUN` mode or OS-wide routing changes.
+- Only **Gemini AI** (`GEMINI_PROXY_URL=http://vpn-proxy:10809`) and planned **Telegram Bot / Mini App** integrations use `vpn-proxy`; **Zarinpal**, **FarazSMS**, **Caddy**, **SSH**, and normal web traffic remain 100% direct. Global `http_proxy`/`https_proxy` variables are never set.
 
 ---
 
@@ -101,7 +103,7 @@ DirectAdmin configures Apache with strict `AllowOverride` limits. The following 
 
 The database layer is managed through a lightweight PDO singleton in `app/core/db.php`:
 - **Singleton Connection**: `db()` returns a shared `PDO` instance configured with `ATTR_ERRMODE => ERRMODE_EXCEPTION` and `ATTR_DEFAULT_FETCH_MODE => FETCH_ASSOC`.
-- **Dynamic Timezone Synchronization**: Shared hosts typically run MySQL in `UTC`, while PHP defaults to `Asia/Tehran` (`UTC+3:30`). Without synchronization, database timestamps (`CURRENT_TIMESTAMP`) differ by 3.5 hours from PHP's `time()`, causing rate limits and token expiry checks to fail.
+- **Dynamic Timezone Synchronization**: MariaDB/MySQL containers may run in `UTC`, while PHP defaults to `Asia/Tehran` (`UTC+3:30`). Without synchronization, database timestamps (`CURRENT_TIMESTAMP`) differ by 3.5 hours from PHP's `time()`, causing rate limits and token expiry checks to fail.
 - **Fix**: Upon PDO connection, `db()` calculates PHP's current timezone offset and immediately executes `SET time_zone = '+HH:MM'` on the MySQL session, ensuring complete synchronization.
 
 ---
@@ -123,11 +125,11 @@ The email subsystem operates on two distinct layers:
 
 ## 6. System Diagnostics, Host Health & Unified Log Studio (`DiagnosticService.php`)
 
-To guarantee long-term stability and observability on DirectAdmin shared hosting without requiring SSH or cPanel access, the diagnostics subsystem was consolidated into a unified service:
-1. **Shared Hosting Quota Monitoring**:
-   - DirectAdmin imposes strict hardware ceilings: **200 MB database quota** and **1.5 GB disk storage**.
+To guarantee long-term stability and observability on the 1 GB RAM VPS directly from the admin panel, the diagnostics subsystem was consolidated into a unified service:
+1. **VPS Storage & Database Quota Monitoring**:
+   - Tracks soft operational budgets (**1 GB soft database budget** and **5 GB soft uploads/app budget** within the 20 GB VPS disk).
    - `DiagnosticService::getServerHealthMetrics()` measures live database size using `information_schema.TABLES` and tracks recursive byte counts across all upload directories (`products`, `branding`, `card_to_card`, `expenses`, `tmp`).
-   - Visual progress gauges provide early warnings before storage limits trigger hosting account suspensions.
+   - Visual progress gauges provide early warnings before storage usage approaches the 20 GB VPS disk budget.
 2. **Server Environment & Invariant Auditing**:
    - Real-time audit of PHP runtime constraints (`memory_limit`, `upload_max_filesize`, `max_execution_time`).
    - Validates existence and functioning of critical PHP extensions: `pdo_mysql`, `curl`, `mbstring`, `gd` (specifically `imagewebp` for WebP generation), `openssl`, and `imap`.
@@ -183,6 +185,6 @@ To ensure maximum organic search visibility and full discoverability across mode
    - Injects `<link rel="preload" as="image" href="..." type="image/webp" fetchpriority="high">` for the hero product image, eliminating Largest Contentful Paint delays.
    - Enforces standardized Open Graph social share dimensions (1200x630).
 4. **GEO Rate Protection & AI Agent Manifest (`app/controllers/site/llms.php`, `.well-known/`)**:
-   - `/llms.txt` and `/llms-full.txt` serve high-density Markdown catalogs for AI engines with conditional GET support (`ETag` and `HTTP 304 Not Modified`) plus `Cache-Control` headers, protecting shared hosting bandwidth.
+   - `/llms.txt` and `/llms-full.txt` serve high-density Markdown catalogs for AI engines with conditional GET support (`ETag` and `HTTP 304 Not Modified`) plus `Cache-Control` headers, protecting VPS bandwidth (`100 GB/month`).
    - Deploys `.well-known/ai-plugin.json` and `.well-known/openapi.yaml` for autonomous AI agents to query live stock and product specs programmatically.
 

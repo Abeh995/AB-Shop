@@ -11,7 +11,7 @@
  * 5) Load services (app/services) — payment gateway, SMS, coupons
  */
 
-define('APP_VERSION', '1.59.0');
+define('APP_VERSION', '1.60.0');
 define('APP_ROOT', dirname(__DIR__));
 
 // ---------- Secure session settings, applied before the session starts ----------
@@ -59,6 +59,11 @@ if (!defined('EXPENSE_UPLOAD_DIR')) {
 }
 if (!defined('EXPENSE_UPLOAD_URL')) {
     define('EXPENSE_UPLOAD_URL', dirname(rtrim(UPLOAD_URL, '/')) . '/expenses/');
+}
+
+// Optional outbound HTTP proxy for Gemini API (e.g. http://vpn-proxy:10809 on self-hosted VPS).
+if (!defined('GEMINI_PROXY_URL')) {
+    define('GEMINI_PROXY_URL', '');
 }
 
 // ---------- Core ----------

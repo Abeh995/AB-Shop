@@ -23,7 +23,7 @@ $diskBarClass = ($storage['percent'] ?? 0) > 85 ? 'crit' : (($storage['percent']
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
                         <span>سهمیه پایگاه داده (MySQL Quota)</span>
                     </h3>
-                    <p class="diag-card-desc">سقف مجاز هاست اشتراکی: ۲۰۰ مگابایت (دایرکت‌ادمین)</p>
+                    <p class="diag-card-desc">سقف بودجه نرم دیتابیس در سرور VPS: ۱۰۰۰ مگابایت (۱ گیگابایت)</p>
                 </div>
                 <span class="diag-badge <?= $dbBarClass === 'safe' ? 'success' : ($dbBarClass === 'warn' ? 'warning' : 'danger') ?>">
                     <?= toPersianDigits((float)($db['percent'] ?? 0)) ?>٪ مصرف
@@ -33,7 +33,7 @@ $diskBarClass = ($storage['percent'] ?? 0) > 85 ? 'crit' : (($storage['percent']
                 <div class="diag-gauge-wrap">
                     <div class="diag-gauge-info">
                         <span style="font-weight:700;">حجم مصرفی فعلی: <?= toPersianDigits(number_format((float)($db['size_mb'] ?? 0), 2)) ?> مگابایت</span>
-                        <span style="color:var(--diag-text-muted);">سقف: <?= toPersianDigits((int)($db['quota_mb'] ?? 200)) ?> مگابایت</span>
+                        <span style="color:var(--diag-text-muted);">سقف: <?= toPersianDigits((int)($db['quota_mb'] ?? 1000)) ?> مگابایت</span>
                     </div>
                     <div class="diag-gauge-track">
                         <div class="diag-gauge-bar <?= $dbBarClass ?>" style="width: <?= min(100, max(2, (float)($db['percent'] ?? 0))) ?>%;"></div>
@@ -68,7 +68,7 @@ $diskBarClass = ($storage['percent'] ?? 0) > 85 ? 'crit' : (($storage['percent']
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                         <span>فضای ذخیره‌سازی رسانه‌ها و آپلود</span>
                     </h3>
-                    <p class="diag-card-desc">سقف مجاز فضای دیسک هاست: ۱.۵ گیگابایت (۱۵۰۰ مگابایت)</p>
+                    <p class="diag-card-desc">بودجه نرم آپلودها: ۵۰۰۰ مگابایت (۵ گیگابایت از کل ۲۰ گیگابایت دیسک سرور VPS)</p>
                 </div>
                 <span class="diag-badge <?= $diskBarClass === 'safe' ? 'success' : ($diskBarClass === 'warn' ? 'warning' : 'danger') ?>">
                     <?= toPersianDigits((float)($storage['percent'] ?? 0)) ?>٪ مصرف
@@ -78,11 +78,17 @@ $diskBarClass = ($storage['percent'] ?? 0) > 85 ? 'crit' : (($storage['percent']
                 <div class="diag-gauge-wrap">
                     <div class="diag-gauge-info">
                         <span style="font-weight:700;">حجم پوشه‌های آپلود: <?= toPersianDigits(number_format((float)($storage['total_mb'] ?? 0), 2)) ?> مگابایت</span>
-                        <span style="color:var(--diag-text-muted);">سقف: <?= toPersianDigits((int)($storage['quota_mb'] ?? 1500)) ?> مگابایت</span>
+                        <span style="color:var(--diag-text-muted);">سقف: <?= toPersianDigits((int)($storage['quota_mb'] ?? 5000)) ?> مگابایت</span>
                     </div>
                     <div class="diag-gauge-track">
                         <div class="diag-gauge-bar <?= $diskBarClass ?>" style="width: <?= min(100, max(1, (float)($storage['percent'] ?? 0))) ?>%;"></div>
                     </div>
+                    <?php if (!empty($storage['vps_disk'])): $vd = $storage['vps_disk']; ?>
+                        <div class="diag-vps-disk-meta">
+                            <span>فضای واقعی کل دیسک VPS: <strong><?= toPersianDigits(number_format((float)$vd['used_gb'], 2)) ?></strong> از <strong><?= toPersianDigits(number_format((float)$vd['total_gb'], 2)) ?> گیگابایت</strong></span>
+                            <span>آزاد: <strong><?= toPersianDigits(number_format((float)$vd['free_gb'], 2)) ?> گیگابایت</strong> (<?= toPersianDigits((float)$vd['percent']) ?>٪ پر)</span>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <div style="margin-top:16px;">
@@ -140,7 +146,7 @@ $diskBarClass = ($storage['percent'] ?? 0) > 85 ? 'crit' : (($storage['percent']
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m10 10-2 2 2 2"/><path d="m14 14 2-2-2-2"/></svg>
                         <span>محیط اجرا و اکستنشن‌های PHP</span>
                     </h3>
-                    <p class="diag-card-desc">پیکربندی سرور آپاچی / PHP-FPM هاست اشتراکی</p>
+                    <p class="diag-card-desc">پیکربندی کانتینر آپاچی / PHP 8.2 (سرور اختصاصی VPS)</p>
                 </div>
             </div>
             <div class="diag-card-body">
@@ -205,7 +211,7 @@ $diskBarClass = ($storage['percent'] ?? 0) > 85 ? 'crit' : (($storage['percent']
                     </div>
                 </div>
                 <p style="margin:0; font-size:.78rem; color:var(--diag-text-muted); line-height:1.6;">
-                    <strong>چرا این شاخص حیاتی است؟</strong> هاست‌های اشتراکی ساعت MySQL را روی UTC نگه می‌دارند. در صورت عدم انطباق نشست دیتابیس با ساعت ایران، گارانتی قیمت سبد خرید و اعتبار کدهای پیامکی منقضی می‌شوند. پروژه با دستور پویا در <code>db.php</code> ساعت را همگام نگه می‌دارد.
+                    <strong>چرا این شاخص حیاتی است؟</strong> سرورها و کانتینرهای MySQL به‌صورت پیش‌فرض ساعت را روی UTC نگه می‌دارند. در صورت عدم انطباق نشست دیتابیس با ساعت ایران، گارانتی قیمت سبد خرید و اعتبار کدهای پیامکی منقضی می‌شوند. پروژه با دستور پویا در <code>db.php</code> ساعت را همگام نگه می‌دارد.
                 </p>
             </div>
         </div>

@@ -228,7 +228,7 @@ $snCssVer = APP_VERSION . '.' . (@filemtime(APP_ROOT . '/assets/css/admin-stock-
 
                 <div class="sn-grid-fields">
                     <div>
-                        <label class="sn-label" for="snBatchLimit">سقف ارسال خودکار در هر ذخیره (هاست اشتراکی)</label>
+                        <label class="sn-label" for="snBatchLimit">سقف ارسال خودکار در هر ذخیره</label>
                         <input type="number" id="snBatchLimit" name="stock_notify_batch_limit" class="sn-input sn-input--full" min="1" max="100" value="<?= (int) $settings['batch_limit'] ?>">
                     </div>
                     <div>

@@ -31,9 +31,9 @@ a second, parallel configuration mechanism.
 
 The stated goal is a "3D, liquid-glass" redesign. Taken literally and
 applied everywhere, that goal actively fights two other goals this project
-already has: `docs/SEO.md`'s Core Web Vitals targets, and the hosting
+already has: `docs/SEO.md`'s Core Web Vitals targets, and the VPS resource
 constraints in `AGENTS.md` (a large share of this store's traffic is mobile,
-on variable-quality connections, and the host has a hard 80 GB/month
+on variable-quality connections, and the VPS has a 100 GB/month
 bandwidth ceiling). Heavy `backdrop-filter` use across a whole page, and
 especially any WebGL/3D-engine bundle, is a well-documented way to tank
 mobile INP/LCP and page weight. This section resolves that tension instead
@@ -108,15 +108,15 @@ cost nothing extra to ship and are GPU-accelerated natively:
 This covers a hero product tilting on hover, layered cards with real
 `translateZ` depth, and a parallax announcement/header — the "3D" feel the
 brief asks for — with zero added JS payload and no bandwidth cost against
-the 80 GB/month cap.
+the 100 GB/month cap.
 
 If a genuinely interactive 3D product viewer (rotate-and-inspect a specific
 sock/gift box) is wanted later, the lean path is Google's `<model-viewer>`
 web component, loaded only on the specific product page that uses it
 (`<script type="module" src=".../model-viewer.min.js" defer>`), never
 site-wide — not a hand-rolled Three.js scene. Model files (`.glb`) also
-count against the 1.5 GB disk budget in `AGENTS.md`; budget for that
-explicitly if this path is taken.
+count against the 5 GB soft uploads budget on the 20 GB VPS in `AGENTS.md`;
+budget for that explicitly if this path is taken.
 
 ### Required guardrails (non-negotiable, not style preferences)
 

@@ -17,51 +17,50 @@ way. Repeating one of them is a real risk, not a hypothetical one.
 ## What this project is
 
 A PHP e-commerce store (socks), framework-free, live and taking real orders.
-Full technical map: `docs/ARCHITECTURE.md` / `docs/ARCHITECTURE.en.md`
-(Persian is canonical; English is a translation — see below).
+Full technical map: `docs/ARCHITECTURE.md` and `docs/architecture/`.
 
-## Hosting constraints — non-negotiable
+## Self-Managed VPS & Docker Architecture — non-negotiable
 
-The production host is shared PHP hosting, not a VPS. This shapes almost
-every technical decision in this repo:
+The production host is a **self-managed Ubuntu VPS** (`Ubuntu 22.04.5 LTS`,
+`1 Core`, `~1 GB RAM + 2 GB Swap`, `20 GB Disk`, `100 GB/month` bandwidth)
+running a **Docker Compose** stack under `/srv/stacks/absocks`:
 
-- **PHP 8.x only.** No CLI access assumed for deploy steps beyond phpMyAdmin's
-  SQL tab. See `README-DEPLOY.md` for the exact deploy path.
+- **Hardware & soft budgets**: Total VPS disk is `20 GB` (`5 GB` soft
+  uploads/app budget, `1 GB` soft database budget) and `1 GB RAM + 2 GB Swap`.
+  Keep images, assets, and container memory footprints lean (see `docs/DESIGN.md`).
 - **No Composer, no npm, no build step in production.** `app/vendor/` is
   vendored by hand (see `PHPMailer`). Any new dependency must either be
   vendored the same way or avoided. Do not introduce a `package.json`,
   webpack/vite config, or anything assuming a build step runs on the server
   (Exception: `tools/ui-test/` is a dev-only Node/Playwright harness with its
   own `package.json`, executed locally on developer machines only and excluded
-  from deploy packages by `tools/build-deploy.ps1`).
-- **1.5 GB disk, 200 MB database, 80 GB/month bandwidth.** Keep this in mind
-  for anything image- or asset-heavy — this is directly relevant to the
-  current UI redesign (see `docs/DESIGN.md`).
-- **No shell access implied for the site owner.** Every migration is a
-  `.sql` file applied by hand through phpMyAdmin, in numeric order. See
-  "Database changes" below.
-- **Server stack: Nginx reverse proxy + Apache backend (PHP-FPM) under DirectAdmin.**
-  - **Nginx proxy layer**: Nginx serves known static files directly from disk
-    based on a server-level regex. Older DirectAdmin templates do *not* include
-    `.webp` in that static regex, forwarding `.webp` requests to the Apache backend.
-  - **Apache backend & `.htaccess` restrictions**: DirectAdmin configures Apache
-    with a restricted `AllowOverride` (`AuthConfig FileInfo Indexes Limit Options=Indexes,...`).
-    Directives like `Options -ExecCGI`, `php_flag`, `ForceType`, or `<IfModule>`
-    nested inside `<FilesMatch>` in `.htaccess` are **strictly forbidden** by the server
-    and cause Apache to immediately fail with **500 Internal Server Error** for the
-    entire directory!
-  - **`uploads/.htaccess` must remain strictly minimal**: Keep only standard script
-    execution blocking (`<FilesMatch "\.(php|php[3-8]?|phtml|pl|py|cgi|asp|sh)$"> Require all denied </FilesMatch>`)
-    and `Options -Indexes`. Never place MIME type overrides, `ForceType`, `Header set`,
-    or `Options -ExecCGI` inside `uploads/.htaccess`.
-  - **WebP image delivery via `/img.php` proxy**: Shared hosting server-level MIME
-    tables often lack `image/webp`. Combined with the `X-Content-Type-Options: nosniff`
-    security header, browsers refuse to display `.webp` files served as `application/octet-stream`.
-    Therefore, `.webp` uploads are routed via root `.htaccess` to `/img.php?f=/uploads/$1`
-    (must use a leading slash `/img.php` to prevent Apache from treating it as a filesystem
-    path under PHP-FPM). `img.php` enforces `Content-Type: image/webp`, sends 1-year cache
-    headers, and supports conditional GET (ETag / 304). Standard images (JPG, PNG, GIF, SVG)
-    continue to be served directly by the web server.
+  from deploy packages by `tools/build-deploy.ps1`). Keeping the runtime
+  framework-free preserves low RAM usage and simple deployments.
+- **Docker stack**:
+  - `caddy:2-alpine` reverse proxy (automatic Let's Encrypt TLS termination
+    and `X-Forwarded-Proto` forwarding).
+  - `absocks-web` (`php:8.2-apache`, `mem_limit: 192m`, OPcache enabled,
+    native `image/webp` MIME support).
+  - `absocks-db` (`mariadb:10.11`, `mem_limit: 192m`,
+    `innodb_buffer_pool_size=64M`).
+  - `vpn-proxy` (`teddysun/xray:latest`, `mem_limit: 64m` on `vpn_net` +
+    `127.0.0.1:10808/10809`).
+- **Selective Proxy Invariant**: Only **Gemini AI**
+  (`GEMINI_PROXY_URL=http://vpn-proxy:10809`) and planned **Telegram Bot /
+  Mini App** integrations route through `vpn-proxy`. **Zarinpal**, **FarazSMS**,
+  **Caddy**, **SSH**, and all normal web/system traffic stay **100% direct**.
+  **Never** set global `http_proxy`/`https_proxy` environment variables or
+  enable `TUN` mode.
+- **`.htaccess` & WebP delivery**: `php:8.2-apache` serves `.webp` natively
+  with `image/webp` MIME type; root `.htaccess` no longer rewrites `.webp`
+  to `/img.php` (though `img.php` remains in place for legacy compatibility).
+  `uploads/.htaccess` must still block script execution (`<FilesMatch "\.(php|php[3-8]?|phtml|pl|py|cgi|asp|sh)$"> Require all denied </FilesMatch>`)
+  and `Options -Indexes`. Avoid exotic/non-standard Apache directives so
+  both Docker Apache and local dev environments remain consistent.
+- **Database migrations**: Every schema change is still a sequential `.sql`
+  file in `database/migrations/` (and mirrored in `database/schema.sql`),
+  applied via `docker compose exec -T absocks-db mariadb ...` (or phpMyAdmin
+  locally). See `README-DEPLOY.md` (gitignored) for the exact deploy path.
 
 ## Critical rules
 
@@ -253,8 +252,10 @@ Documentation must remain compact, modular, and token-efficient for AI agents:
 
 ## Verifying a change actually works
 
-There's no automated test suite and no staging environment — the owner
-deploys by uploading changed files to a live shared host. Because of that:
+There is no automated test suite beyond `php tools/verify.php` and the
+dev-only Playwright harness — the owner deploys via SSH/rsync to the
+self-managed VPS (`/srv/stacks/absocks`) running Docker Compose. Because of
+that:
 
 - Prefer changes that are easy to reason about over clever ones. A bug here
   reaches paying customers directly.

@@ -1,17 +1,13 @@
 RewriteEngine On
 
-# --- HTTPS اجباری (SSL رایگان هاست را فعال کنید) ---
+# --- HTTPS اجباری (پشتیبانی از پروکسی معکوس Caddy/Nginx و SSL مستقیم) ---
 RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
 RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 # --- حذف www در صورت تمایل (اختیاری - در صورت نیاز فعال کنید) ---
 # RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
 # RewriteRule ^(.*)$ https://%1/$1 [L,R=301]
-
-# ── Route uploaded WebP images through img.php so PHP sets Content-Type: image/webp.
-# Real static files (RewriteCond -f) with .webp extension are proxied through /img.php.
-RewriteCond %{REQUEST_FILENAME} -f
-RewriteRule ^uploads/(.+\.webp)$ /img.php?f=/uploads/$1 [QSA,L]
 
 # --- مسیرهای واقعی فایل/پوشه مستقیم سرو شوند (assets, uploads, admin, install.php) ---
 RewriteCond %{REQUEST_FILENAME} -f

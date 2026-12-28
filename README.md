@@ -3,9 +3,9 @@
 # AB Socks
 
 A live, production Persian-language e-commerce store — built and maintained
-as a framework-free PHP application, deliberately engineered for a
-constrained, low-cost shared-hosting environment rather than a VPS or
-cloud platform.
+as a framework-free PHP application, originally engineered for a
+constrained shared-hosting environment and now Dockerized on a self-managed
+Ubuntu VPS.
 
 </div>
 
@@ -24,15 +24,19 @@ and store accounting. See `docs/ARCHITECTURE.md` for the complete map.
 
 ## Why framework-free PHP
 
-The production host is a shared hosting plan on DirectAdmin (Nginx reverse
-proxy in front of an Apache backend with PHP-FPM): PHP 8.x, no shell access
-beyond a file manager and phpMyAdmin, 1.5 GB disk, a 200 MB database, and
-80 GB/month of bandwidth. No Composer, no build step, no queue worker, no
-Redis. Every architectural decision in this codebase — how migrations are
-applied, how uploads are validated and proxied for WebP MIME compatibility,
-how `.htaccess` rules avoid restricted directives — is downstream of that
-constraint, not of unfamiliarity with the alternatives. `AGENTS.md` spells
-this out in more detail for anyone (human or AI) about to make a change here.
+AB Socks originally started as a lean, dependency-free PHP application
+designed for constrained shared hosting. Today it runs Dockerized on a
+self-managed Ubuntu VPS (`1 Core`, `1 GB RAM + 2 GB Swap`, `20 GB Disk`,
+`100 GB/month` bandwidth): `php:8.2-apache` + `mariadb:10.11` behind
+**Caddy HTTPS** (`caddy:2-alpine`), alongside a **selective internal proxy
+(`vpn-proxy` / `xray-core` on `vpn_net`)** for upcoming **Gemini AI** and
+**Telegram Bot / Mini App** integrations while keeping domestic payment
+(Zarinpal), SMS (FarazSMS), and storefront web traffic 100% direct.
+
+Keeping the application framework-free (no Composer, no Node build step in
+production, no heavy runtime) keeps container memory footprints tight and
+deployment simple on a single-core, 1 GB RAM VPS. `AGENTS.md` spells this
+out in more detail for anyone (human or AI) about to make a change here.
 
 ## What's built
 
@@ -56,10 +60,13 @@ this out in more detail for anyone (human or AI) about to make a change here.
 
 ## Tech stack
 
-PHP 8.x, MySQL/MariaDB (PDO, prepared statements throughout), vanilla
-JS/CSS with no build step, PHPMailer (vendored, not via Composer), Zarinpal
-for payments. No framework — routing, templating, and the service layer are
-all hand-rolled and documented in `docs/ARCHITECTURE.md`.
+PHP 8.2 (`php:8.2-apache`), MariaDB 10.11 (`mariadb:10.11`, PDO prepared
+statements throughout), Caddy (`caddy:2-alpine` for automatic HTTPS),
+Docker Compose, vanilla JS/CSS with no build step, PHPMailer (vendored,
+not via Composer), Zarinpal for payments, and an internal selective proxy
+(`xray-core` on `vpn_net`) for AI/Telegram integrations. No framework —
+routing, templating, and the service layer are all hand-rolled and
+documented in `docs/ARCHITECTURE.md`.
 
 ## Local development
 

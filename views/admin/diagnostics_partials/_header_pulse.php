@@ -27,15 +27,15 @@ $clockClass = ($clock['is_synced'] ?? false) ? 'success' : 'danger';
 
     <div class="diag-pulse-metrics">
         <!-- DB Quota Badge -->
-        <span class="diag-badge <?= $dbWarnClass ?>" title="مصرف پایگاه داده در برابر سقف ۲۰۰ مگابایت هاست اشتراکی">
+        <span class="diag-badge <?= $dbWarnClass ?>" title="مصرف پایگاه داده در برابر بودجه ۱۰۰۰ مگابایتی سرور VPS">
             <span class="diag-dot"></span>
-            دیتابیس: <?= toPersianDigits(number_format((float)($db['size_mb'] ?? 0), 1)) ?>MB / <?= toPersianDigits((int)($db['quota_mb'] ?? 200)) ?>MB (<?= toPersianDigits((float)($db['percent'] ?? 0)) ?>٪)
+            دیتابیس: <?= toPersianDigits(number_format((float)($db['size_mb'] ?? 0), 1)) ?>MB / <?= toPersianDigits((int)($db['quota_mb'] ?? 1000)) ?>MB (<?= toPersianDigits((float)($db['percent'] ?? 0)) ?>٪)
         </span>
 
         <!-- Disk Quota Badge -->
-        <span class="diag-badge <?= $diskWarnClass ?>" title="فضای ذخیره‌سازی پوشه‌های آپلود در برابر سقف ۱.۵ گیگابایت هاست">
+        <span class="diag-badge <?= $diskWarnClass ?>" title="فضای ذخیره‌سازی پوشه‌های آپلود در برابر بودجه ۵۰۰۰ مگابایتی (۵ گیگابایت) سرور VPS">
             <span class="diag-dot"></span>
-            پوشه رسانه: <?= toPersianDigits(number_format((float)($storage['total_mb'] ?? 0), 1)) ?>MB / <?= toPersianDigits((int)($storage['quota_mb'] ?? 1500)) ?>MB
+            پوشه رسانه: <?= toPersianDigits(number_format((float)($storage['total_mb'] ?? 0), 1)) ?>MB / <?= toPersianDigits((int)($storage['quota_mb'] ?? 5000)) ?>MB
         </span>
 
         <!-- Clock Sync Badge -->

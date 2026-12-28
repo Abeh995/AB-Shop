@@ -3,11 +3,11 @@ name: ab-socks-workflow
 description: >
   Comprehensive engineering workflow for the AB-Socks project: the release &
   versioning SOP, the layered architecture guide (controller / service /
-  core / view), and the shared-hosting debugging playbook. Load this skill
+  core / view), and the VPS/Docker debugging playbook. Load this skill
   whenever the user asks to ship a release, bump the version, add a new
   controller/service/migration, refactor a bloated file, or debug a
-  production issue on the shared host (500 errors, PDO errors, cache,
-  uploads, WebP, sessions). This skill is procedural — it complements
+  production issue on the VPS (500 errors, PDO errors, cache,
+  uploads, WebP, sessions, selective proxy). This skill is procedural — it complements
   AGENTS.md and CONTRIBUTING.md, it does not replace their rules.
 ---
 
@@ -67,7 +67,7 @@ titles" problems this skill exists to prevent happened in the first place.
    ```
    This runs syntax checks across all PHP files, validates that controllers
    remain within line-count limits (soft ceiling 80, hard ceiling 120),
-   ensures views contain 0 SQL queries, verifies `.htaccess` DirectAdmin
+   ensures views contain 0 SQL queries, verifies `.htaccess` Apache
    compliance, checks that `APP_VERSION` matches `docs/CHANGELOG.md`, verifies
    changelog compact size (<= 7 versions), verifies all modular architecture
    domain docs are present, and enforces the Anti-Duplication & Front-end Ratchet
@@ -206,27 +206,22 @@ controller to hand to the view. This is the exact shape used by
 
 ---
 
-## 3. Shared-Hosting Debugging Playbook
+## 3. VPS & Docker Debugging Playbook
 
-Production is Nginx (proxy) → Apache + PHP-FPM (backend) under DirectAdmin,
-1.5 GB disk / 200 MB DB / 80 GB bandwidth per month, no shell access implied
-for the site owner. Keep this playbook in mind before proposing any fix that
-assumes a VPS-like environment.
+Production runs on a self-managed Ubuntu VPS (`1 Core`, `~1 GB RAM + 2 GB Swap`,
+`20 GB Disk`, `100 GB/month` bandwidth) with **Caddy (`caddy:2-alpine`)** in front
+of **`absocks-web` (`php:8.2-apache`, `192m`)**, **`absocks-db` (`mariadb:10.11`, `192m`)**,
+and **`vpn-proxy` (`teddysun/xray:latest`, `64m`)** on `vpn_net`. Keep container
+memory limits and the selective proxy invariant in mind before proposing any fix.
 
 ### "It works locally but 500s in production"
 
-1. **Suspect `.htaccess` first.** DirectAdmin's `AllowOverride` is
-   restricted to `AuthConfig FileInfo Indexes Limit
-   Options=Indexes,...`. Anything using `Options -ExecCGI`, `php_flag`,
-   `ForceType`, or an `<IfModule>` nested inside `<FilesMatch>` will 500
-   the *entire directory*, not just the offending request. Check
-   `uploads/.htaccess` and the root `.htaccess` for anything beyond script
-   execution blocking (`<FilesMatch "\.(php|php[3-8]?|phtml|pl|py|cgi|asp|sh)$">`)
-   and `Options -Indexes`.
-2. **Check PHP version compatibility.** Production is PHP 8.x only —
-   verify no PHP 7-only or PHP 8.something-too-new syntax slipped in
-   (`readonly` properties, enums, etc. need version confirmation against
-   the actual host's PHP version before use).
+1. **Suspect `.htaccess` or container logs first.** Check `docker compose logs absocks-web`
+   and verify `uploads/.htaccess` and root `.htaccess` only use standard Apache
+   directives (`<FilesMatch "\.(php|php[3-8]?|phtml|pl|py|cgi|asp|sh)$">`, `Options -Indexes`),
+   avoiding `Options -ExecCGI`, `php_flag`, or `ForceType`.
+2. **Check PHP version compatibility.** Production is `php:8.2-apache` —
+   verify no incompatible syntax slipped in.
 3. **Check `app/vendor/` is intact.** No Composer runs in production —
    PHPMailer and any other vendored library must be present as committed
    files, not installed via a build step that never runs there.
@@ -238,10 +233,10 @@ assumes a VPS-like environment.
   missing — wrap it, log the detail server-side, and show a generic
   Persian error to the user (see `AGENTS.md` → Boy Scout Rule → defensive
   programming).
-- "Table doesn't exist" after a claimed-successful deploy almost always
-  means a migration `.sql` file was never actually run through
-  phpMyAdmin's SQL tab — there's no automatic migration runner. Confirm
-  with the site owner which numbered files have actually been applied.
+- "Table doesn't exist" after a deploy almost always means a migration
+  `.sql` file was not yet applied to `absocks-db` (`docker compose exec -T absocks-db mariadb ...`)
+  — there is no automatic migration runner. Confirm which numbered files
+  have been applied.
 - A stock/price race condition bug always traces back to a missing
   `SELECT ... FOR UPDATE` or a plain `UPDATE` instead of the conditional
   `UPDATE ... SET stock = stock - ? WHERE stock >= ?` pattern. Grep for the
@@ -249,12 +244,11 @@ assumes a VPS-like environment.
 
 ### Uploads & images
 
-- `.webp` requests are routed through `/img.php?f=/uploads/...` because
-  shared-hosting MIME tables often lack `image/webp`, and
-  `X-Content-Type-Options: nosniff` makes browsers refuse a mislabeled
-  file. If a newly uploaded `.webp` doesn't render, check the root
-  `.htaccess` rewrite rule is intact and that `img.php` is being hit (not
-  a direct `/uploads/xxx.webp` URL bypassing the proxy).
+- `php:8.2-apache` serves `.webp` natively with `Content-Type: image/webp`;
+  root `.htaccess` no longer rewrites `.webp` to `/img.php` (though `img.php`
+  remains for legacy compatibility). If a newly uploaded `.webp` doesn't
+  render, check file permissions in `/srv/stacks/absocks/site/uploads/` and
+  Apache logs.
 - All new image-upload code should call `handleImageUpload()` in
   `app/core/uploads.php` (or one of its thin wrappers,
   `handleProductImageUpload()` / `handleBrandingImageUpload()`) instead of
@@ -264,22 +258,29 @@ assumes a VPS-like environment.
   `finfo_file()` real MIME type, then `getimagesize()` (or an explicit
   `<svg>`/no-`<script>` check for SVG) before being written to disk.
 
+### Selective Proxy (`vpn-proxy`)
+
+- Only Gemini AI (`GEMINI_PROXY_URL=http://vpn-proxy:10809`) and planned
+  Telegram Bot / Mini App integrations route through `vpn-proxy`.
+- Zarinpal, FarazSMS, Caddy, SSH, and normal storefront requests must stay
+  100% direct. Never set global `http_proxy`/`https_proxy` or enable `TUN` mode.
+
 ### Cache / sessions
 
 - Sessions are cookie-based (`session.cookie_httponly`,
   `session.cookie_samesite=Lax`, `session.cookie_secure` when HTTPS) — set
   in `app/bootstrap.php` before `session_start()`. Don't add a second
   `session_start()` anywhere else; it's already global via bootstrap.
-- Browser caching for static assets and `img.php` responses is
-  intentionally aggressive (1-year headers + ETag/304 for `img.php`). If a
-  content change (e.g. a replaced logo) doesn't show up for the store
-  owner, it's almost always a caching issue, not a code bug — confirm with
-  a hard refresh / incognito window before debugging further.
+- Browser caching for static assets (and legacy `img.php` responses) is
+  intentionally aggressive. If a content change (e.g. a replaced logo)
+  doesn't show up for the store owner, it's almost always a caching issue,
+  not a code bug — confirm with a hard refresh / incognito window before
+  debugging further.
 
 ### When you genuinely cannot verify a fix
 
-There is no staging environment. Say so plainly rather than asserting a
+There is no separate staging server. Say so plainly rather than asserting a
 production-only issue is fixed. `php -l` only catches syntax errors — it
-proves nothing about `.htaccess` behavior, live MIME handling, or
+proves nothing about `.htaccess` behavior, live container networking, or
 concurrency. Where possible, reason through the two-request-at-once case on
 paper before shipping a concurrency-sensitive fix.

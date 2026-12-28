@@ -143,6 +143,9 @@ function resolveGeminiEndpointUrl(string $model, string $customBaseUrl = ''): st
  */
 function resolveGeminiTransport(array $settings): array
 {
+    if (defined('GEMINI_PROXY_URL') && trim((string) GEMINI_PROXY_URL) !== '') {
+        return ['base_url' => GEMINI_OFFICIAL_BASE_URL, 'use_doh' => false, 'allow_system_fallback' => false];
+    }
     $mode = (string) ($settings['gemini_connection_mode'] ?? 'doh');
     $endpoint = rtrim(trim((string) ($settings['gemini_endpoint'] ?? '')), '/');
     $allowFallback = (bool) ($settings['gemini_allow_system_dns_fallback'] ?? false);
@@ -165,6 +168,9 @@ function executeGeminiCurlRequest(string $url, array $curlOpts, bool $useDoh, bo
     $runCurl = static function (?string $resolveEntry) use ($url, $curlOpts): array {
         $ch = curl_init($url);
         $opts = $curlOpts;
+        if (defined('GEMINI_PROXY_URL') && trim((string) GEMINI_PROXY_URL) !== '') {
+            $opts[CURLOPT_PROXY] = trim((string) GEMINI_PROXY_URL);
+        }
         if ($resolveEntry !== null) {
             $opts[CURLOPT_RESOLVE] = [$resolveEntry];
             $opts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;

@@ -102,8 +102,20 @@ switch ($action) {
         } elseif ($productId > 0) {
             $editData = getProductForEdit($productId);
             $product = is_array($editData) ? ($editData['product'] ?? null) : null;
-            $imageName = is_array($product) ? basename(trim((string) ($product['image'] ?? ''))) : '';
-            $imagePath = $imageName !== '' ? rtrim(UPLOAD_DIR, '/') . '/' . $imageName : '';
+            $rawImage = is_array($product) ? trim((string) ($product['image'] ?? '')) : '';
+            $relImage = ltrim(str_replace('\\', '/', $rawImage), '/');
+            $imagePath = '';
+            if ($relImage !== '' && strpos($relImage, '..') === false) {
+                $candidate = rtrim(UPLOAD_DIR, '/') . '/' . $relImage;
+                if (is_file($candidate)) {
+                    $imagePath = $candidate;
+                } else {
+                    $flat = rtrim(UPLOAD_DIR, '/') . '/' . basename($relImage);
+                    if (is_file($flat)) {
+                        $imagePath = $flat;
+                    }
+                }
+            }
 
             if ($imagePath !== '' && is_file($imagePath)) {
                 $rawBytes = @file_get_contents($imagePath);

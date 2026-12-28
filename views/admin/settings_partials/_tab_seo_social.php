@@ -373,7 +373,7 @@
                                 value="<?= e($geminiEndpoint ?? '') ?>"
                                 placeholder="https://your-gemini-proxy.workers.dev"
                             >
-                            <p class="form-helper">برای هاست‌های اشتراکی داخل ایران، استفاده از یک پروکسی Cloudflare Worker (فایل <code>tools/cloudflare-gemini-proxy.js</code>) تحریم IP را بدون افشای کلید API در مرورگر دور می‌زند.</p>
+                            <p class="form-helper">در سرور اختصاصی VPS می‌توانید از تونل <code>vpn-proxy</code> (تنظیم ثابت <code>GEMINI_PROXY_URL</code> در <code>config.php</code>) یا از یک پروکسی Cloudflare Worker (فایل <code>tools/cloudflare-gemini-proxy.js</code>) برای عبور از محدودیت IP بدون افشای کلید API در مرورگر استفاده کنید.</p>
                         </div>
                     </div>
                 </div>

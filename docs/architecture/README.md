@@ -1,12 +1,12 @@
 # AB-Socks System Architecture
 
-Welcome to the technical architecture documentation for **AB-Socks**, a high-reliability Persian-language e-commerce platform built as a framework-free PHP application tailored specifically for constrained shared-hosting environments.
+Welcome to the technical architecture documentation for **AB-Socks**, a high-reliability Persian-language e-commerce platform built as a framework-free PHP application, originally engineered for constrained shared hosting and now running Dockerized on a self-managed Ubuntu VPS.
 
 ---
 
 ## 1. Architectural Philosophy & Non-Negotiable Invariants
 
-The entire system is intentionally engineered with **zero external framework dependencies** (no Laravel, Symfony, Composer autoloading, or Node/npm build steps in production). This ensures bulletproof deployability via file upload and phpMyAdmin on standard shared hosting.
+The entire system is intentionally engineered with **zero external framework dependencies** (no Laravel, Symfony, Composer autoloading, or Node/npm build steps in production). This keeps container memory footprints tight and deployments simple on a 1-core, 1 GB RAM VPS.
 
 ### The Five Invariants
 1. **Money and Stock are Never Mutated Outside Services**: Controllers never issue raw `UPDATE` queries altering prices or inventory. All state changes flow through dedicated, auditable services (`PricingService`, `GiftService`, `OrderService`).
@@ -20,17 +20,17 @@ The entire system is intentionally engineered with **zero external framework dep
 
 ---
 
-## 2. Production Hosting Constraints
+## 2. Production VPS & Docker Constraints
 
-The production environment is a shared-hosting plan powered by **DirectAdmin** with **Nginx (Reverse Proxy) + Apache Backend (PHP-FPM)** running PHP 8.x:
+The production environment is a **self-managed Ubuntu 22.04.5 LTS VPS** (`1 Core`, `~1 GB RAM + 2 GB Swap`, `20 GB Disk`, `100 GB/month` bandwidth) running Docker Compose: **Caddy (`caddy:2-alpine`)** reverse proxy in front of **`absocks-web` (`php:8.2-apache`, `192m`)** and **`absocks-db` (`mariadb:10.11`, `192m`)**, plus **`vpn-proxy` (`teddysun/xray:latest`, `64m`)** on `vpn_net`.
 
 | Resource | Production Budget | Architectural Solution |
 | :--- | :--- | :--- |
-| **Disk Space** | 1.5 GB | Client-side image resizing and WebP conversion to keep uploads minimal. |
-| **Database** | 200 MB | Clean relational schema, indexed foreign keys, optimized numeric fields. |
-| **Bandwidth** | 80 GB / month | Aggressive client-side compression, 1-year browser caching, WebP format. |
-| **CLI / SSH** | No guaranteed shell access | Manual web installer (`install.php`), sequential SQL migrations via phpMyAdmin. |
-| **Server Rules** | Apache `AllowOverride` restrictions | Strict avoidance of forbidden directives (`Options -ExecCGI`, `ForceType`, `php_flag`). |
+| **Disk Space** | 20 GB total (`5 GB` soft uploads/app budget) | Client-side image resizing and WebP conversion to keep uploads minimal. |
+| **Database** | `1 GB` soft DB budget (`innodb_buffer_pool_size=64M`) | Clean relational schema, indexed foreign keys, optimized numeric fields. |
+| **Memory** | 1 GB RAM + 2 GB Swap (`192m` web / `192m` DB / `64m` proxy) | Framework-free PHP + OPcache, zero Node/Composer runtime overhead. |
+| **Bandwidth** | 100 GB / month | Aggressive client-side compression, 1-year browser caching, WebP format. |
+| **Selective Proxy** | `vpn-proxy` (`http://vpn-proxy:10809`) | Routes only Gemini AI & Telegram Bot API; Zarinpal, FarazSMS, Caddy, and SSH stay 100% direct. |
 
 ---
 
@@ -48,7 +48,7 @@ docs/architecture/
 ```
 
 ### Detailed Domain Links
-- **[Core & Request Lifecycle](./core-and-lifecycle.md)**: Routing without frameworks, request flow from `.htaccess` to view rendering, DirectAdmin Apache/Nginx compatibility, and database connection lifecycle.
+- **[Core & Request Lifecycle](./core-and-lifecycle.md)**: Routing without frameworks, request flow from `.htaccess` to view rendering, Caddy + `php:8.2-apache` Docker stack, selective `vpn-proxy`, and database connection lifecycle.
 - **[Finance, Inventory & Orders](./financial-and-stock.md)**: Snapshotting principles, row locking, `PricingService`, `GiftService`, `OrderService`, `AccountingService`, shipping calculation, and 7-day cart price guarantees.
 - **[Authentication & Security](./auth-and-security.md)**: Phone-first customer accounts, `VerificationService`, FarazSMS pattern variables, WebOTP integration, private card-to-card receipt storage, and admin RBAC.
-- **[Theme System & Media Pipeline](./theme-and-media.md)**: In-browser Canvas image optimizer, EXIF/GPS stripping, HEIC iPhone decoding, `/img.php` WebP proxy, and database-backed dynamic design tokens.
+- **[Theme System & Media Pipeline](./theme-and-media.md)**: In-browser Canvas image optimizer, EXIF/GPS stripping, HEIC iPhone decoding, native Apache WebP delivery (with legacy `/img.php` compatibility), and database-backed dynamic design tokens.

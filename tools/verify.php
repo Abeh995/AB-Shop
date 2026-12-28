@@ -6,7 +6,7 @@
  * 1. Syntax check on all project PHP files (excluding vendor/versions)
  * 2. Controller line count and SQL separation check (Anti-Bloat)
  * 3. View purity check (no raw SQL, no form processing)
- * 4. Shared hosting .htaccess forbidden directives check (DirectAdmin safety)
+ * 4. .htaccess Apache / PHP-FPM invariant checks (500-error directive safety)
  * 5. Version synchronization check (app/bootstrap.php vs docs/CHANGELOG*.md)
  * 6. Git release tag check
  * 7. Anti-Duplication & Front-end Ratchet Baseline check (DRY / SSoT)
@@ -247,9 +247,9 @@ if ($viewViolations === 0) {
 }
 
 // -------------------------------------------------------------
-// 4. Shared Hosting .htaccess Restrictions (DirectAdmin)
+// 4. .htaccess Apache / PHP-FPM Restrictions
 // -------------------------------------------------------------
-section("4. Shared Hosting .htaccess Invariant Checks");
+section("4. .htaccess Apache / PHP-FPM Invariant Checks");
 
 $htaccessFiles = [
     $root . '/.htaccess',
@@ -257,10 +257,10 @@ $htaccessFiles = [
 ];
 
 $forbiddenPatterns = [
-    'Options\s+.*-ExecCGI' => 'Options -ExecCGI is strictly forbidden under DirectAdmin Apache backend and causes 500 error',
-    'ForceType\s+' => 'ForceType directive causes 500 error under DirectAdmin',
-    'php_flag\s+'  => 'php_flag directive causes 500 error under PHP-FPM',
-    'php_value\s+' => 'php_value directive causes 500 error under PHP-FPM',
+    'Options\s+.*-ExecCGI' => 'Options -ExecCGI is forbidden under restricted Apache AllowOverride and causes 500 error',
+    'ForceType\s+' => 'ForceType directive can cause 500 error under restricted Apache AllowOverride',
+    'php_flag\s+'  => 'php_flag directive causes 500 error under PHP-FPM / mod_proxy_fcgi',
+    'php_value\s+' => 'php_value directive causes 500 error under PHP-FPM / mod_proxy_fcgi',
 ];
 
 foreach ($htaccessFiles as $hfile) {
@@ -277,11 +277,11 @@ foreach ($htaccessFiles as $hfile) {
 
     // Check for nested IfModule in FilesMatch
     if (preg_match('/<FilesMatch[^>]*>[\s\S]*?<IfModule[\s\S]*?<\/FilesMatch>/i', $hcontent)) {
-        fail(".htaccess file '{$rel}' nests <IfModule> inside <FilesMatch>! Forbidden on DirectAdmin.");
+        fail(".htaccess file '{$rel}' nests <IfModule> inside <FilesMatch>! Forbidden under Apache AllowOverride.");
         $errors++;
     }
 }
-pass(".htaccess files checked for DirectAdmin Apache/PHP-FPM compliance.");
+pass(".htaccess files checked for Apache/PHP-FPM compliance.");
 
 // -------------------------------------------------------------
 // 5. Version Synchronization & Documentation Hygiene Guard

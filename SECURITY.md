@@ -14,7 +14,7 @@ than opening a public issue: contact the repository owner directly through
 GitHub. Please include enough detail to reproduce the issue and, if
 possible, a suggested fix. Please don't test against the live production
 site beyond what's needed to demonstrate the issue — use a local copy
-(`README-DEPLOY.md` has setup steps) wherever practical.
+(`README.md`, `## Local development` has setup steps) wherever practical.
 
 ## What's already in place
 
@@ -101,9 +101,9 @@ from the checked-in `.htaccess`.
    and failure), admin account changes, and settings changes are worth a
    simple `admin_audit_log` table if this store's data ever needs to satisfy
    an external audit.
-8. **Backup verification.** The host offers daily/weekly backups
-   (`README-DEPLOY.md`); confirm restores actually work, not just that
-   backups exist. An untested backup is not a backup.
+8. **Backup verification.** Automated daily `03:30` VPS backups archive code,
+   `uploads/`, and the MariaDB dump; confirm restores actually work, not
+   just that backups exist. An untested backup is not a backup.
 
 ### Lower priority / situational
 
