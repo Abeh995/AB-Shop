@@ -30,6 +30,7 @@
       "description": "تنها سرویس مجاز برای تغییر قیمت و بهای تمام‌شده همراه ثبت تاریخچه قیمت",
       "functions": [
         { "name": "computeNewPrice", "params": ["string $method", "?int $previousValue", "float $inputValue", "int $roundingStep = 0"], "returns": "array" },
+        { "name": "computeDiscountPrice", "params": ["string $method", "int $baseSalePrice", "?int $previousDiscount", "float $inputValue", "int $roundingStep = 0"], "returns": "array" },
         { "name": "recordPriceChange", "params": ["int $productId", "?int $variantId", "string $field", "string $method", "float $inputValue", "int $adminId", "?string $reason = null", "?int $bulkOperationId = null", "int $roundingStep = 0"], "returns": "array" },
         { "name": "applyBulkPriceChange", "params": ["array $productIds", "string $field", "string $method", "float $inputValue", "int $adminId", "?string $reason = null", "int $roundingStep = 0", "bool $applyToVariants = false", "bool $allowNegativeMargin = false", "array $overrides = []"], "returns": "array" },
         { "name": "getProductPriceHistory", "params": ["int $productId"], "returns": "array" },
@@ -121,6 +122,7 @@
         { "name": "quickUpdateProductStock", "params": ["int $productId", "array $variantStocks = []", "?int $parentStock = null"], "returns": "array" },
         { "name": "bulkUpdateProductsStatus", "params": ["array $ids", "string $field", "int $value"], "returns": "array" },
         { "name": "bulkUpdateProductsCategory", "params": ["array $ids", "int $categoryId"], "returns": "array" },
+        { "name": "bulkUpdateProductsBrand", "params": ["array $ids", "string $brandName"], "returns": "array" },
         { "name": "bulkDeleteProducts", "params": ["array $ids"], "returns": "array" },
         { "name": "getAllCategoriesWithHierarchy", "params": [], "returns": "array" },
         { "name": "saveCategory", "params": ["array $data", "?array $imageFile = null"], "returns": "array" },

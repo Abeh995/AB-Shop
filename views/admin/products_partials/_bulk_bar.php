@@ -23,6 +23,15 @@
             </select>
             <button type="button" class="ab-btn ab-btn--sm ab-btn--secondary" id="bulkCategory">انتقال</button>
         </div>
+        <div class="prod-bulk-brand">
+            <input type="text" id="bulkBrandInput" list="bulkBrandDatalist" class="ab-input ab-input--sm prod-bulk-brand-input" placeholder="ثبت یا اصلاح برند..." aria-label="نام برند گروهی" autocomplete="off">
+            <datalist id="bulkBrandDatalist">
+                <?php foreach ($brands ?? [] as $b): ?>
+                    <option value="<?= e($b) ?>"></option>
+                <?php endforeach; ?>
+            </datalist>
+            <button type="button" class="ab-btn ab-btn--sm ab-btn--secondary" id="bulkBrand">ثبت برند</button>
+        </div>
         <button type="button" class="ab-btn ab-btn--sm ab-btn--danger" id="bulkDelete">حذف گروهی</button>
     </div>
 </div>

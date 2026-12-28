@@ -579,6 +579,19 @@
             });
         }
 
+        var bulkBrand = document.getElementById('bulkBrand');
+        if (bulkBrand) {
+            bulkBrand.addEventListener('click', function () {
+                var brandInput = document.getElementById('bulkBrandInput');
+                var brandName = brandInput ? brandInput.value.trim() : '';
+                if (!brandName) {
+                    alert('لطفاً نام برند را وارد کنید.');
+                    return;
+                }
+                executeBulkAction('bulk_brand', { brand_name: brandName });
+            });
+        }
+
         var bulkCancel = document.getElementById('bulkCancel');
         if (bulkCancel) {
             bulkCancel.addEventListener('click', function () {

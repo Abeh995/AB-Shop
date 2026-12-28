@@ -25,6 +25,7 @@
             <div class="pricing-segmented">
                 <button type="button" class="pricing-target-btn is-active" data-target="sale_price">قیمت فروش</button>
                 <button type="button" class="pricing-target-btn" data-target="cost_price">بهای تمام‌شده</button>
+                <button type="button" class="pricing-target-btn" data-target="discount_price">فروش ویژه</button>
             </div>
         </div>
 
@@ -35,11 +36,12 @@
                 <button type="button" class="pricing-method-btn is-active" data-method="percentage">درصدی (٪)</button>
                 <button type="button" class="pricing-method-btn" data-method="fixed_amount">مبلغ ثابت</button>
                 <button type="button" class="pricing-method-btn" data-method="direct_value">نرخ مستقیم</button>
+                <button type="button" class="pricing-method-btn" data-method="clear_discount" id="pricingClearDiscountBtn" hidden>پاک کردن تخفیف</button>
             </div>
         </div>
 
         <!-- 3. Value Input & Balanced 2x3 Quick Chips -->
-        <div class="pricing-field-group">
+        <div class="pricing-field-group" id="pricingValueGroup">
             <label for="pricingValueInput" class="pricing-field-label">
                 <span>مقدار عددی تغییر</span>
                 <span class="pricing-field-hint">اعداد منفی مجاز است</span>
@@ -60,7 +62,7 @@
         </div>
 
         <!-- 4. Smart Rounding & Variants -->
-        <div class="pricing-field-group">
+        <div class="pricing-field-group" id="pricingRoundingGroup">
             <label for="pricingRoundingSelect" class="pricing-field-label">گرد کردن هوشمند</label>
             <select id="pricingRoundingSelect" class="ab-select">
                 <option value="0">بدون گرد کردن (محاسبه دقیق)</option>
@@ -75,7 +77,7 @@
             </div>
         </div>
 
-        <label class="pricing-checkbox-row">
+        <label class="pricing-checkbox-row" id="pricingApplyVariantsRow">
             <input type="checkbox" id="pricingApplyVariants" checked>
             <span>اعمال همزمان روی قیمت تنوع‌ها</span>
         </label>

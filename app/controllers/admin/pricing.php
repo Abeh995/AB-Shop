@@ -23,8 +23,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $productIds = array_values(array_unique(array_map('intval', $_POST['product_ids'] ?? [])));
-    $field = ($_POST['field'] ?? '') === 'cost_price' ? 'cost_price' : 'sale_price';
-    $method = in_array($_POST['method'] ?? '', ['fixed_amount', 'percentage', 'direct_value'], true)
+    $field = in_array($_POST['field'] ?? '', ['cost_price', 'sale_price', 'discount_price'], true)
+        ? $_POST['field'] : 'sale_price';
+    $method = in_array($_POST['method'] ?? '', ['fixed_amount', 'percentage', 'direct_value', 'clear_discount'], true)
         ? $_POST['method'] : 'fixed_amount';
     $value = (float) str_replace(',', '', (string) ($_POST['value'] ?? '0'));
     $roundingStep = max(0, (int) str_replace(',', '', (string) ($_POST['rounding_step'] ?? '0')));
@@ -70,11 +71,5 @@ $metrics = getCatalogPricingMetrics();
 $recentOps = getRecentBulkPriceOperations(20);
 
 renderView('admin/pricing', compact(
-    'pageTitle',
-    'activeTab',
-    'products',
-    'categories',
-    'brands',
-    'metrics',
-    'recentOps'
+    'pageTitle', 'activeTab', 'products', 'categories', 'brands', 'metrics', 'recentOps'
 ));

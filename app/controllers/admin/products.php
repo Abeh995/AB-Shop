@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'quick_stock' => $id > 0 ? quickUpdateProductStock($id, (array)($_POST['variant_stocks'] ?? []), isset($_POST['stock']) ? (int)$_POST['stock'] : null) : ['ok' => false, 'error' => 'شناسه نامعتبر است.'],
         'bulk_status' => bulkUpdateProductsStatus((array)($_POST['ids'] ?? []), $_POST['field'] ?? 'is_active', (int)($_POST['value'] ?? 1)),
         'bulk_category' => bulkUpdateProductsCategory((array)($_POST['ids'] ?? []), (int)($_POST['category_id'] ?? 0)),
+        'bulk_brand' => bulkUpdateProductsBrand((array)($_POST['ids'] ?? []), (string)($_POST['brand_name'] ?? '')),
         'bulk_delete' => bulkDeleteProducts((array)($_POST['ids'] ?? [])),
         default => ['ok' => false, 'error' => 'عملیات نامعتبر است.'],
     };

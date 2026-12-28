@@ -1042,6 +1042,33 @@ function bulkUpdateProductsCategory(array $ids, int $categoryId): array
 }
 
 /**
+ * Bulk brand_name reassignment/normalization for multiple products.
+ */
+function bulkUpdateProductsBrand(array $ids, string $brandName): array
+{
+    $ids = array_values(array_filter(array_map('intval', $ids), fn($id) => $id > 0));
+    if (empty($ids)) {
+        return ['ok' => false, 'error' => 'هیچ محصولی انتخاب نشده است.'];
+    }
+
+    $brandName = trim($brandName);
+    if ($brandName === '') {
+        return ['ok' => false, 'error' => 'نام برند را وارد کنید.'];
+    }
+    if (mb_strlen($brandName) > 120) {
+        return ['ok' => false, 'error' => 'نام برند نباید بیشتر از ۱۲۰ کاراکتر باشد.'];
+    }
+
+    $pdo = db();
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $params = array_merge([$brandName], $ids);
+    $stmt = $pdo->prepare("UPDATE products SET brand_name = ?, updated_at = NOW() WHERE id IN ($placeholders)");
+    $stmt->execute($params);
+
+    return ['ok' => true, 'affected' => count($ids)];
+}
+
+/**
  * Bulk safe deletion of products.
  */
 function bulkDeleteProducts(array $ids): array

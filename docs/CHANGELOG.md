@@ -7,6 +7,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.59.0 — 2026-12-28
+
+### Bulk Discount Pricing (`discount_price`) & Bulk Brand Normalization (`brand_name`)
+
+- **Schema (`043_v1.59.0_pricing_discount_history.sql`, `database/schema.sql`)**:
+  - Extended `bulk_price_operations.field_changed` and `price_history.field_changed` ENUMs with `discount_price`, added `clear_discount` to `method`, and allowed `NULL` on `price_history.new_value` and `change_amount`.
+- **Pricing (`app/services/PricingService.php`, `app/controllers/admin/pricing.php`, `views/admin/pricing_partials/`, `assets/js/admin-pricing.js`, `assets/css/admin-pricing.css`)**:
+  - Added `discount_price` target in bulk pricing with percentage-off, fixed-amount-off, direct value, and clear-discount (`NULL`) modes, strict `0 <= discount_price <= price` validation, negative-margin guard, full `price_history` audit trail, and Undo rollback (including restoring `NULL`).
+  - Added live Before → After matrix preview, discount status filter (`has_discount` / `no_discount`), and history badge support.
+- **Products (`app/services/ProductService.php`, `app/controllers/admin/products.php`, `views/admin/products_partials/_bulk_bar.php`, `assets/js/admin-products.js`, `assets/css/admin-products.css`)**:
+  - Added `bulkUpdateProductsBrand()` and bulk brand assignment/normalization input with existing brand datalist in the products bulk action bar.
+
+---
+
 ## 1.58.6 — 2026-12-27
 
 ### Defensive Guards for Optional Tables & `X-CSRF-Token` Header Support

@@ -373,12 +373,25 @@
     justify-content: flex-end;
   }
 
-  .prod-bulk-cat {
+  .prod-bulk-cat,
+  .prod-bulk-brand {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
     flex: 0 1 auto;
     min-width: 0;
+  }
+
+  .prod-bulk-brand-input.ab-input {
+    width: 9.5rem;
+    min-width: 7.5rem;
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--surface);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .prod-bulk-brand-input.ab-input::placeholder {
+    color: rgba(255, 255, 255, 0.65);
   }
 
   .prod-bulk-select.ab-select {

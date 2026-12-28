@@ -39,6 +39,12 @@
             <option value="out_of_stock">ناموجود</option>
         </select>
 
+        <select id="pricingDiscountFilter" class="ab-select pricing-filter-select" aria-label="فیلتر وضعیت تخفیف">
+            <option value="">همه تخفیف‌ها</option>
+            <option value="has_discount">دارای تخفیف</option>
+            <option value="no_discount">بدون تخفیف</option>
+        </select>
+
         <select id="pricingSortSelect" class="ab-select pricing-filter-select" aria-label="مرتب‌سازی محصولات">
             <option value="name_asc">مرتب‌سازی: نام (الفبا)</option>
             <option value="price_desc">بیشترین قیمت</option>

@@ -57,13 +57,63 @@ function computeNewPrice(string $method, ?int $previousValue, float $inputValue,
 }
 
 /**
+ * Compute a new discount_price relative to the product's base sale price,
+ * or clear it to NULL, without touching the database.
+ *
+ * @param string $method 'fixed_amount' | 'percentage' | 'direct_value' | 'clear_discount'
+ * @return array{new_value:?int, change_amount:?int, change_percentage:?float}
+ */
+function computeDiscountPrice(
+    string $method,
+    int $baseSalePrice,
+    ?int $previousDiscount,
+    float $inputValue,
+    int $roundingStep = 0
+): array {
+    if ($method === 'clear_discount') {
+        return [
+            'new_value'         => null,
+            'change_amount'     => $previousDiscount !== null ? -$previousDiscount : null,
+            'change_percentage' => null,
+        ];
+    }
+
+    switch ($method) {
+        case 'percentage':
+            $newValue = (int) round($baseSalePrice * (1 - $inputValue / 100));
+            break;
+        case 'direct_value':
+            $newValue = (int) round($inputValue);
+            break;
+        case 'fixed_amount':
+        default:
+            $newValue = (int) round($baseSalePrice - $inputValue);
+            break;
+    }
+
+    if ($roundingStep > 0 && $newValue > 0) {
+        $newValue = (int) round($newValue / $roundingStep) * $roundingStep;
+    }
+
+    $prevBase = $previousDiscount ?? $baseSalePrice;
+    $changeAmount = $newValue - $prevBase;
+    $changePercentage = $prevBase > 0 ? round(($changeAmount / $prevBase) * 100, 4) : null;
+
+    return [
+        'new_value'         => $newValue,
+        'change_amount'     => $changeAmount,
+        'change_percentage' => $changePercentage,
+    ];
+}
+
+/**
  * Change one product's (or, if $variantId is given, one variant's)
- * cost_price or sale price, and record the change in price_history.
+ * cost_price, sale price, or discount_price, and record the change in price_history.
  * Wrapped in its own transaction with a row lock on the target so
  * concurrent changes to the same row serialize instead of racing.
  *
- * @param string $field 'cost_price' | 'sale_price' — 'sale_price' maps to the `price` column
- * @return array{ok:bool, error?:string, previous_value?:?int, new_value?:int}
+ * @param string $field 'cost_price' | 'sale_price' | 'discount_price'
+ * @return array{ok:bool, error?:string, previous_value?:?int, new_value?:?int}
  */
 function recordPriceChange(
     int $productId,
@@ -76,7 +126,15 @@ function recordPriceChange(
     ?int $bulkOperationId = null,
     int $roundingStep = 0
 ): array {
-    $column = $field === 'cost_price' ? 'cost_price' : ($variantId ? 'price_override' : 'price');
+    if ($field === 'discount_price' && $variantId !== null) {
+        return ['ok' => false, 'error' => 'تغییر قیمت تخفیف‌دار در سطح تنوع پشتیبانی نمی‌شود.'];
+    }
+
+    $column = match ($field) {
+        'cost_price'     => 'cost_price',
+        'discount_price' => 'discount_price',
+        default          => $variantId ? 'price_override' : 'price',
+    };
     $pdo = db();
 
     $pdo->beginTransaction();
@@ -91,7 +149,8 @@ function recordPriceChange(
             }
             $variantLabel = trim(($row['size'] ?? '') . ' ' . ($row['color'] ?? '')) ?: null;
         } else {
-            $stmt = $pdo->prepare("SELECT $column FROM products WHERE id = ? FOR UPDATE");
+            $selectCols = $field === 'discount_price' ? 'price, discount_price' : $column;
+            $stmt = $pdo->prepare("SELECT $selectCols FROM products WHERE id = ? FOR UPDATE");
             $stmt->execute([$productId]);
             $row = $stmt->fetch();
             if (!$row) {
@@ -106,7 +165,17 @@ function recordPriceChange(
             $pdo->rollBack();
             return ['ok' => false, 'error' => 'این تنوع قیمت مستقل ندارد و از قیمت پایه محصول پیروی می‌کند.'];
         }
-        $result = computeNewPrice($method, $previousValue, $inputValue, $roundingStep);
+
+        if ($field === 'discount_price') {
+            $baseSalePrice = (int) $row['price'];
+            $result = computeDiscountPrice($method, $baseSalePrice, $previousValue, $inputValue, $roundingStep);
+            if ($result['new_value'] !== null && ($result['new_value'] < 0 || $result['new_value'] > $baseSalePrice)) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'قیمت فروش ویژه نمی‌تواند منفی یا بیشتر از قیمت اصلی محصول باشد.'];
+            }
+        } else {
+            $result = computeNewPrice($method, $previousValue, $inputValue, $roundingStep);
+        }
 
         if ($variantId) {
             $pdo->prepare("UPDATE product_variants SET $column = ? WHERE id = ?")->execute([$result['new_value'], $variantId]);
@@ -114,7 +183,11 @@ function recordPriceChange(
             $pdo->prepare("UPDATE products SET $column = ? WHERE id = ?")->execute([$result['new_value'], $productId]);
         }
 
-        $historyField = $field === 'cost_price' ? 'cost_price' : 'sale_price';
+        $historyField = match ($field) {
+            'cost_price'     => 'cost_price',
+            'discount_price' => 'discount_price',
+            default          => 'sale_price',
+        };
         $insert = $pdo->prepare("
             INSERT INTO price_history
                 (product_id, variant_id, variant_label, field_changed, previous_value, new_value,
@@ -167,10 +240,22 @@ function applyBulkPriceChange(
         }
     }
 
+    $historyField = match ($field) {
+        'cost_price'     => 'cost_price',
+        'discount_price' => 'discount_price',
+        default          => 'sale_price',
+    };
+    if ($historyField === 'discount_price') {
+        $applyToVariants = false;
+    }
+
     // Safety guard: prevent selling below cost price unless explicitly allowed
-    if ($field === 'sale_price' && !$allowNegativeMargin) {
+    $needsMarginGuard = !$allowNegativeMargin && (
+        $historyField === 'sale_price' || ($historyField === 'discount_price' && $method !== 'clear_discount')
+    );
+    if ($needsMarginGuard) {
         $placeholders = implode(',', array_fill(0, count($productIds), '?'));
-        $checkStmt = db()->prepare("SELECT id, name, price, cost_price FROM products WHERE id IN ($placeholders)");
+        $checkStmt = db()->prepare("SELECT id, name, price, discount_price, cost_price FROM products WHERE id IN ($placeholders)");
         $checkStmt->execute($productIds);
         $checkRows = $checkStmt->fetchAll();
 
@@ -179,10 +264,15 @@ function applyBulkPriceChange(
             $pid = (int) $r['id'];
             $cost = $r['cost_price'] !== null ? (int) $r['cost_price'] : 0;
             if ($cost > 0) {
-                $newVal = array_key_exists($pid, $normalizedOverrides)
-                    ? $normalizedOverrides[$pid]
-                    : computeNewPrice($method, (int) $r['price'], $inputValue, $roundingStep)['new_value'];
-                if ($newVal < $cost) {
+                if (array_key_exists($pid, $normalizedOverrides)) {
+                    $newVal = $normalizedOverrides[$pid];
+                } elseif ($historyField === 'discount_price') {
+                    $prevDisc = $r['discount_price'] !== null ? (int) $r['discount_price'] : null;
+                    $newVal = computeDiscountPrice($method, (int) $r['price'], $prevDisc, $inputValue, $roundingStep)['new_value'];
+                } else {
+                    $newVal = computeNewPrice($method, (int) $r['price'], $inputValue, $roundingStep)['new_value'];
+                }
+                if ($newVal !== null && $newVal < $cost) {
                     $negativeCount++;
                 }
             }
@@ -198,7 +288,7 @@ function applyBulkPriceChange(
             ];
         }
 
-        if ($applyToVariants) {
+        if ($applyToVariants && $historyField === 'sale_price') {
             $vCheckStmt = db()->prepare("
                 SELECT v.id, v.product_id, v.price_override, COALESCE(NULLIF(v.cost_price, 0), p.cost_price) AS effective_cost
                 FROM product_variants v
@@ -232,14 +322,23 @@ function applyBulkPriceChange(
     }
 
     // Construct human-readable formula representation for audit log
-    $baseChange = match ($method) {
-        'percentage'    => ($inputValue >= 0 ? '+' : '') . rtrim(rtrim(number_format($inputValue, 2, '.', ''), '0'), '.') . '%',
-        'direct_value'  => '=' . number_format($inputValue, 0, '.', ''),
-        default         => ($inputValue >= 0 ? '+' : '') . number_format($inputValue, 0, '.', ''),
-    };
+    if ($historyField === 'discount_price') {
+        $baseChange = match ($method) {
+            'clear_discount' => 'حذف تخفیف',
+            'percentage'     => '-' . rtrim(rtrim(number_format(abs($inputValue), 2, '.', ''), '0'), '.') . '%',
+            'direct_value'   => '=' . number_format($inputValue, 0, '.', ''),
+            default          => '-' . number_format(abs($inputValue), 0, '.', ''),
+        };
+    } else {
+        $baseChange = match ($method) {
+            'percentage'    => ($inputValue >= 0 ? '+' : '') . rtrim(rtrim(number_format($inputValue, 2, '.', ''), '0'), '.') . '%',
+            'direct_value'  => '=' . number_format($inputValue, 0, '.', ''),
+            default         => ($inputValue >= 0 ? '+' : '') . number_format($inputValue, 0, '.', ''),
+        };
+    }
 
     $suffix = '';
-    if ($roundingStep > 0) {
+    if ($roundingStep > 0 && $method !== 'clear_discount') {
         $suffix .= ' (رند:' . number_format($roundingStep) . ')';
     }
     if ($applyToVariants) {
@@ -255,7 +354,7 @@ function applyBulkPriceChange(
         INSERT INTO bulk_price_operations (admin_id, field_changed, method, requested_change, reason, product_count)
         VALUES (?, ?, ?, ?, ?, 0)
     ");
-    $opStmt->execute([$adminId, $field === 'cost_price' ? 'cost_price' : 'sale_price', $method, $requestedChange, $reason]);
+    $opStmt->execute([$adminId, $historyField, $method, $requestedChange, $reason]);
     $bulkId = (int) db()->lastInsertId();
 
     $succeeded = 0;
@@ -328,6 +427,7 @@ function getBulkPricingCandidates(array|string $filters = []): array
     $categoryId = !empty($filters['category_id']) ? (int) $filters['category_id'] : null;
     $brand = trim((string) ($filters['brand'] ?? ''));
     $costStatus = trim($filters['cost_status'] ?? '');
+    $discountStatus = trim((string) ($filters['discount_status'] ?? ''));
 
     $where = 'p.is_active = 1';
     $params = [];
@@ -360,8 +460,14 @@ function getBulkPricingCandidates(array|string $filters = []): array
         $where .= ' AND p.cost_price IS NOT NULL AND p.cost_price > 0';
     }
 
+    if ($discountStatus === 'has_discount') {
+        $where .= ' AND p.discount_price IS NOT NULL AND p.discount_price > 0 AND p.discount_price < p.price';
+    } elseif ($discountStatus === 'no_discount') {
+        $where .= ' AND (p.discount_price IS NULL OR p.discount_price = 0 OR p.discount_price >= p.price)';
+    }
+
     $stmt = db()->prepare("
-        SELECT p.id, p.name, p.sku, p.brand_name, p.price, p.cost_price, p.image,
+        SELECT p.id, p.name, p.sku, p.brand_name, p.price, p.discount_price, p.cost_price, p.image,
                c.name AS category_name, c.id AS category_id,
                (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = p.id) AS variant_count,
                CASE
@@ -379,6 +485,7 @@ function getBulkPricingCandidates(array|string $filters = []): array
 
     foreach ($rows as &$r) {
         $sale = (int) ($r['price'] ?? 0);
+        $r['discount_price'] = $r['discount_price'] !== null ? (int) $r['discount_price'] : null;
         $cost = $r['cost_price'] !== null ? (int) $r['cost_price'] : 0;
         $r['variant_count'] = (int) ($r['variant_count'] ?? 0);
         $r['total_stock'] = (int) ($r['total_stock'] ?? 0);
@@ -472,7 +579,11 @@ function undoBulkPriceOperation(int $bulkOperationId, int $adminId, ?string $rea
 
     $undoReason = trim((string) $reason) ?: ('بازگردانی عملیات #' . $bulkOperationId);
     $requestedChange = mb_substr('بازگردانی #' . $bulkOperationId, 0, 40);
-    $field = $op['field_changed'] === 'cost_price' ? 'cost_price' : 'sale_price';
+    $field = match ($op['field_changed']) {
+        'cost_price'     => 'cost_price',
+        'discount_price' => 'discount_price',
+        default          => 'sale_price',
+    };
 
     $newOpStmt = $pdo->prepare("
         INSERT INTO bulk_price_operations (admin_id, field_changed, method, requested_change, reason, product_count)
@@ -486,10 +597,18 @@ function undoBulkPriceOperation(int $bulkOperationId, int $adminId, ?string $rea
     foreach ($historyRows as $hr) {
         $pId = (int) $hr['product_id'];
         $vId = $hr['variant_id'] !== null ? (int) $hr['variant_id'] : null;
-        $prevVal = (float) ($hr['previous_value'] ?? 0);
-        $hrField = $hr['field_changed'] === 'cost_price' ? 'cost_price' : 'sale_price';
+        $hrField = match ($hr['field_changed']) {
+            'cost_price'     => 'cost_price',
+            'discount_price' => 'discount_price',
+            default          => 'sale_price',
+        };
 
-        $res = recordPriceChange($pId, $vId, $hrField, 'direct_value', $prevVal, $adminId, $undoReason, $undoBulkId, 0);
+        if ($hrField === 'discount_price' && $hr['previous_value'] === null) {
+            $res = recordPriceChange($pId, $vId, 'discount_price', 'clear_discount', 0, $adminId, $undoReason, $undoBulkId, 0);
+        } else {
+            $prevVal = (float) ($hr['previous_value'] ?? 0);
+            $res = recordPriceChange($pId, $vId, $hrField, 'direct_value', $prevVal, $adminId, $undoReason, $undoBulkId, 0);
+        }
         if ($res['ok']) {
             $restoredCount++;
             if ($vId === null) {
@@ -513,10 +632,14 @@ function getPricingPreviewRows(array $productIds, string $field, string $method,
         return [];
     }
 
-    $column = $field === 'cost_price' ? 'cost_price' : 'price';
+    $column = match ($field) {
+        'cost_price'     => 'cost_price',
+        'discount_price' => 'discount_price',
+        default          => 'price',
+    };
     $placeholders = implode(',', array_fill(0, count($productIds), '?'));
     $stmt = db()->prepare("
-        SELECT id, name, sku, image, price, cost_price, $column AS current_value 
+        SELECT id, name, sku, image, price, discount_price, cost_price, $column AS current_value 
         FROM products 
         WHERE id IN ($placeholders) 
         ORDER BY name ASC
@@ -527,11 +650,15 @@ function getPricingPreviewRows(array $productIds, string $field, string $method,
     $previewRows = [];
     foreach ($rows as $row) {
         $current = $row['current_value'] !== null ? (int) $row['current_value'] : null;
-        $computed = computeNewPrice($method, $current, $value, $roundingStep);
+        if ($field === 'discount_price') {
+            $computed = computeDiscountPrice($method, (int) $row['price'], $current, $value, $roundingStep);
+        } else {
+            $computed = computeNewPrice($method, $current, $value, $roundingStep);
+        }
         $cost = $row['cost_price'] !== null ? (int) $row['cost_price'] : 0;
 
         $isNegative = false;
-        if ($field === 'sale_price' && $cost > 0 && $computed['new_value'] < $cost) {
+        if (in_array($field, ['sale_price', 'discount_price'], true) && $cost > 0 && $computed['new_value'] !== null && $computed['new_value'] < $cost) {
             $isNegative = true;
         }
 
@@ -541,6 +668,7 @@ function getPricingPreviewRows(array $productIds, string $field, string $method,
             'sku' => $row['sku'],
             'image' => $row['image'],
             'price' => (int) $row['price'],
+            'discount_price' => $row['discount_price'] !== null ? (int) $row['discount_price'] : null,
             'cost_price' => $cost,
             'current_value' => $current,
             'new_value' => $computed['new_value'],

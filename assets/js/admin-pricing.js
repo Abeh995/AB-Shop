@@ -12,6 +12,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Formula controls
     const targetBtns = document.querySelectorAll('.pricing-target-btn');
     const methodBtns = document.querySelectorAll('.pricing-method-btn');
+    const clearDiscountBtn = document.getElementById('pricingClearDiscountBtn');
+    const valueGroup = document.getElementById('pricingValueGroup');
+    const roundingGroup = document.getElementById('pricingRoundingGroup');
+    const applyToVariantsRow = document.getElementById('pricingApplyVariantsRow');
     const valueInput = document.getElementById('pricingValueInput');
     const unitLabel = document.getElementById('pricingUnitLabel');
     const quickChips = document.querySelectorAll('.pricing-chip');
@@ -38,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const brandFilter = document.getElementById('pricingBrandFilter');
     const costFilter = document.getElementById('pricingCostFilter');
     const stockFilter = document.getElementById('pricingStockFilter');
+    const discountFilter = document.getElementById('pricingDiscountFilter');
     const sortSelect = document.getElementById('pricingSortSelect');
     const resetFiltersBtn = document.getElementById('presetResetFilters');
     const visibleCatalogCount = document.getElementById('visibleCatalogCount');
@@ -61,6 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentTarget = 'sale_price';
     let currentMethod = 'percentage';
     let negativeMarginCount = 0;
+    let invalidDiscountCount = 0;
     const selectedIds = new Set();
     const overrides = new Map(); // pid -> manual price
 
@@ -89,7 +95,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function getFormulaSummaryText() {
+        if (currentTarget === 'discount_price' && currentMethod === 'clear_discount') {
+            return 'پاک کردن تخفیف';
+        }
         const rawVal = valueInput ? parseNum(valueInput.value) : 0;
+        if (currentTarget === 'discount_price') {
+            if (currentMethod === 'percentage') return `${fa(rawVal)}٪ تخفیف`;
+            if (currentMethod === 'direct_value') return `= ${formatNum(rawVal)} تومان`;
+            return `-${formatNum(rawVal)} تومان`;
+        }
         const sign = rawVal > 0 ? '+' : '';
         if (currentMethod === 'percentage') return `${sign}${fa(rawVal)}٪`;
         if (currentMethod === 'direct_value') return `= ${formatNum(rawVal)} تومان`;
@@ -100,9 +114,26 @@ document.addEventListener('DOMContentLoaded', () => {
         if (overrides.has(pid)) {
             return overrides.get(pid);
         }
+        if (currentTarget === 'discount_price' && currentMethod === 'clear_discount') {
+            return null;
+        }
         const rawVal = valueInput ? parseNum(valueInput.value) : 0;
         const roundingStep = getRoundingStep();
         let newVal = basePrice;
+
+        if (currentTarget === 'discount_price') {
+            if (currentMethod === 'percentage') {
+                newVal = Math.round(basePrice * (1 - rawVal / 100));
+            } else if (currentMethod === 'direct_value') {
+                newVal = Math.round(rawVal);
+            } else {
+                newVal = Math.round(basePrice - rawVal);
+            }
+            if (roundingStep > 0 && newVal > 0) {
+                newVal = Math.round(newVal / roundingStep) * roundingStep;
+            }
+            return newVal;
+        }
 
         if (currentMethod === 'percentage') {
             newVal = Math.round(basePrice * (1 + rawVal / 100));
@@ -119,10 +150,15 @@ document.addEventListener('DOMContentLoaded', () => {
         return newVal;
     }
 
-    function updateItemUI(el, pid, salePrice, costPrice) {
+    function updateItemUI(el, pid, salePrice, costPrice, currentDiscount) {
         const base = currentTarget === 'cost_price' ? costPrice : salePrice;
         const newVal = computeRowPrice(base, pid);
-        const delta = newVal - base;
+        const compareBase = currentTarget === 'discount_price'
+            ? (currentDiscount > 0 ? currentDiscount : salePrice)
+            : base;
+        const delta = newVal === null
+            ? (currentDiscount > 0 ? -currentDiscount : 0)
+            : (newVal - compareBase);
         const isSelected = selectedIds.has(pid);
         const hasOverride = overrides.has(pid);
 
@@ -132,14 +168,23 @@ document.addEventListener('DOMContentLoaded', () => {
         if (check) check.checked = isSelected;
 
         const propNum = el.querySelector('.pricing-prop-num');
-        if (propNum) propNum.textContent = formatNum(newVal);
+        const unitSm = el.querySelector('.pricing-unit-sm');
+        if (propNum) {
+            propNum.textContent = newVal === null ? 'بدون تخفیف' : formatNum(newVal);
+        }
+        if (unitSm) {
+            unitSm.hidden = newVal === null;
+        }
 
         const ovBadge = el.querySelector('.pricing-override-badge');
         if (ovBadge) ovBadge.hidden = !hasOverride;
 
         const deltaTag = el.querySelector('.pricing-delta-tag');
         if (deltaTag) {
-            if (delta > 0) {
+            if (newVal === null) {
+                deltaTag.textContent = currentDiscount > 0 ? formatNum(-currentDiscount) : 'حذف';
+                deltaTag.className = 'pricing-delta-tag down ab-num';
+            } else if (delta > 0) {
                 deltaTag.textContent = '+' + formatNum(delta);
                 deltaTag.className = 'pricing-delta-tag up ab-num';
             } else if (delta < 0) {
@@ -151,23 +196,37 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
+        let isInvalid = false;
         let isNeg = false;
-        if (currentTarget === 'sale_price' && costPrice > 0 && newVal < costPrice) isNeg = true;
-        if (currentTarget === 'cost_price' && salePrice > 0 && newVal > salePrice) isNeg = true;
-
-        el.classList.toggle('is-negative-margin', isNeg);
-        const alertBox = el.querySelector('.pricing-row-alert');
-        if (alertBox) {
-            alertBox.innerHTML = isNeg
-                ? `<span class="pricing-negative-badge">زیان‌ده (${formatNum(Math.abs(newVal - costPrice))} تومان)</span>`
-                : '';
+        if (currentTarget === 'discount_price') {
+            if (newVal !== null && (newVal < 0 || newVal > salePrice)) {
+                isInvalid = true;
+            } else if (newVal !== null && costPrice > 0 && newVal < costPrice) {
+                isNeg = true;
+            }
+        } else {
+            if (currentTarget === 'sale_price' && costPrice > 0 && newVal < costPrice) isNeg = true;
+            if (currentTarget === 'cost_price' && salePrice > 0 && newVal > salePrice) isNeg = true;
         }
 
-        return { delta, isNeg, isSelected };
+        el.classList.toggle('is-negative-margin', isNeg || isInvalid);
+        const alertBox = el.querySelector('.pricing-row-alert');
+        if (alertBox) {
+            if (isInvalid) {
+                alertBox.innerHTML = `<span class="pricing-negative-badge">نامعتبر (${newVal < 0 ? 'منفی' : 'بیشتر از قیمت اصلی'})</span>`;
+            } else if (isNeg) {
+                alertBox.innerHTML = `<span class="pricing-negative-badge">زیان‌ده (${formatNum(Math.abs(newVal - costPrice))} تومان)</span>`;
+            } else {
+                alertBox.innerHTML = '';
+            }
+        }
+
+        return { delta, isNeg, isInvalid, isSelected };
     }
 
     function recalculate() {
         negativeMarginCount = 0;
+        invalidDiscountCount = 0;
         let totalDelta = 0;
         let selCount = 0;
 
@@ -175,11 +234,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const pid = parseInt(row.dataset.id, 10);
             const sale = parseInt(row.dataset.price, 10) || 0;
             const cost = parseInt(row.dataset.cost, 10) || 0;
-            const res = updateItemUI(row, pid, sale, cost);
+            const disc = parseInt(row.dataset.discount, 10) || 0;
+            const res = updateItemUI(row, pid, sale, cost, disc);
             if (res.isSelected) {
                 selCount++;
                 totalDelta += res.delta;
                 if (res.isNeg) negativeMarginCount++;
+                if (res.isInvalid) invalidDiscountCount++;
             }
         });
 
@@ -187,7 +248,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const pid = parseInt(card.dataset.id, 10);
             const sale = parseInt(card.dataset.price, 10) || 0;
             const cost = parseInt(card.dataset.cost, 10) || 0;
-            updateItemUI(card, pid, sale, cost);
+            const disc = parseInt(card.dataset.discount, 10) || 0;
+            updateItemUI(card, pid, sale, cost, disc);
         });
 
         const countText = `${fa(selCount)} کالا`;
@@ -224,9 +286,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const brand = brandFilter?.value || '';
         const costSt = costFilter?.value || '';
         const stockSt = stockFilter?.value || '';
+        const discSt = discountFilter?.value || '';
         const sortBy = sortSelect?.value || 'name_asc';
 
-        const hasActiveFilter = Boolean(q || cat || brand || costSt || stockSt);
+        const hasActiveFilter = Boolean(q || cat || brand || costSt || stockSt || discSt);
         if (resetFiltersBtn) resetFiltersBtn.hidden = !hasActiveFilter;
 
         const matches = el => {
@@ -239,6 +302,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const stock = parseInt(el.dataset.stock, 10) || 0;
             if (stockSt === 'in_stock' && stock <= 0) return false;
             if (stockSt === 'out_of_stock' && stock > 0) return false;
+            const disc = parseInt(el.dataset.discount, 10) || 0;
+            if (discSt === 'has_discount' && disc <= 0) return false;
+            if (discSt === 'no_discount' && disc > 0) return false;
             return true;
         };
 
@@ -282,7 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Filter listeners
-    [searchInput, categoryFilter, brandFilter, costFilter, stockFilter, sortSelect].forEach(el => {
+    [searchInput, categoryFilter, brandFilter, costFilter, stockFilter, discountFilter, sortSelect].forEach(el => {
         if (!el) return;
         el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', applyFiltersAndSort);
     });
@@ -293,6 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (brandFilter) brandFilter.value = '';
         if (costFilter) costFilter.value = '';
         if (stockFilter) stockFilter.value = '';
+        if (discountFilter) discountFilter.value = '';
         if (sortSelect) sortSelect.value = 'name_asc';
         applyFiltersAndSort();
     });
@@ -421,12 +488,31 @@ document.addEventListener('DOMContentLoaded', () => {
         recalculate();
     });
 
+    function syncFormulaControls() {
+        const isDiscount = currentTarget === 'discount_price';
+        if (clearDiscountBtn) clearDiscountBtn.hidden = !isDiscount;
+        if (!isDiscount && currentMethod === 'clear_discount') {
+            currentMethod = 'percentage';
+            methodBtns.forEach(b => b.classList.toggle('is-active', b.dataset.method === 'percentage'));
+            if (unitLabel) unitLabel.textContent = '٪';
+        }
+        const isClear = isDiscount && currentMethod === 'clear_discount';
+        if (valueGroup) valueGroup.hidden = isClear;
+        if (roundingGroup) roundingGroup.hidden = isClear;
+        if (applyToVariantsCheck) {
+            applyToVariantsCheck.disabled = isDiscount;
+            if (isDiscount) applyToVariantsCheck.checked = false;
+        }
+        if (applyToVariantsRow) applyToVariantsRow.classList.toggle('is-disabled', isDiscount);
+    }
+
     // Formula controls
     targetBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             targetBtns.forEach(b => b.classList.remove('is-active'));
             btn.classList.add('is-active');
             currentTarget = btn.dataset.target;
+            syncFormulaControls();
             recalculate();
         });
     });
@@ -437,6 +523,7 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.classList.add('is-active');
             currentMethod = btn.dataset.method;
             if (unitLabel) unitLabel.textContent = currentMethod === 'percentage' ? '٪' : 'تومان';
+            syncFormulaControls();
             recalculate();
         });
     });
@@ -477,6 +564,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Confirmation Modal
     function openConfirmModal() {
         if (selectedIds.size === 0) return;
+        if (invalidDiscountCount > 0) {
+            if (window.AB && AB.toast) AB.toast('برخی کالاهای انتخاب‌شده دارای قیمت فروش ویژه نامعتبر (منفی یا بیشتر از قیمت اصلی) هستند.', 'warning');
+            return;
+        }
         toggleSheet(false);
         const statCount = document.getElementById('modalStatCount');
         const statTarget = document.getElementById('modalStatTarget');
@@ -486,7 +577,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const allowNegCheck = document.getElementById('modalAllowNegativeCheck');
 
         if (statCount) statCount.textContent = `${fa(selectedIds.size)} محصول`;
-        if (statTarget) statTarget.textContent = currentTarget === 'cost_price' ? 'بهای تمام‌شده' : 'قیمت فروش به مشتری';
+        if (statTarget) {
+            statTarget.textContent = currentTarget === 'cost_price'
+                ? 'بهای تمام‌شده'
+                : (currentTarget === 'discount_price' ? 'قیمت فروش ویژه (تخفیف‌دار)' : 'قیمت فروش به مشتری');
+        }
         if (statFormula) {
             const ovCount = Array.from(selectedIds).filter(id => overrides.has(id)).length;
             statFormula.textContent = getFormulaSummaryText() + (ovCount > 0 ? ` (+ ${fa(ovCount)} قیمت دستی)` : '');

@@ -25,6 +25,8 @@
             <?php foreach ($products as $p):
                 $pid = (int) $p['id'];
                 $sale = (int) $p['price'];
+                $discount = $p['discount_price'] !== null ? (int) $p['discount_price'] : null;
+                $hasDiscount = $discount !== null && $discount > 0 && $discount < $sale;
                 $cost = $p['cost_price'] !== null ? (int) $p['cost_price'] : 0;
                 $varCount = (int) ($p['variant_count'] ?? 0);
                 $stock = (int) ($p['total_stock'] ?? 0);
@@ -35,6 +37,7 @@
                 <tr class="pricing-item-row"
                     data-id="<?= $pid ?>"
                     data-price="<?= $sale ?>"
+                    data-discount="<?= $hasDiscount ? $discount : '' ?>"
                     data-cost="<?= $cost ?>"
                     data-category="<?= (int) ($p['category_id'] ?? 0) ?>"
                     data-brand="<?= e((string) ($p['brand_name'] ?? '')) ?>"
@@ -71,6 +74,9 @@
                     <td>
                         <div class="pricing-cur-col">
                             <span class="pricing-cur-num ab-num"><?= formatPrice($sale) ?></span>
+                            <?php if ($hasDiscount): ?>
+                                <span class="pricing-cur-discount ab-num">ویژه: <?= formatPrice($discount) ?></span>
+                            <?php endif; ?>
                             <?php if ($margin !== null): ?>
                                 <span class="pricing-margin-pill <?= $margin > 0 ? 'is-pos' : 'is-neg' ?>">
                                     سود <?= toPersianDigits((string) $margin) ?>٪
@@ -116,6 +122,8 @@
         <?php foreach ($products as $p):
             $pid = (int) $p['id'];
             $sale = (int) $p['price'];
+            $discount = $p['discount_price'] !== null ? (int) $p['discount_price'] : null;
+            $hasDiscount = $discount !== null && $discount > 0 && $discount < $sale;
             $cost = $p['cost_price'] !== null ? (int) $p['cost_price'] : 0;
             $varCount = (int) ($p['variant_count'] ?? 0);
             $stock = (int) ($p['total_stock'] ?? 0);
@@ -126,6 +134,7 @@
             <article class="pricing-m-card"
                      data-id="<?= $pid ?>"
                      data-price="<?= $sale ?>"
+                     data-discount="<?= $hasDiscount ? $discount : '' ?>"
                      data-cost="<?= $cost ?>"
                      data-category="<?= (int) ($p['category_id'] ?? 0) ?>"
                      data-brand="<?= e((string) ($p['brand_name'] ?? '')) ?>"

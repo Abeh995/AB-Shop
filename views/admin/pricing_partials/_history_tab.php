@@ -16,15 +16,25 @@
         <div class="pricing-history-list">
             <?php foreach ($recentOps as $op):
                 $opId = (int) $op['id'];
-                $isCost = ($op['field_changed'] ?? '') === 'cost_price';
+                $fieldChanged = (string) ($op['field_changed'] ?? 'sale_price');
+                $fieldBadgeClass = match ($fieldChanged) {
+                    'cost_price'     => 'ab-badge--amber',
+                    'discount_price' => 'ab-badge--emerald',
+                    default          => 'ab-badge--brand',
+                };
+                $fieldBadgeLabel = match ($fieldChanged) {
+                    'cost_price'     => 'بهای خرید',
+                    'discount_price' => 'قیمت فروش ویژه',
+                    default          => 'قیمت فروش',
+                };
                 $isUndoOp = str_starts_with((string) ($op['requested_change'] ?? ''), 'بازگردانی');
             ?>
                 <article class="ab-card pricing-history-card">
                     <div class="pricing-history-card__main">
                         <div class="pricing-history-card__head">
                             <span class="pricing-history-id ab-num">#<?= toPersianDigits((string) $opId) ?></span>
-                            <span class="ab-badge <?= $isCost ? 'ab-badge--amber' : 'ab-badge--brand' ?>">
-                                <?= $isCost ? 'بهای خرید' : 'قیمت فروش' ?>
+                            <span class="ab-badge <?= $fieldBadgeClass ?>">
+                                <?= $fieldBadgeLabel ?>
                             </span>
                             <span class="ab-badge ab-badge--emerald">
                                 <?= toPersianDigits((string) ($op['product_count'] ?? 0)) ?> کالا
