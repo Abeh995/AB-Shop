@@ -77,6 +77,7 @@ echo ""
 # ---------------------------------------------------------
 echo "[3/6] Staging production allowlist..."
 STAGE_DIR="$(mktemp -d)"
+chmod 755 "$STAGE_DIR"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
 copy_to_stage() {
