@@ -125,19 +125,7 @@ for item in "${ALLOWLIST[@]}"; do
     copy_to_stage "$item"
 done
 
-# Runtime upload directories are never synced; only preserve .htaccess and .gitkeep structure.
-UPLOAD_STRUCTURES=(
-    "uploads/.htaccess"
-    "uploads/products/.gitkeep"
-    "uploads/branding/.gitkeep"
-)
-
-for item in "${UPLOAD_STRUCTURES[@]}"; do
-    if [ -e "$ROOT_DIR/$item" ]; then
-        copy_to_stage "$item"
-    fi
-done
-
+# Runtime upload directories live in a Docker volume on the VPS and are never synced via rsync.
 RSYNC_OPTS=(
     -rlptz
     --delete
@@ -145,15 +133,7 @@ RSYNC_OPTS=(
     --exclude=/config/config.php
     --exclude=/config/private_content.php
     --exclude=/config/private_content.example.php
-    --include=/uploads/
-    --include=/uploads/.htaccess
-    --include=/uploads/products/
-    --include=/uploads/products/.gitkeep
-    --include=/uploads/branding/
-    --include=/uploads/branding/.gitkeep
-    --exclude=/uploads/products/*
-    --exclude=/uploads/branding/*
-    --exclude=/uploads/*
+    --exclude=/uploads
     --exclude=*.log
 )
 
