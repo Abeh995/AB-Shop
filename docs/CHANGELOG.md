@@ -7,6 +7,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.61.0 — 2026-12-29
+
+### Automated VPS Deployment Pipeline, Stdin Migration Runner & Off-Site Backup Pull
+
+- **Automated VPS Deployment (`tools/deploy.sh`, `.env.deploy.example`, `.gitignore`)**:
+  - Added `tools/deploy.sh` (supporting `--dry-run`) implementing a 6-step production pipeline: local `php tools/verify.php` quality gate, remote pre-deploy backup (`backup.sh`), production allowlist staging + `rsync` to `/srv/stacks/absocks/site/` (preserving `config/config.php` and `uploads/`), stdin migration execution, Apache `graceful` OPcache reload, and HTTP smoke tests (`/` -> `200`, `/database/migrations/` -> `403`, `/admin/` -> `200|302`, `.webp` -> `image/webp`).
+  - Added `.env.deploy.example` template and gitignored `.env.deploy` so VPS credentials/IPs stay out of version control.
+- **Stdin Migration Runner & DB Access Hardening (`tools/migrate.php`, `database/.htaccess`)**:
+  - Updated `tools/migrate.php` with `ABSOCKS_ROOT` env support so it can be streamed over SSH stdin into `absocks-web` (`docker exec -i -e ABSOCKS_ROOT=/var/www/html absocks-web php`).
+  - Added `database/.htaccess` (`Require all denied`, `Options -Indexes`) to block direct HTTP access to `database/schema.sql` and `database/migrations/`.
+- **Off-Site Backup Pull (`tools/backup-pull.sh`)**:
+  - Added `tools/backup-pull.sh` (with `--install-timer` for daily `04:15` systemd user timer / cron) to sync `/home/<user>/backups/absocks/` from the VPS to local off-site storage (`~/Backups/absocks/`).
+
+---
+
 ## 1.60.0 — 2026-12-29
 
 ### Self-Managed Docker VPS Migration, Selective `vpn-proxy`, Native WebP & Docs Overhaul

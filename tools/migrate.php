@@ -7,7 +7,8 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/app/bootstrap.php';
+$appRoot = getenv('ABSOCKS_ROOT') ?: dirname(__DIR__);
+require_once $appRoot . '/app/bootstrap.php';
 
 echo "=== AB-Socks Database Migration Runner ===\n";
 echo "Database: " . DB_NAME . " on " . DB_HOST . "\n\n";
@@ -29,8 +30,8 @@ try {
 
     $applied = $pdo->query("SELECT `migration` FROM `schema_migrations`")->fetchAll(PDO::FETCH_COLUMN);
 
-    $migrationsDir = dirname(__DIR__) . '/database/migrations';
-    $files = glob($migrationsDir . '/*.sql');
+    $migrationsDir = $appRoot . '/database/migrations';
+    $files = glob($migrationsDir . '/*.sql') ?: [];
     sort($files);
 
     $pending = [];

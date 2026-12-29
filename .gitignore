@@ -8,7 +8,9 @@
 # Environment files
 .env
 .env.*
+.env.deploy
 !.env.example
+!.env.deploy.example
 
 # Local secrets
 *.secret
