@@ -157,6 +157,15 @@ else
     ssh -o BatchMode=yes "$SSH_TARGET" "rsync ${REMOTE_RSYNC_OPTS} '${REMOTE_STAGE}/' '${VPS_STACK_DIR}/site/'"
     ssh -o BatchMode=yes "$SSH_TARGET" "rm -rf '$REMOTE_STAGE'"
 fi
+
+if [ "$DRY_RUN" = true ]; then
+    echo "[3/6] [DRY-RUN] Would sync uploads/.htaccess into absocks-web:/var/www/html/uploads/.htaccess"
+elif [ -f "$ROOT_DIR/uploads/.htaccess" ]; then
+    echo "[3/6] Syncing uploads/.htaccess into absocks-web volume..."
+    ssh -o BatchMode=yes "$SSH_TARGET" \
+        "docker exec -i absocks-web sh -c 'cat > /var/www/html/uploads/.htaccess && chmod 644 /var/www/html/uploads/.htaccess && chown www-data:www-data /var/www/html/uploads/.htaccess'" \
+        < "$ROOT_DIR/uploads/.htaccess"
+fi
 echo ""
 
 # ---------------------------------------------------------
@@ -215,6 +224,7 @@ check_http_code() {
 
 check_http_code "/" "200" "Storefront home"
 check_http_code "/database/migrations/" "403" "Database migrations blocked"
+check_http_code "/uploads/probe.php" "403" "Uploads script execution blocked"
 check_http_code "/admin/" "200|302" "Admin panel"
 
 # Check .webp Content-Type header (avoid matching protocol-relative //host/... inside full URLs)
