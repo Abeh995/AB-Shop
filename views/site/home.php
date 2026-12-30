@@ -292,7 +292,9 @@ $heroModifier = $isSpotlightHero
             </section>
         <?php endif; ?>
 
-        <?php if (!empty($homeNewestEnabled) && !empty($newest)): ?>
+        <?php if (!empty($homeNewestEnabled) && !empty($newest)):
+            $newestHasNav = count($newest) > 5;
+        ?>
             <section class="home-section" aria-labelledby="home-newest-title">
                 <div class="home-section__heading">
                     <div>
@@ -301,10 +303,18 @@ $heroModifier = $isSpotlightHero
                     </div>
                     <a href="/categories" class="home-section__more">دیدن دسته‌ها</a>
                 </div>
-                <div class="home-products-grid">
-                    <?php foreach ($newest as $product): ?>
-                        <?php site_component('product_card', ['product' => $product]); ?>
-                    <?php endforeach; ?>
+                <div class="home-newest-rail carousel-wrap" data-ab-carousel>
+                    <?php if ($newestHasNav): ?>
+                        <button type="button" class="carousel-nav prev home-newest-nav" aria-label="محصولات قبلی">›</button>
+                    <?php endif; ?>
+                    <div class="home-products-grid carousel-track">
+                        <?php foreach ($newest as $product): ?>
+                            <?php site_component('product_card', ['product' => $product]); ?>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if ($newestHasNav): ?>
+                        <button type="button" class="carousel-nav next home-newest-nav" aria-label="محصولات بعدی">‹</button>
+                    <?php endif; ?>
                 </div>
             </section>
         <?php endif; ?>

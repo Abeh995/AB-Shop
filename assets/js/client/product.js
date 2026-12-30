@@ -266,6 +266,33 @@
     });
   });
 
+  // Behavior: Group Siblings Thumbnail Swatch Label Preview
+  ABClient.behavior.register('pdp-sibling-preview', '[data-ab-sibling-preview]', function (rootEl) {
+    const labelEl = rootEl.querySelector('[data-ab-sibling-label]');
+    if (!labelEl) return;
+    const defaultLabel = labelEl.getAttribute('data-default-label') || labelEl.textContent || '';
+
+    rootEl.addEventListener('pointerenter', function (e) {
+      const swatch = e.target.closest('[data-sibling-name]');
+      if (!swatch) return;
+      labelEl.textContent = swatch.getAttribute('data-sibling-name') || defaultLabel;
+    }, true);
+
+    rootEl.addEventListener('pointerleave', function () {
+      labelEl.textContent = defaultLabel;
+    });
+
+    rootEl.addEventListener('focusin', function (e) {
+      const swatch = e.target.closest('[data-sibling-name]');
+      if (!swatch) return;
+      labelEl.textContent = swatch.getAttribute('data-sibling-name') || defaultLabel;
+    });
+
+    rootEl.addEventListener('focusout', function () {
+      labelEl.textContent = defaultLabel;
+    });
+  });
+
   // Behavior: Sticky Mobile Buy Bar synced with main Add-to-Cart CTA
   ABClient.behavior.register('pdp-mobile-bar', '[data-ab-pdp-mobile-bar]', function (barEl) {
     const mainForm = document.getElementById('addToCartForm');
@@ -274,6 +301,8 @@
     const barPrice = document.getElementById('mobileBarPrice');
     const barVariant = document.getElementById('mobileBarVariant');
     if (!mainForm || !mainBtn || !barBtn) return;
+
+    barEl.classList.remove('is-visible');
 
     barBtn.addEventListener('click', function () {
       if (barBtn.disabled) return;
@@ -287,7 +316,7 @@
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
-          const isPassedAbove = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
+          const isPassedAbove = window.scrollY > 40 && !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
           barEl.classList.toggle('is-visible', isPassedAbove);
         });
       }, { threshold: 0.1 });

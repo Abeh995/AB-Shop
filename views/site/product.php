@@ -195,6 +195,53 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
                 <?php endif; ?>
             </div>
 
+            <?php if (!empty($groupSiblings)):
+                $selfThumbMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $product['image'] ?? null, [
+                    'widths' => MEDIA_PRODUCT_WIDTHS, 'sizes' => '52px', 'preferredWidth' => 160, 'maxSrcsetWidth' => 320, 'targetWidth' => 52,
+                ]);
+            ?>
+            <div class="pdp-siblings-group" data-ab-sibling-preview>
+                <div class="pdp-group-label">
+                    <span>رنگ / طرح:</span>
+                    <span class="pdp-selected-label" data-ab-sibling-label data-default-label="<?= e($product['name']) ?>"><?= e($product['name']) ?></span>
+                </div>
+                <div class="pdp-siblings-strip" role="list" aria-label="سایر رنگ‌ها و طرح‌های این مدل">
+                    <span class="pdp-sibling-swatch is-active <?= e($pdpBg['class']) ?>"
+                          role="listitem"
+                          aria-current="true"
+                          data-sibling-name="<?= e($product['name']) ?>"
+                          title="<?= e($product['name']) ?>">
+                        <img src="<?= e($selfThumbMedia['src']) ?>"
+                             alt="<?= e($product['name']) ?>"
+                             width="52"
+                             height="52"
+                             loading="eager"
+                             decoding="async">
+                    </span>
+                    <?php foreach ($groupSiblings as $sib):
+                        $sibOut = ((int) ($sib['effective_stock'] ?? 0) <= 0);
+                        $sibBg = resolveProductBackgroundStyle($sib);
+                        $sibThumbMedia = mediaBuildResponsiveAttrs(UPLOAD_DIR, UPLOAD_URL, $sib['image'] ?? null, [
+                            'widths' => MEDIA_PRODUCT_WIDTHS, 'sizes' => '52px', 'preferredWidth' => 160, 'maxSrcsetWidth' => 320, 'targetWidth' => 52,
+                        ]);
+                    ?>
+                        <a href="/product/<?= e($sib['slug']) ?>"
+                           class="pdp-sibling-swatch<?= $sibOut ? ' is-out' : '' ?> <?= e($sibBg['class']) ?>"
+                           role="listitem"
+                           data-sibling-name="<?= e($sib['name']) ?>"
+                           title="<?= e($sib['name']) ?><?= $sibOut ? ' (ناموجود)' : '' ?>">
+                            <img src="<?= e($sibThumbMedia['src']) ?>"
+                                 alt="<?= e($sib['name']) ?>"
+                                 width="52"
+                                 height="52"
+                                 loading="eager"
+                                 decoding="async">
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <?php
             $notifyEnabled = !empty($stockNotifySettings['enabled']);
             $socialProofMin = (int) ($stockNotifySettings['social_proof_min'] ?? 3);
@@ -507,37 +554,30 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
         </div>
     </section>
 
-    <!-- Group Siblings (Other Colors / Patterns of Same Model) -->
-    <?php if (!empty($groupSiblings)): ?>
-    <section class="pdp-related" aria-label="سایر رنگ‌ها و طرح‌های این مدل">
-        <div class="pdp-related-header">
-            <h2 class="pdp-section-title">سایر رنگ‌ها و طرح‌های این مدل</h2>
-        </div>
-        <div class="pdp-related-grid">
-            <?php foreach ($groupSiblings as $sib): ?>
-                <?php site_component('product_card', [
-                    'product' => $sib,
-                    'sizes' => '(max-width: 640px) 168px, 260px',
-                ]); ?>
-            <?php endforeach; ?>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <!-- Related Products Grid / Mobile Rail -->
-    <?php if (!empty($relatedProducts)): ?>
+    <!-- Related Products Showcase Rail -->
+    <?php if (!empty($relatedProducts)):
+        $relatedHasNav = count($relatedProducts) > 4;
+    ?>
     <section class="pdp-related" aria-label="محصولات مرتبط">
         <div class="pdp-related-header">
             <h2 class="pdp-section-title">محصولات مرتبط در <?= e($product['category_name']) ?></h2>
             <a href="/category/<?= e($product['category_slug']) ?>" class="pdp-related-link">مشاهده همه ←</a>
         </div>
-        <div class="pdp-related-grid">
-            <?php foreach ($relatedProducts as $rel): ?>
-                <?php site_component('product_card', [
-                    'product' => $rel,
-                    'sizes' => '(max-width: 640px) 168px, 260px',
-                ]); ?>
-            <?php endforeach; ?>
+        <div class="pdp-related-carousel carousel-wrap" data-ab-carousel>
+            <?php if ($relatedHasNav): ?>
+                <button type="button" class="carousel-nav prev pdp-rail-nav" aria-label="محصولات قبلی">›</button>
+            <?php endif; ?>
+            <div class="pdp-related-grid carousel-track">
+                <?php foreach ($relatedProducts as $rel): ?>
+                    <?php site_component('product_card', [
+                        'product' => $rel,
+                        'sizes' => '(max-width: 640px) 168px, 260px',
+                    ]); ?>
+                <?php endforeach; ?>
+            </div>
+            <?php if ($relatedHasNav): ?>
+                <button type="button" class="carousel-nav next pdp-rail-nav" aria-label="محصولات بعدی">‹</button>
+            <?php endif; ?>
         </div>
     </section>
     <?php endif; ?>

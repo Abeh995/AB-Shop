@@ -7,6 +7,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.62.1 — 2026-12-30
+
+### Storefront UI/UX Polish: PDP Group Siblings Swatcher, Showcase Rails & Mobile Sticky Buy Bar
+
+- **PDP Group Siblings Swatch Strip (`views/site/product.php`, `assets/css/client-product.css`, `assets/js/client/product.js`)**:
+  - Moved "سایر رنگ‌ها و طرح‌های این مدل" into the Buy Box as a compact `52×52px` thumbnail swatch strip with active ring, dimmed out-of-stock diagonal indicator, mobile horizontal snap scroll, and hover/focus label preview (`pdp-sibling-preview`), removing the duplicate bottom card grid.
+- **PDP Related Products & Mobile Sticky Buy Bar (`views/site/product.php`, `assets/css/client-product.css`, `assets/js/client/product.js`)**:
+  - Converted Desktop Related Products (`> 640px`) into a 4-up horizontal showcase rail reusing `ABClient` `carousel` navigation controls, eliminating orphan row-2 cards.
+  - Tuned Mobile Related Products (`<= 640px`) card width (`calc(43.5% - 6px)`) with a trailing-edge fade mask so the 3rd card clearly peeks into view.
+  - Guarded `pdp-mobile-bar` `IntersectionObserver` with `window.scrollY > 40` so it stays hidden at `scrollY = 0` and never overlaps the bottom dock.
+- **Homepage Newest Products Showcase (`views/site/home.php`, `assets/css/client-home.css`)**:
+  - Converted Desktop "آخرین محصولات" (`>= 1180px`) into a 5-up horizontal scroll-snap rail with prev/next controls (eliminating orphan row-2 cards) while keeping the 2-column mobile grid with `object-fit: cover` square image framing.
+
+---
+
 ## 1.62.0 — 2026-12-30
 
 ### Product Groups (Multi-Lead Colorway/Style Grouping) & Configurable Newest/Related Storefront Logic
