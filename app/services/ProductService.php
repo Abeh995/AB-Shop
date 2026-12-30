@@ -652,6 +652,12 @@ function saveProduct(array $data, array $files, int $adminId): array
             }
         }
 
+        // Sync product group membership & lead flags
+        $groupSync = syncProductGroupFromForm($productId, $data);
+        if (!$groupSync['ok']) {
+            return ['ok' => false, 'errors' => [$groupSync['error']]];
+        }
+
         // ------------------------------------------
         // Variants: Transactional upsert in place (Rule 2 & Rule 3 invariants)
         // Price/cost audits run after commit because PricingService manages its own transaction.

@@ -70,7 +70,10 @@ if ($productFaq) {
 
 $preloadHeroImage = $mainImage;
 $preloadHeroImageAttrs = $mainImageMedia;
-$relatedProducts = getRelatedProducts((int) $product['id'], (int) $product['category_id'], 6);
+$groupSiblings = (getSetting('pdp_group_siblings_enabled', '1') === '1' && !empty($product['group_id']))
+    ? getProductGroupSiblings((int) $product['id'], (int) $product['group_id'], 12)
+    : [];
+$relatedProducts = getRelatedProducts((int) $product['id'], (int) $product['category_id'], 6, $product);
 $inStockAlternatives = array_values(array_slice(array_filter(
     $relatedProducts,
     static fn($rp) => (int) ($rp['effective_stock'] ?? 0) > 0
@@ -87,5 +90,5 @@ renderView('site/product', compact(
     'pageTitle', 'product', 'gallery', 'mainImage', 'mainImageMedia', 'mainImageSizes', 'variants', 'hasVariants', 'totalStock', 'discount', 'finalPrice', 'tags',
     'defaultVariantId', 'selectedVariant', 'selectedVariantLabel', 'initialVariantStock', 'initialMaxQty', 'initialPrice',
     'metaDescription', 'ogImage', 'canonicalUrl', 'breadcrumbs', 'materialSpecs', 'jsonLd', 'preloadHeroImage', 'preloadHeroImageAttrs', 'productFaq',
-    'relatedProducts', 'inStockAlternatives', 'stockNotifySettings', 'customerSubscriptions', 'waitlistCounts'
+    'relatedProducts', 'groupSiblings', 'inStockAlternatives', 'stockNotifySettings', 'customerSubscriptions', 'waitlistCounts'
 ));

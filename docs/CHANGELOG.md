@@ -7,6 +7,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 1.62.0 — 2026-12-30
+
+### Product Groups (Multi-Lead Colorway/Style Grouping) & Configurable Newest/Related Storefront Logic
+
+- **Database Schema (`database/migrations/044_v1.62.0_product_groups.sql`, `database/schema.sql`)**:
+  - Added `product_groups` table and `products.group_id` (FK `ON DELETE SET NULL`) + `products.is_group_lead` columns with composite index `idx_product_group`.
+  - Seeded default storefront settings (`home_newest_pool_size=15`, `home_newest_order_mode=random_pool`, `home_newest_stock_mode=prioritize`, `pdp_group_siblings_enabled=1`, `pdp_related_exclude_group=1`).
+- **Product Group Service & Admin UI (`app/services/ProductGroupService.php`, `admin/product_groups.php`, `views/admin/product_edit.php`)**:
+  - Added `ProductGroupService` with CRUD, member assignment, multi-lead toggling, and `syncProductGroupFromForm()` wired into `ProductService::saveProduct()`.
+  - Added dedicated `product_groups.php` admin workstation (sidebar list, group rename/delete, grid/list member view, lead toggles, and product search assignment) and inline group/sibling lead management inside `product_edit.php`.
+- **Storefront Newest Pool & PDP Siblings/Related (`app/services/StorefrontService.php`, `app/services/SettingService.php`, `views/site/product.php`, `views/admin/appearance_partials/_tab_sections.php`)**:
+  - Updated `getHomeNewestProducts()` to deduplicate groups via `is_group_lead` (with automatic in-stock/newest fallback), slice the configurable recent pool (`home_newest_pool_size`), apply configurable stock filtering (`prioritize` / `in_stock_only` / `all`), and support `random_pool` vs `ordered` display.
+  - Added `getProductGroupSiblings()` for the optional PDP "سایر رنگ‌ها و طرح‌های این مدل" section and upgraded `getRelatedProducts()` to prioritize matching brand/cuff_height/category while optionally excluding same-group siblings and deduplicating other groups.
+
+---
+
 ## 1.61.0 — 2026-12-29
 
 ### Automated VPS Deployment Pipeline, Stdin Migration Runner & Off-Site Backup Pull

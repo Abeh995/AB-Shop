@@ -113,11 +113,23 @@ CREATE TABLE IF NOT EXISTS categories (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------
+-- Product Groups (colorway / style family grouping in admin)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS product_groups (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(180) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- Products
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS products (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     category_id INT UNSIGNED NOT NULL,
+    group_id INT UNSIGNED DEFAULT NULL,
+    is_group_lead TINYINT(1) NOT NULL DEFAULT 0,
     name VARCHAR(180) NOT NULL,
     seo_title VARCHAR(190) DEFAULT NULL,
     slug VARCHAR(200) NOT NULL UNIQUE,
@@ -143,8 +155,10 @@ CREATE TABLE IF NOT EXISTS products (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_products_group FOREIGN KEY (group_id) REFERENCES product_groups(id) ON DELETE SET NULL,
     INDEX idx_active_featured (is_active, is_featured),
     INDEX idx_category (category_id),
+    INDEX idx_product_group (group_id, is_group_lead),
     INDEX idx_product_entities (gender, cuff_height, pattern)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

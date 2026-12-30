@@ -154,6 +154,87 @@
                 </div>
             </div>
 
+            <!-- 1.5 Product Group / Colorway Family Card -->
+            <div class="admin-card" data-pg-view-container>
+                <div class="ab-pg-card-head">
+                    <h3 class="ab-pg-card-head__title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                        گروه / خانواده محصول (داخلی)
+                    </h3>
+                    <a href="product_groups.php<?= !empty($product['group_id']) ? '?group_id=' . (int)$product['group_id'] : '' ?>" class="ab-btn ab-btn--sm ab-btn--outline">مدیریت همه گروه‌ها</a>
+                </div>
+                <p class="ab-pg-muted-note">
+                    محصولاتی که یک مدل هستند (رنگ یا طرح متفاوت) را در یک گروه قرار دهید تا در بخش «آخرین محصولات» فقط سرگروه‌ها نمایش داده شوند. می‌توانید بیش از یک سرگروه (مثلاً برای طرح‌های مختلف یک مدل) انتخاب کنید.
+                </p>
+
+                <div class="ab-pg-grid-2">
+                    <div class="form-group">
+                        <label for="productGroupSelect">انتخاب گروه موجود</label>
+                        <?php $selectedGroupId = (int) ($product['group_id'] ?? 0); ?>
+                        <select class="form-control" name="group_id" id="productGroupSelect">
+                            <option value="0">— بدون گروه (محصول مستقل) —</option>
+                            <?php foreach ($allProductGroups ?? [] as $pg): ?>
+                                <option value="<?= (int) $pg['id'] ?>" <?= $selectedGroupId === (int) $pg['id'] ? 'selected' : '' ?>>
+                                    <?= e($pg['name']) ?> (<?= toPersianDigits((string) ($pg['member_count'] ?? 0)) ?> عضو)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="productNewGroupInput">یا ساخت گروه جدید درجا</label>
+                        <input class="form-control" type="text" name="new_group_name" id="productNewGroupInput" placeholder="مثلاً: جوراب ساق‌دار نخ‌پنبه کاکتوس">
+                    </div>
+                </div>
+
+                <label class="ab-pg-member__lead-label">
+                    <input type="checkbox" name="is_group_lead" value="1" <?= !empty($product['is_group_lead']) ? 'checked' : '' ?>>
+                    <span>این محصول سرگروه (نماینده) در ویترین جدیدترین‌ها باشد</span>
+                </label>
+
+                <?php if (!empty($groupMembers)): ?>
+                    <input type="hidden" name="group_siblings_submitted" value="1">
+                    <div class="ab-pg-toolbar">
+                        <strong>هم‌گروهی‌های فعلی (<?= toPersianDigits((string) count($groupMembers)) ?> محصول)</strong>
+                        <div class="ab-pg-view-toggle" role="group" aria-label="تغییر نمای هم‌گروهی‌ها">
+                            <button type="button" class="ab-pg-view-btn is-active" data-pg-view-btn="grid">گرید</button>
+                            <button type="button" class="ab-pg-view-btn" data-pg-view-btn="list">لیست</button>
+                        </div>
+                    </div>
+                    <div class="ab-pg-members" data-pg-members-list data-view="grid">
+                        <?php foreach ($groupMembers as $gm):
+                            $isSelf = (int) $gm['id'] === (int) ($product['id'] ?? 0);
+                            $gmImg = !empty($gm['image']) ? mediaUrl(UPLOAD_URL, (string) $gm['image'], 160) : '/assets/images/placeholder-sock.svg';
+                        ?>
+                        <div class="ab-pg-member <?= $isSelf ? 'is-current' : '' ?>">
+                            <img class="ab-pg-member__img" src="<?= e($gmImg) ?>" alt="<?= e($gm['name']) ?>" loading="lazy">
+                            <div class="ab-pg-member__info">
+                                <a class="ab-pg-member__title" href="product_edit.php?id=<?= (int) $gm['id'] ?>" target="_blank" rel="noopener">
+                                    <?= e($gm['name']) ?>
+                                </a>
+                                <div class="ab-pg-member__badges">
+                                    <?php if ($isSelf): ?>
+                                        <span class="ab-badge" data-state="info">محصول فعلی</span>
+                                    <?php endif; ?>
+                                    <span class="ab-badge" data-state="<?= (int) ($gm['effective_stock'] ?? 0) > 0 ? 'success' : 'danger' ?>">
+                                        <?= (int) ($gm['effective_stock'] ?? 0) > 0 ? ('موجود: ' . toPersianDigits((string) $gm['effective_stock'])) : 'ناموجود' ?>
+                                    </span>
+                                </div>
+                            </div>
+                            <?php if (!$isSelf): ?>
+                            <div class="ab-pg-member__actions">
+                                <label class="ab-pg-member__lead-label">
+                                    <input type="checkbox" name="group_member_leads[]" value="<?= (int) $gm['id'] ?>" <?= !empty($gm['is_group_lead']) ? 'checked' : '' ?>>
+                                    <span>سرگروه</span>
+                                </label>
+                                <a href="product_edit.php?id=<?= (int) $gm['id'] ?>" class="ab-btn ab-btn--sm ab-btn--outline">ویرایش</a>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+
             <!-- 2. Pricing & Live Margin Calculator Card -->
             <div class="admin-card">
                 <h3 style="margin-top: 0; margin-bottom: 18px; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
@@ -869,5 +950,6 @@
 
 <script id="productEditTagData" type="application/json"><?= json_encode(['allTags' => $allTags, 'selectedTagIds' => array_values($productTagIds)], JSON_UNESCAPED_UNICODE) ?></script>
 <script src="<?= e(asset('/assets/js/admin-product-edit.js')) ?>"></script>
+<script src="<?= e(asset('/assets/js/admin-product-groups.js')) ?>"></script>
 
 <?php require APP_ROOT . '/views/admin/layout/footer.php'; ?>

@@ -507,6 +507,23 @@ $hasOverview = (!empty($product['description']) || !empty($materialSpecs) || !em
         </div>
     </section>
 
+    <!-- Group Siblings (Other Colors / Patterns of Same Model) -->
+    <?php if (!empty($groupSiblings)): ?>
+    <section class="pdp-related" aria-label="سایر رنگ‌ها و طرح‌های این مدل">
+        <div class="pdp-related-header">
+            <h2 class="pdp-section-title">سایر رنگ‌ها و طرح‌های این مدل</h2>
+        </div>
+        <div class="pdp-related-grid">
+            <?php foreach ($groupSiblings as $sib): ?>
+                <?php site_component('product_card', [
+                    'product' => $sib,
+                    'sizes' => '(max-width: 640px) 168px, 260px',
+                ]); ?>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <?php endif; ?>
+
     <!-- Related Products Grid / Mobile Rail -->
     <?php if (!empty($relatedProducts)): ?>
     <section class="pdp-related" aria-label="محصولات مرتبط">

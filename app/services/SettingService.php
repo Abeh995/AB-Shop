@@ -202,6 +202,11 @@ function getStoreSettingsData(): array
         'homeNewestEnabled'         => getSetting('home_newest_enabled', '1') === '1',
         'homeNewestTitle'           => getSetting('home_newest_title', 'آخرین محصولات'),
         'homeNewestLimit'           => (int) getSetting('home_newest_limit', '6'),
+        'homeNewestPoolSize'        => (int) getSetting('home_newest_pool_size', '15'),
+        'homeNewestOrderMode'       => getSetting('home_newest_order_mode', 'random_pool'),
+        'homeNewestStockMode'       => getSetting('home_newest_stock_mode', 'prioritize'),
+        'pdpGroupSiblingsEnabled'   => getSetting('pdp_group_siblings_enabled', '1') === '1',
+        'pdpRelatedExcludeGroup'    => getSetting('pdp_related_exclude_group', '1') === '1',
         'homeCategoryStripEnabled'  => getSetting('home_category_strip_enabled', '1') === '1',
         'homeCategoryStripTitle'    => getSetting('home_category_strip_title', 'دسته‌بندی‌ها را از همین‌جا هم می‌بینید'),
 
@@ -401,7 +406,21 @@ function saveStoreSection(string $section, array $post, array $files = []): arra
 
             setSetting('home_newest_enabled', isset($post['home_newest_enabled']) ? '1' : '0');
             setSetting('home_newest_title', trim($post['home_newest_title'] ?? 'آخرین محصولات'));
-            setSetting('home_newest_limit', (string) max(2, min(24, (int) ($post['home_newest_limit'] ?? 6))));
+            $newestLimit = max(2, min(24, (int) ($post['home_newest_limit'] ?? 6)));
+            setSetting('home_newest_limit', (string) $newestLimit);
+            $poolSize = max($newestLimit, min(48, (int) ($post['home_newest_pool_size'] ?? 15)));
+            setSetting('home_newest_pool_size', (string) $poolSize);
+            $orderMode = in_array($post['home_newest_order_mode'] ?? '', ['random_pool', 'ordered'], true)
+                ? $post['home_newest_order_mode']
+                : 'random_pool';
+            setSetting('home_newest_order_mode', $orderMode);
+            $stockMode = in_array($post['home_newest_stock_mode'] ?? '', ['prioritize', 'in_stock_only', 'all'], true)
+                ? $post['home_newest_stock_mode']
+                : 'prioritize';
+            setSetting('home_newest_stock_mode', $stockMode);
+
+            setSetting('pdp_group_siblings_enabled', isset($post['pdp_group_siblings_enabled']) ? '1' : '0');
+            setSetting('pdp_related_exclude_group', isset($post['pdp_related_exclude_group']) ? '1' : '0');
 
             setSetting('home_category_strip_enabled', isset($post['home_category_strip_enabled']) ? '1' : '0');
             setSetting('home_category_strip_title', trim($post['home_category_strip_title'] ?? 'دسته‌بندی‌ها را از همین‌جا هم می‌بینید'));

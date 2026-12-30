@@ -170,6 +170,24 @@
       ]
     },
     {
+      "module": "ProductGroup",
+      "path": "app/services/ProductGroupService.php",
+      "sensitivity": "standard",
+      "description": "مدیریت گروه‌های محصول (مدل/رنگ‌بندی) و سرگروه‌های ویترین",
+      "functions": [
+        { "name": "getAllProductGroups", "params": ["string $search = ''"], "returns": "array" },
+        { "name": "getProductGroupMembers", "params": ["int $groupId"], "returns": "array" },
+        { "name": "getProductGroupById", "params": ["int $groupId"], "returns": "?array" },
+        { "name": "createProductGroup", "params": ["string $name"], "returns": "array" },
+        { "name": "renameProductGroup", "params": ["int $groupId", "string $name"], "returns": "array" },
+        { "name": "deleteProductGroup", "params": ["int $groupId"], "returns": "array" },
+        { "name": "assignProductToGroup", "params": ["int $productId", "?int $groupId", "?bool $isLead = null"], "returns": "array" },
+        { "name": "setProductGroupLead", "params": ["int $productId", "bool $isLead"], "returns": "array" },
+        { "name": "searchProductsForGroupAssignment", "params": ["string $query = ''", "int $excludeGroupId = 0", "int $limit = 20"], "returns": "array" },
+        { "name": "syncProductGroupFromForm", "params": ["int $productId", "array $data"], "returns": "array" }
+      ]
+    },
+    {
       "module": "SpecPreset",
       "path": "app/services/SpecPresetService.php",
       "sensitivity": "standard",

@@ -46,25 +46,99 @@ function getHomeFeaturedProducts(int $limit = 6): array
 
 /**
  * Active newest products with effective stock for the homepage carousel.
+ * Deduplicates product groups using is_group_lead (with automatic fallback),
+ * slices a configurable recent pool, and optionally randomizes from that pool.
  *
+ * @param array<string, mixed>|null $options
  * @return array<int, array<string, mixed>>
  */
-function getHomeNewestProducts(int $limit = 6): array
+function getHomeNewestProducts(int $limit = 6, ?array $options = null): array
 {
     $limit = max(2, min(24, $limit));
+    $poolSize = (int) ($options['pool_size'] ?? getSetting('home_newest_pool_size', '15'));
+    $poolSize = max($limit, min(48, $poolSize));
+
+    $orderMode = (string) ($options['order_mode'] ?? getSetting('home_newest_order_mode', 'random_pool'));
+    if (!in_array($orderMode, ['random_pool', 'ordered'], true)) {
+        $orderMode = 'random_pool';
+    }
+
+    $stockMode = (string) ($options['stock_mode'] ?? getSetting('home_newest_stock_mode', 'prioritize'));
+    if (!in_array($stockMode, ['prioritize', 'in_stock_only', 'all'], true)) {
+        $stockMode = 'prioritize';
+    }
+
     $stockSql = effectiveStockSqlFragment('products');
+    $whereStock = $stockMode === 'in_stock_only' ? "AND ($stockSql) > 0" : '';
+    $orderStock = $stockMode === 'prioritize' ? "($stockSql > 0) DESC," : '';
 
     $stmt = db()->prepare(
-        "SELECT *, $stockSql AS effective_stock
+        "SELECT *, ($stockSql) AS effective_stock
            FROM products
           WHERE is_active = 1
-          ORDER BY created_at DESC
-          LIMIT ?"
+          {$whereStock}
+          ORDER BY {$orderStock} created_at DESC, id DESC
+          LIMIT 250"
     );
-    $stmt->bindValue(1, $limit, PDO::PARAM_INT);
     $stmt->execute();
+    $rows = $stmt->fetchAll();
 
-    return $stmt->fetchAll();
+    $eligible = [];
+    $grouped = [];
+    foreach ($rows as $row) {
+        $gid = (int) ($row['group_id'] ?? 0);
+        if ($gid <= 0) {
+            $eligible[] = $row;
+        } else {
+            $grouped[$gid][] = $row;
+        }
+    }
+
+    foreach ($grouped as $members) {
+        $leads = array_values(array_filter($members, fn($m) => (int) ($m['is_group_lead'] ?? 0) === 1));
+        if (!empty($leads)) {
+            if ($stockMode === 'prioritize') {
+                $inStockLeads = array_values(array_filter($leads, fn($m) => (int) ($m['effective_stock'] ?? 0) > 0));
+                if (!empty($inStockLeads)) {
+                    foreach ($inStockLeads as $l) {
+                        $eligible[] = $l;
+                    }
+                    continue;
+                }
+                // All explicit leads are out of stock; fall back to best in-stock sibling if available
+                $inStockMembers = array_values(array_filter($members, fn($m) => (int) ($m['effective_stock'] ?? 0) > 0));
+                if (!empty($inStockMembers)) {
+                    $eligible[] = $inStockMembers[0];
+                    continue;
+                }
+            }
+            foreach ($leads as $l) {
+                $eligible[] = $l;
+            }
+        } else {
+            // No explicit lead set in this group; pick the top member (already sorted by stock/created_at)
+            $eligible[] = $members[0];
+        }
+    }
+
+    usort($eligible, function (array $a, array $b) use ($stockMode): int {
+        if ($stockMode === 'prioritize') {
+            $aIn = (int) ($a['effective_stock'] ?? 0) > 0 ? 1 : 0;
+            $bIn = (int) ($b['effective_stock'] ?? 0) > 0 ? 1 : 0;
+            if ($aIn !== $bIn) {
+                return $bIn <=> $aIn;
+            }
+        }
+        $cmp = strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? ''));
+        return $cmp !== 0 ? $cmp : ((int) ($b['id'] ?? 0) <=> (int) ($a['id'] ?? 0));
+    });
+
+    $pool = array_slice($eligible, 0, $poolSize);
+    if ($orderMode === 'random_pool' && count($pool) > 1) {
+        shuffle($pool);
+    }
+
+    return array_slice($pool, 0, $limit);
 }
 
 /**
@@ -139,30 +213,120 @@ function getHomeHeroDeckProducts(array $featured, array $newest, int $limit = 5)
 }
 
 /**
- * Active related products in the same category, prioritizing in-stock items.
+ * Active sibling products belonging to the same product group (other colors/patterns).
  *
  * @return array<int, array<string, mixed>>
  */
-function getRelatedProducts(int $productId, int $categoryId, int $limit = 6): array
+function getProductGroupSiblings(int $productId, ?int $groupId, int $limit = 12): array
 {
-    $limit = max(1, min(12, $limit));
+    if ($groupId === null || $groupId <= 0) {
+        return [];
+    }
+
+    $limit = max(1, min(24, $limit));
     $stockSql = effectiveStockSqlFragment('products');
 
     $stmt = db()->prepare(
-        "SELECT *, $stockSql AS effective_stock
+        "SELECT *, ($stockSql) AS effective_stock
            FROM products
           WHERE is_active = 1
-            AND category_id = ?
+            AND group_id = ?
             AND id <> ?
-          ORDER BY ($stockSql > 0) DESC, is_featured DESC, created_at DESC
+          ORDER BY ($stockSql > 0) DESC, is_group_lead DESC, created_at DESC, id DESC
           LIMIT ?"
     );
-    $stmt->bindValue(1, $categoryId, PDO::PARAM_INT);
+    $stmt->bindValue(1, $groupId, PDO::PARAM_INT);
     $stmt->bindValue(2, $productId, PDO::PARAM_INT);
     $stmt->bindValue(3, $limit, PDO::PARAM_INT);
     $stmt->execute();
 
     return $stmt->fetchAll();
+}
+
+/**
+ * Active related products prioritizing in-stock items, matching category/brand/cuff_height,
+ * and optionally excluding same-group siblings while deduplicating other groups.
+ *
+ * @param array<string, mixed>|null $contextProduct
+ * @return array<int, array<string, mixed>>
+ */
+function getRelatedProducts(int $productId, int $categoryId, int $limit = 6, ?array $contextProduct = null): array
+{
+    $limit = max(1, min(12, $limit));
+    $stockSql = effectiveStockSqlFragment('products');
+
+    if ($contextProduct === null) {
+        $ctxStmt = db()->prepare("SELECT group_id, brand_name, cuff_height FROM products WHERE id = ? LIMIT 1");
+        $ctxStmt->execute([$productId]);
+        $contextProduct = $ctxStmt->fetch() ?: [];
+    }
+
+    $groupId = (int) ($contextProduct['group_id'] ?? 0);
+    $brandName = trim((string) ($contextProduct['brand_name'] ?? ''));
+    $cuffHeight = trim((string) ($contextProduct['cuff_height'] ?? ''));
+    $excludeGroup = getSetting('pdp_related_exclude_group', '1') === '1';
+
+    $whereParts = ['is_active = 1', 'id <> ?'];
+    $params = [$productId];
+
+    if ($excludeGroup && $groupId > 0) {
+        $whereParts[] = '(group_id IS NULL OR group_id <> ?)';
+        $params[] = $groupId;
+    }
+
+    $orderParts = ["($stockSql > 0) DESC", '(category_id = ?) DESC'];
+    $paramsOrder = [$categoryId];
+
+    if ($brandName !== '') {
+        $orderParts[] = '(brand_name IS NOT NULL AND TRIM(brand_name) = ?) DESC';
+        $paramsOrder[] = $brandName;
+    }
+    if ($cuffHeight !== '') {
+        $orderParts[] = '(cuff_height = ?) DESC';
+        $paramsOrder[] = $cuffHeight;
+    }
+    $orderParts[] = 'is_featured DESC';
+    $orderParts[] = 'created_at DESC';
+
+    $whereSql = implode(' AND ', $whereParts);
+    $orderSql = implode(', ', $orderParts);
+
+    $stmt = db()->prepare(
+        "SELECT *, ($stockSql) AS effective_stock
+           FROM products
+          WHERE {$whereSql}
+          ORDER BY {$orderSql}
+          LIMIT 48"
+    );
+
+    $bindIdx = 1;
+    foreach ($params as $p) {
+        $stmt->bindValue($bindIdx++, $p, is_int($p) ? PDO::PARAM_INT : PDO::PARAM_STR);
+    }
+    foreach ($paramsOrder as $p) {
+        $stmt->bindValue($bindIdx++, $p, is_int($p) ? PDO::PARAM_INT : PDO::PARAM_STR);
+    }
+    $stmt->execute();
+    $candidates = $stmt->fetchAll();
+
+    // Deduplicate by group_id so related products show distinct models
+    $result = [];
+    $seenGroups = [];
+    foreach ($candidates as $row) {
+        $gid = (int) ($row['group_id'] ?? 0);
+        if ($gid > 0) {
+            if (isset($seenGroups[$gid])) {
+                continue;
+            }
+            $seenGroups[$gid] = true;
+        }
+        $result[] = $row;
+        if (count($result) >= $limit) {
+            break;
+        }
+    }
+
+    return $result;
 }
 
 /**

@@ -118,6 +118,29 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <div class="form-group">
+                            <label>اندازه استخر مدل‌های جدید</label>
+                            <select class="form-control" name="home_newest_pool_size">
+                                <?php foreach ([6, 8, 10, 12, 15, 18, 24, 30] as $ps): ?>
+                                    <option value="<?= $ps ?>" <?= (int)($homeNewestPoolSize ?? 15) === $ps ? 'selected' : '' ?>><?= toPersianDigits((string)$ps) ?> مدل اخیر</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>نحوه انتخاب از استخر</label>
+                            <select class="form-control" name="home_newest_order_mode">
+                                <option value="random_pool" <?= ($homeNewestOrderMode ?? 'random_pool') === 'random_pool' ? 'selected' : '' ?>>تصادفی از بین N مدل استخر</option>
+                                <option value="ordered" <?= ($homeNewestOrderMode ?? 'random_pool') === 'ordered' ? 'selected' : '' ?>>ترتیبی (جدیدترین به ترتیب)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>وضعیت موجودی جدیدترین‌ها</label>
+                            <select class="form-control" name="home_newest_stock_mode">
+                                <option value="prioritize" <?= ($homeNewestStockMode ?? 'prioritize') === 'prioritize' ? 'selected' : '' ?>>اولویت با کالاهای موجود</option>
+                                <option value="in_stock_only" <?= ($homeNewestStockMode ?? 'prioritize') === 'in_stock_only' ? 'selected' : '' ?>>فقط کالاهای موجود</option>
+                                <option value="all" <?= ($homeNewestStockMode ?? 'prioritize') === 'all' ? 'selected' : '' ?>>نمایش همه (بدون فیلتر موجودی)</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
@@ -137,6 +160,26 @@
                             <label style="font-size:0.8rem; font-weight:700;">عنوان نمایشی بخش</label>
                             <input class="form-control" type="text" name="home_category_strip_title" value="<?= e($homeCategoryStripTitle) ?>" placeholder="دسته‌بندی‌ها را از همین‌جا هم می‌بینید">
                         </div>
+                    </div>
+                </div>
+
+                <!-- 6. Product Detail Page (PDP) Group & Related Controls -->
+                <div class="section-item-card is-active">
+                    <div class="section-item-header">
+                        <span class="section-item-label">
+                            <span>۶. نمایش هم‌گروهی‌ها و محصولات مرتبط در صفحه محصول</span>
+                        </span>
+                        <span class="appr-pill appr-pill-active">تنظیمات صفحه محصول</span>
+                    </div>
+                    <div class="section-item-fields">
+                        <label class="section-item-label">
+                            <input type="checkbox" name="pdp_group_siblings_enabled" value="1" <?= !empty($pdpGroupSiblingsEnabled) ? 'checked' : '' ?>>
+                            <span>نمایش بخش «سایر رنگ‌ها و طرح‌های این مدل» برای محصولات هم‌گروه در صفحه محصول</span>
+                        </label>
+                        <label class="section-item-label">
+                            <input type="checkbox" name="pdp_related_exclude_group" value="1" <?= !empty($pdpRelatedExcludeGroup) ? 'checked' : '' ?>>
+                            <span>حذف هم‌گروهی‌ها از «محصولات مرتبط» (و نمایش حداکثر یک نماینده از هر مدل دیگر)</span>
+                        </label>
                     </div>
                 </div>
             </div>

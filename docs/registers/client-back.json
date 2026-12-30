@@ -23,15 +23,21 @@
         },
         {
           "name": "getHomeNewestProducts",
-          "params": ["int $limit = 6"],
+          "params": ["int $limit = 6", "?array $options = null"],
           "returns": "array<int, array<string, mixed>>",
-          "description": "دریافت جدیدترین محصولات فعال همراه با موجودی مؤثر برای کاروسل آخرین محصولات"
+          "description": "دریافت جدیدترین محصولات فعال با حذف تکراری‌های گروه (سرگروه‌ها) و انتخاب تصادفی یا ترتیبی از استخر N مدل اخیر"
+        },
+        {
+          "name": "getProductGroupSiblings",
+          "params": ["int $productId", "?int $groupId", "int $limit = 12"],
+          "returns": "array<int, array<string, mixed>>",
+          "description": "دریافت سایر رنگ‌ها و طرح‌های هم‌گروه یک محصول برای نمایش در صفحه جزئیات محصول"
         },
         {
           "name": "getRelatedProducts",
-          "params": ["int $productId", "int $categoryId", "int $limit = 6"],
+          "params": ["int $productId", "int $categoryId", "int $limit = 6", "?array $contextProduct = null"],
           "returns": "array<int, array<string, mixed>>",
-          "description": "دریافت محصولات فعال مرتبط از همان دسته‌بندی با اولویت موجودی برای صفحه جزئیات محصول"
+          "description": "دریافت محصولات فعال مرتبط با اولویت موجودی، دسته‌بندی، برند و ارتفاع ساق و حذف تکراری‌های گروه"
         },
         {
           "name": "getStorefrontCartWorkspaceData",

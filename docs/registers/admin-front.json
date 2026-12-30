@@ -111,6 +111,16 @@
       "description": "ایستگاه کاری برچسب‌ها (Split-View Inspector، افزودن سریع، ادغام) و مدیریت مشخصات فنی (Spec Presets)"
     },
     {
+      "slug": "product_groups",
+      "path": "views/admin/product_groups.php",
+      "controller": "app/controllers/admin/product_groups.php",
+      "partials_dir": "views/admin/product_groups_partials",
+      "status": "v2",
+      "css": ["assets/css/admin-products.css", "assets/css/admin-product-groups.css"],
+      "js": ["assets/js/admin-product-groups.js"],
+      "description": "مدیریت گروه‌های محصول (مدل/رنگ‌بندی) و تعیین سرگروه‌های نمایش در ویترین"
+    },
+    {
       "slug": "pricing",
       "path": "views/admin/pricing.php",
       "controller": "app/controllers/admin/pricing.php",
@@ -580,6 +590,7 @@
     { "type": "js_module", "path": "assets/js/admin-pricing.js" },
     { "type": "js_module", "path": "assets/js/admin-product-backgrounds.js" },
     { "type": "js_module", "path": "assets/js/admin-product-edit.js" },
+    { "type": "js_module", "path": "assets/js/admin-product-groups.js" },
     { "type": "js_module", "path": "assets/js/admin-products.js" },
     { "type": "js_module", "path": "assets/js/admin-shipping.js" },
     { "type": "js_module", "path": "assets/js/admin-sms.js" },

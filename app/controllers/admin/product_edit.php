@@ -56,6 +56,9 @@ $geminiStatus = getGeminiConfigurationStatus();
 $geminiConfigured = $geminiStatus['configured'];
 $productBackgrounds = getProductBackgroundsList();
 $directBackgroundId = getDirectProductBackgroundId($id);
+$allProductGroups = getAllProductGroups();
+$currentGroupId = (int) ($product['group_id'] ?? 0);
+$groupMembers = $currentGroupId > 0 ? getProductGroupMembers($currentGroupId) : [];
 
 renderView('admin/product_edit', compact(
     'pageTitle',
@@ -71,6 +74,8 @@ renderView('admin/product_edit', compact(
     'hasVariantsInitial',
     'productBackgrounds',
     'directBackgroundId',
+    'allProductGroups',
+    'groupMembers',
     'specPresets',
     'geminiStatus',
     'geminiConfigured',
